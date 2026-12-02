@@ -1,0 +1,32 @@
+# Multi-stage JVM container for SYNERGIA Spring Boot API (Eclipse Temurin JDK 25 LTS)
+FROM eclipse-temurin:25-jdk-noble AS build
+WORKDIR /workspace
+
+COPY backend/mvnw backend/mvnw.cmd backend/pom.xml ./
+COPY backend/.mvn ./.mvn
+RUN chmod +x mvnw && ./mvnw -B -q dependency:go-offline
+
+COPY backend/src ./src
+RUN ./mvnw -B -DskipTests package && \
+    mkdir -p target/extracted && \
+    java -Djarmode=tools -jar target/platform-*.jar extract --layers --launcher --destination target/extracted
+
+FROM eclipse-temurin:25-jre-noble AS runtime
+WORKDIR /app
+
+RUN groupadd --gid 1001 synergia && \
+    useradd --uid 1001 --gid 1001 --create-home --shell /usr/sbin/nologin synergia
+
+COPY --from=build --chown=synergia:synergia /workspace/target/extracted/dependencies/ ./
+COPY --from=build --chown=synergia:synergia /workspace/target/extracted/spring-boot-loader/ ./
+COPY --from=build --chown=synergia:synergia /workspace/target/extracted/snapshot-dependencies/ ./
+COPY --from=build --chown=synergia:synergia /workspace/target/extracted/application/ ./
+
+USER 1001
+EXPOSE 8080
+
+# Tuned conservatively for Render Free 512 MB RAM tier
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=72.0 -XX:+UseSerialGC -Djava.security.egd=file:/dev/urandom"
+ENV SPRING_PROFILES_ACTIVE="prod"
+
+ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]

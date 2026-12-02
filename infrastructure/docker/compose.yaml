@@ -1,0 +1,50 @@
+name: synergia-local
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: synergia-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-synergia}
+      POSTGRES_USER: ${POSTGRES_USER:-synergia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-synergia_dev_change_me}
+    ports:
+      - "5432:5432"
+    volumes:
+      - synergia_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-synergia} -d ${POSTGRES_DB:-synergia}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    container_name: synergia-valkey
+    command: ["valkey-server", "--maxmemory", "24mb", "--maxmemory-policy", "allkeys-lru", "--save", ""]
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.22
+    container_name: synergia-mailpit
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8025/api/v1/info"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  synergia_pg_data:
+    name: synergia_pg_data

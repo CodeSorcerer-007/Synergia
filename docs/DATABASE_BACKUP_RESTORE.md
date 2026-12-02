@@ -1,0 +1,27 @@
+# SYNERGIA Database Backup & Restore Guide
+
+SYNERGIA keeps all authoritative application state inside PostgreSQL (`public` schema managed by Flyway migrations `V1__init_schema.sql` and `V2__taxonomy_defaults.sql`).
+
+## Backup (PostgreSQL `pg_dump`)
+
+### Local / Docker Compose
+```bash
+docker compose exec -T postgres pg_dump -U synergia -d synergia --format=custom > synergia_backup_$(date +%Y%m%d_%H%M%S).dump
+```
+
+### Windows Local PostgreSQL Binary
+```powershell
+& "$env:USERPROFILE\.synergia-local\postgres\bin\pg_dump.exe" -h localhost -p 5432 -U synergia -d synergia -F c -f "synergia_backup.dump"
+```
+
+## Restore (`pg_restore`)
+
+### Into a Fresh Database
+```bash
+createdb -h localhost -p 5432 -U synergia synergia_restored
+pg_restore -h localhost -p 5432 -U synergia -d synergia_restored --clean --if-exists --no-owner synergia_backup.dump
+```
+
+## Notes for Zero-Cost Cloud Databases (Neon / Supabase / Render)
+- Always back up both the PostgreSQL database dump and the local `./uploads` directory (or Cloudflare R2 bucket objects) before schema upgrades, since attachment metadata (`workspace_attachments`) references object keys in storage.
+- Flyway schema validation (`spring.jpa.hibernate.ddl-auto=validate`) verifies migration integrity at every application startup without mutating tables unexpectedly.

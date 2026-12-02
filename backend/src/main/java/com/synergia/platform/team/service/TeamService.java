@@ -1,0 +1,503 @@
+package com.synergia.platform.team.service;
+
+import com.synergia.platform.application.repository.ChallengeApplicationRepository;
+import com.synergia.platform.challenge.domain.Challenge;
+import com.synergia.platform.challenge.repository.ChallengeRepository;
+import com.synergia.platform.challenge.service.ChallengeService;
+import com.synergia.platform.common.audit.AuditService;
+import com.synergia.platform.common.exception.BadRequestException;
+import com.synergia.platform.common.exception.ConflictException;
+import com.synergia.platform.common.exception.ForbiddenActionException;
+import com.synergia.platform.common.exception.ResourceNotFoundException;
+import com.synergia.platform.common.security.TokenHashUtil;
+import com.synergia.platform.notification.service.NotificationService;
+import com.synergia.platform.organization.domain.Invitation;
+import com.synergia.platform.evaluation.repository.EvaluatorAssignmentRepository;
+import com.synergia.platform.organization.repository.InvitationRepository;
+import com.synergia.platform.team.api.TeamDtos.*;
+import com.synergia.platform.team.domain.Team;
+import com.synergia.platform.team.domain.TeamMember;
+import com.synergia.platform.team.repository.TeamMemberRepository;
+import com.synergia.platform.team.repository.TeamRepository;
+import com.synergia.platform.user.domain.User;
+import com.synergia.platform.user.domain.UserProfile;
+import com.synergia.platform.user.repository.UserProfileRepository;
+import com.synergia.platform.user.repository.UserRepository;
+import com.synergia.platform.workspace.domain.Workspace;
+import com.synergia.platform.workspace.repository.WorkspaceRepository;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class TeamService {
+
+    private final TeamRepository teamRepository;
+    private final TeamMemberRepository teamMemberRepository;
+    private final WorkspaceRepository workspaceRepository;
+    private final ChallengeRepository challengeRepository;
+    private final ChallengeService challengeService;
+    private final ChallengeApplicationRepository applicationRepository;
+    private final InvitationRepository invitationRepository;
+    private final UserRepository userRepository;
+    private final UserProfileRepository profileRepository;
+    private final NotificationService notificationService;
+    private final AuditService auditService;
+    private final EvaluatorAssignmentRepository evaluatorAssignmentRepository;
+
+    public TeamService(
+        TeamRepository teamRepository,
+        TeamMemberRepository teamMemberRepository,
+        WorkspaceRepository workspaceRepository,
+        ChallengeRepository challengeRepository,
+        ChallengeService challengeService,
+        ChallengeApplicationRepository applicationRepository,
+        InvitationRepository invitationRepository,
+        UserRepository userRepository,
+        UserProfileRepository profileRepository,
+        NotificationService notificationService,
+        AuditService auditService,
+        EvaluatorAssignmentRepository evaluatorAssignmentRepository
+    ) {
+        this.teamRepository = teamRepository;
+        this.teamMemberRepository = teamMemberRepository;
+        this.workspaceRepository = workspaceRepository;
+        this.challengeRepository = challengeRepository;
+        this.challengeService = challengeService;
+        this.applicationRepository = applicationRepository;
+        this.invitationRepository = invitationRepository;
+        this.userRepository = userRepository;
+        this.profileRepository = profileRepository;
+        this.notificationService = notificationService;
+        this.auditService = auditService;
+        this.evaluatorAssignmentRepository = evaluatorAssignmentRepository;
+    }
+
+    @Transactional
+    public TeamResponse createTeam(UUID actorId, CreateTeamRequest req) {
+        Challenge challenge = challengeRepository.findWithCategoryById(req.challengeId())
+            .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
+
+        if (!"PUBLISHED".equals(challenge.getStatus())) {
+            throw new BadRequestException("CHALLENGE_NOT_OPEN", "Teams can only be formed for published challenges.");
+        }
+
+        boolean isManager = isChallengeManager(challenge, actorId);
+        boolean hasAcceptedApp = applicationRepository.findFirstByChallengeIdAndApplicantIdOrderByCreatedAtDesc(challenge.getId(), actorId)
+            .map(a -> "ACCEPTED".equals(a.getStatus()))
+            .orElse(false);
+
+        if (!isManager && !hasAcceptedApp) {
+            throw new ForbiddenActionException("You must have an accepted application or challenge manager access to create a team.");
+        }
+
+        // Prevent user from joining multiple active teams in the same challenge
+        for (Team existing : teamRepository.findByChallengeIdOrderByCreatedAtDesc(challenge.getId())) {
+            if (teamMemberRepository.findByTeamIdAndUserIdAndStatus(existing.getId(), actorId, "ACTIVE").isPresent()) {
+                throw new ConflictException("ALREADY_IN_CHALLENGE_TEAM", "You are already on an active team for this challenge.");
+            }
+        }
+
+        Team team = createTeamAndWorkspaceInternal(challenge, req.name().trim(), req.description(), actorId, req.responsibilities());
+        return getTeam(team.getId(), actorId);
+    }
+
+    @Transactional
+    public Team createTeamAndWorkspaceInternal(
+        Challenge challenge,
+        String teamName,
+        String description,
+        UUID leadUserId,
+        String leadResponsibilities
+    ) {
+        Integer maxSize = "SOLO".equals(challenge.getParticipationMode()) ? 1 : challenge.getMaxTeamSize();
+        UUID teamId = UUID.randomUUID();
+        String inviteCode = "SYN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(Locale.ROOT);
+        Team team = new Team(
+            teamId,
+            challenge.getId(),
+            teamName,
+            description != null ? description.trim() : null,
+            leadUserId,
+            maxSize,
+            inviteCode
+        );
+        teamRepository.save(team);
+
+        teamMemberRepository.save(new TeamMember(
+            UUID.randomUUID(),
+            teamId,
+            leadUserId,
+            "TEAM_LEAD",
+            leadResponsibilities != null ? leadResponsibilities.trim() : "Team Lead & Delivery Coordination"
+        ));
+
+        Workspace workspace = new Workspace(
+            UUID.randomUUID(),
+            challenge.getId(),
+            teamId,
+            teamName + " Workspace"
+        );
+        workspaceRepository.save(workspace);
+
+        auditService.record("TEAM_WORKSPACE_CREATED", "WORKSPACE", workspace.getId(),
+            Map.of("teamId", teamId.toString(), "challengeId", challenge.getId().toString()));
+        return team;
+    }
+
+    @Transactional
+    public void addMemberToTeamInternal(Team team, UUID userId, String role, String responsibilities) {
+        if (teamMemberRepository.findByTeamIdAndUserIdAndStatus(team.getId(), userId, "ACTIVE").isPresent()) {
+            return;
+        }
+        enforceCapacity(team);
+        teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team.getId(), userId, role, responsibilities));
+    }
+
+    @Transactional(readOnly = true)
+    public TeamResponse getTeam(UUID teamId, UUID viewerId) {
+        Team team = teamRepository.findById(teamId)
+            .orElseThrow(() -> new ResourceNotFoundException("Team not found."));
+        Challenge challenge = challengeRepository.findById(team.getChallengeId())
+            .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
+
+        boolean isMember = teamMemberRepository.findByTeamIdAndUserIdAndStatus(teamId, viewerId, "ACTIVE").isPresent();
+        boolean isManager = isChallengeManager(challenge, viewerId);
+        Workspace ws = workspaceRepository.findByTeamId(teamId).orElse(null);
+        boolean isEvaluator = !isMember && !isManager && (
+            (ws != null && evaluatorAssignmentRepository
+                .findByChallengeIdAndWorkspaceIdAndEvaluatorId(challenge.getId(), ws.getId(), viewerId).isPresent())
+            || evaluatorAssignmentRepository
+                .findByChallengeIdAndWorkspaceIdAndEvaluatorId(challenge.getId(), null, viewerId).isPresent()
+        );
+
+        if (!isMember && !isManager && !isEvaluator) {
+            throw new ForbiddenActionException("You do not have permission to view this team.");
+        }
+        boolean maskBlind = isEvaluator && !isMember && !isManager && challenge.isBlindEvaluation();
+        return mapToResponse(team, challenge, isMember || isManager, maskBlind);
+    }
+
+    @Transactional(readOnly = true)
+    public TeamResponse getTeamForWorkspaceViewer(UUID teamId, UUID viewerId, boolean isEvaluator, boolean maskBlind) {
+        Team team = teamRepository.findById(teamId)
+            .orElseThrow(() -> new ResourceNotFoundException("Team not found."));
+        Challenge challenge = challengeRepository.findById(team.getChallengeId())
+            .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
+        boolean isMember = teamMemberRepository.findByTeamIdAndUserIdAndStatus(teamId, viewerId, "ACTIVE").isPresent();
+        boolean isManager = isChallengeManager(challenge, viewerId);
+        if (!isMember && !isManager && !isEvaluator) {
+            throw new ForbiddenActionException("You do not have permission to view this team.");
+        }
+        return mapToResponse(team, challenge, isMember || isManager, maskBlind && !isMember && !isManager);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeamResponse> listTeamsForChallenge(UUID challengeId, UUID viewerId) {
+        Challenge challenge = challengeRepository.findById(challengeId)
+            .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
+        boolean isManager = isChallengeManager(challenge, viewerId);
+        return teamRepository.findByChallengeIdOrderByCreatedAtDesc(challengeId).stream()
+            .filter(t -> isManager || teamMemberRepository.findByTeamIdAndUserIdAndStatus(t.getId(), viewerId, "ACTIVE").isPresent())
+            .map(t -> mapToResponse(t, challenge, true))
+            .toList();
+    }
+
+    @Transactional
+    public TeamInvitationResponse inviteToTeam(UUID teamId, UUID actorId, TeamInvitationRequest req) {
+        Team team = teamRepository.findById(teamId)
+            .orElseThrow(() -> new ResourceNotFoundException("Team not found."));
+        Challenge challenge = challengeRepository.findById(team.getChallengeId())
+            .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
+
+        requireTeamLeadOrManager(team, challenge, actorId);
+        enforceCapacity(team);
+
+        if ("SOLO".equals(challenge.getParticipationMode())) {
+            throw new BadRequestException("SOLO_CHALLENGE", "This challenge is solo-only and does not permit additional team members.");
+        }
+
+        String identifier = req.identifier().trim();
+        Optional<User> targetUser = identifier.contains("@")
+            ? userRepository.findByNormalizedEmail(identifier.toLowerCase(Locale.ROOT))
+            : profileRepository.findByUsername(identifier.toLowerCase(Locale.ROOT))
+                .flatMap(p -> userRepository.findById(p.getUserId()));
+
+        User invitee = targetUser.orElseThrow(() ->
+            new ResourceNotFoundException("No registered SYNERGIA user found for '" + identifier + "'."));
+
+        if (teamMemberRepository.findByTeamIdAndUserIdAndStatus(teamId, invitee.getId(), "ACTIVE").isPresent()) {
+            throw new ConflictException("ALREADY_MEMBER", "User is already an active member of this team.");
+        }
+        if (invitationRepository.existsByResourceTypeAndResourceIdAndInviteeEmailIgnoreCaseAndStatus(
+            "TEAM", teamId, invitee.getNormalizedEmail(), "PENDING")) {
+            throw new ConflictException("INVITATION_EXISTS", "A pending team invitation already exists for this user.");
+        }
+
+        String role = req.role() != null ? req.role() : "CONTRIBUTOR";
+        String rawToken = TokenHashUtil.generateOpaqueToken(24);
+        Invitation invitation = new Invitation(
+            UUID.randomUUID(),
+            "TEAM",
+            teamId,
+            actorId,
+            invitee.getId(),
+            invitee.getNormalizedEmail(),
+            role,
+            req.responsibilities(),
+            TokenHashUtil.sha256Hex(rawToken),
+            Instant.now().plus(Duration.ofDays(7))
+        );
+        invitationRepository.save(invitation);
+
+        UserProfile inviterProfile = profileRepository.findById(actorId).orElse(null);
+        String inviterName = inviterProfile != null ? inviterProfile.getDisplayName() : "Team Lead";
+
+        notificationService.notifyUser(
+            invitee.getId(),
+            "INVITATIONS",
+            "Team invitation: " + team.getName(),
+            inviterName + " invited you to join team '" + team.getName() + "' as " + role + " for " + challenge.getTitle() + ".",
+            "/workspaces?tab=invitations",
+            Map.of("teamId", teamId.toString(), "invitationId", invitation.getId().toString())
+        );
+        auditService.record("TEAM_MEMBER_INVITED", "TEAM", teamId, Map.of("role", role));
+
+        return new TeamInvitationResponse(
+            invitation.getId(),
+            teamId,
+            team.getName(),
+            challenge.getId(),
+            challenge.getTitle(),
+            role,
+            req.responsibilities(),
+            inviterName,
+            invitation.getExpiresAt(),
+            invitation.getCreatedAt()
+        );
+    }
+
+    @Transactional
+    public TeamResponse acceptInvitation(UUID teamId, UUID invitationId, UUID userId) {
+        Invitation invitation = invitationRepository.findById(invitationId)
+            .orElseThrow(() -> new ResourceNotFoundException("Invitation not found."));
+        if (!"TEAM".equals(invitation.getResourceType()) || !invitation.getResourceId().equals(teamId)) {
+            throw new BadRequestException("Invitation does not belong to this team.");
+        }
+        if (!"PENDING".equals(invitation.getStatus())) {
+            throw new BadRequestException("Invitation is no longer pending.");
+        }
+        if (invitation.isExpired()) {
+            throw new BadRequestException("Invitation has expired.");
+        }
+
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+        boolean matchesUser = invitation.getInviteeUserId() != null && invitation.getInviteeUserId().equals(userId);
+        boolean matchesEmail = invitation.getInviteeEmail() != null && invitation.getInviteeEmail().equalsIgnoreCase(user.getNormalizedEmail());
+        if (!matchesUser && !matchesEmail) {
+            throw new ForbiddenActionException("This invitation is for a different account.");
+        }
+
+        Team team = teamRepository.findById(teamId)
+            .orElseThrow(() -> new ResourceNotFoundException("Team not found."));
+        enforceCapacity(team);
+
+        addMemberToTeamInternal(team, userId, invitation.getIntendedRole(), invitation.getResponsibilities());
+        invitation.accept();
+        invitationRepository.save(invitation);
+
+        auditService.record("TEAM_INVITATION_ACCEPTED", "TEAM", teamId, Map.of("userId", userId.toString()));
+        return getTeam(teamId, userId);
+    }
+
+    @Transactional
+    public TeamResponse joinByInviteCode(String inviteCode, UUID userId) {
+        Team team = teamRepository.findByInviteCode(inviteCode.trim().toUpperCase(Locale.ROOT))
+            .orElseThrow(() -> new ResourceNotFoundException("Invalid team invite code."));
+        Challenge challenge = challengeRepository.findById(team.getChallengeId())
+            .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
+        if (!"PUBLISHED".equals(challenge.getStatus())) {
+            throw new BadRequestException("Challenge is not currently open for joining.");
+        }
+        if ("SOLO".equals(challenge.getParticipationMode())) {
+            throw new BadRequestException("Solo challenges do not support joining teams.");
+        }
+        enforceCapacity(team);
+        addMemberToTeamInternal(team, userId, "CONTRIBUTOR", "Team Contributor");
+        auditService.record("TEAM_JOINED_BY_CODE", "TEAM", team.getId(), Map.of("userId", userId.toString()));
+        return getTeam(team.getId(), userId);
+    }
+
+    @Transactional
+    public TeamMemberResponse updateMember(UUID teamId, UUID targetUserId, UUID actorId, UpdateTeamMemberRequest req) {
+        Team team = teamRepository.findById(teamId)
+            .orElseThrow(() -> new ResourceNotFoundException("Team not found."));
+        Challenge challenge = challengeRepository.findById(team.getChallengeId())
+            .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
+
+        boolean isManager = isChallengeManager(challenge, actorId);
+        boolean isLead = teamMemberRepository.findByTeamIdAndUserIdAndStatus(teamId, actorId, "ACTIVE")
+            .map(m -> "TEAM_LEAD".equals(m.getRole()))
+            .orElse(false);
+
+        if (!isManager && !isLead) {
+            throw new ForbiddenActionException("Only a team lead or challenge manager can update team member roles.");
+        }
+
+        TeamMember target = teamMemberRepository.findByTeamIdAndUserIdAndStatus(teamId, targetUserId, "ACTIVE")
+            .orElseThrow(() -> new ResourceNotFoundException("Active team member not found."));
+
+        if (req.role() != null) {
+            if (actorId.equals(targetUserId) && "TEAM_LEAD".equals(req.role()) && !"TEAM_LEAD".equals(target.getRole())) {
+                throw new ForbiddenActionException("You cannot promote yourself to TEAM_LEAD.");
+            }
+            target.setRole(req.role());
+            if ("TEAM_LEAD".equals(req.role())) {
+                team.setLeadUserId(targetUserId);
+                teamRepository.save(team);
+            }
+        }
+        if (req.responsibilities() != null) {
+            target.setResponsibilities(req.responsibilities().trim());
+        }
+        teamMemberRepository.save(target);
+
+        auditService.record("TEAM_MEMBER_UPDATED", "TEAM", teamId,
+            Map.of("targetUserId", targetUserId.toString(), "role", target.getRole()));
+        UserProfile p = profileRepository.findById(targetUserId).orElse(null);
+        return toMemberDto(target, p);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TeamInvitationResponse> listPendingTeamInvitations(UUID userId) {
+        User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+        List<Invitation> invs = invitationRepository.findByInviteeUserIdAndStatusOrderByCreatedAtDesc(userId, "PENDING");
+        return invs.stream()
+            .filter(i -> !i.isExpired() && "TEAM".equals(i.getResourceType()))
+            .map(i -> {
+                Team t = teamRepository.findById(i.getResourceId()).orElse(null);
+                Challenge c = t != null ? challengeRepository.findById(t.getChallengeId()).orElse(null) : null;
+                UserProfile inviter = profileRepository.findById(i.getInviterId()).orElse(null);
+                return new TeamInvitationResponse(
+                    i.getId(),
+                    i.getResourceId(),
+                    t != null ? t.getName() : "Team",
+                    c != null ? c.getId() : null,
+                    c != null ? c.getTitle() : "Challenge",
+                    i.getIntendedRole(),
+                    i.getResponsibilities(),
+                    inviter != null ? inviter.getDisplayName() : "Team Lead",
+                    i.getExpiresAt(),
+                    i.getCreatedAt()
+                );
+            })
+            .toList();
+    }
+
+    private void requireTeamLeadOrManager(Team team, Challenge challenge, UUID actorId) {
+        boolean isManager = isChallengeManager(challenge, actorId);
+        boolean isLead = teamMemberRepository.findByTeamIdAndUserIdAndStatus(team.getId(), actorId, "ACTIVE")
+            .map(m -> "TEAM_LEAD".equals(m.getRole()))
+            .orElse(false);
+        if (!isManager && !isLead) {
+            throw new ForbiddenActionException("Only a team lead or challenge manager can invite team members.");
+        }
+    }
+
+    private boolean isChallengeManager(Challenge challenge, UUID userId) {
+        try {
+            challengeService.requireCanManage(challenge, userId);
+            return true;
+        } catch (ForbiddenActionException ex) {
+            return false;
+        }
+    }
+
+    private void enforceCapacity(Team team) {
+        if (team.getMaxSize() != null) {
+            long activeCount = teamMemberRepository.countByTeamIdAndStatus(team.getId(), "ACTIVE");
+            if (activeCount >= team.getMaxSize()) {
+                throw new ConflictException("TEAM_FULL", "Team has reached its maximum size of " + team.getMaxSize() + " members.");
+            }
+        }
+    }
+
+    private TeamResponse mapToResponse(Team team, Challenge challenge, boolean includeInviteCode) {
+        return mapToResponse(team, challenge, includeInviteCode, false);
+    }
+
+    private TeamResponse mapToResponse(Team team, Challenge challenge, boolean includeInviteCode, boolean maskBlind) {
+        Workspace ws = workspaceRepository.findByTeamId(team.getId()).orElse(null);
+        List<TeamMember> allHistory = teamMemberRepository.findByTeamIdOrderByJoinedAtAsc(team.getId());
+        Map<UUID, UserProfile> profiles = profileRepository.findByUserIdIn(
+            allHistory.stream().map(TeamMember::getUserId).distinct().toList()
+        ).stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+
+        List<TeamMemberResponse> active = allHistory.stream()
+            .filter(m -> "ACTIVE".equals(m.getStatus()))
+            .map(m -> toMemberDto(m, profiles.get(m.getUserId()), maskBlind))
+            .toList();
+        List<TeamMemberResponse> history = allHistory.stream()
+            .map(m -> toMemberDto(m, profiles.get(m.getUserId()), maskBlind))
+            .toList();
+
+        return new TeamResponse(
+            team.getId(),
+            challenge.getId(),
+            challenge.getTitle(),
+            ws != null ? ws.getId() : null,
+            maskBlind ? "Blind Evaluation Team" : team.getName(),
+            team.getDescription(),
+            maskBlind ? null : team.getLeadUserId(),
+            team.getStatus(),
+            team.getMaxSize(),
+            includeInviteCode ? team.getInviteCode() : null,
+            active,
+            history,
+            team.getCreatedAt()
+        );
+    }
+
+    private TeamMemberResponse toMemberDto(TeamMember m, UserProfile p) {
+        return toMemberDto(m, p, false);
+    }
+
+    private TeamMemberResponse toMemberDto(TeamMember m, UserProfile p, boolean maskBlind) {
+        if (maskBlind) {
+            return new TeamMemberResponse(
+                m.getId(),
+                null,
+                "anonymous-contributor",
+                "Blind Evaluation Contributor",
+                null,
+                m.getRole(),
+                m.getResponsibilities(),
+                m.getStatus(),
+                m.getJoinedAt(),
+                m.getLeftAt()
+            );
+        }
+        return new TeamMemberResponse(
+            m.getId(),
+            m.getUserId(),
+            p != null ? p.getUsername() : "builder",
+            p != null ? p.getDisplayName() : "Builder",
+            p != null ? p.getHeadline() : null,
+            m.getRole(),
+            m.getResponsibilities(),
+            m.getStatus(),
+            m.getJoinedAt(),
+            m.getLeftAt()
+        );
+    }
+}

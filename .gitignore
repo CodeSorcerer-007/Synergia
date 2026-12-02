@@ -1,0 +1,31 @@
+# Environment & local secrets
+.env
+.env.*
+!.env.example
+
+# Local persistent uploads outside source tree
+.synergia-uploads/
+uploads/
+
+# Backend / Maven / Java
+backend/target/
+backend/.mvn/timing.properties
+*.jar
+*.war
+*.log
+
+# Frontend / Node / Vite / Tests
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/playwright-report/
+frontend/test-results/
+frontend/.eslintcache
+
+# IDE & OS
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db

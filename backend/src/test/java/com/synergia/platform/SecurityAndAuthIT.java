@@ -1,0 +1,108 @@
+package com.synergia.platform;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.HttpClientErrorException;
+
+class SecurityAndAuthIT extends AbstractIntegrationTest {
+
+    @Test
+    void privateEndpointsRequireAuthentication() {
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            client().get().uri("/users/me").retrieve().toBodilessEntity()
+        );
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            client().get().uri("/users/me/dashboard").retrieve().toBodilessEntity()
+        );
+    }
+
+    @Test
+    void registrationGeneratesRecoveryCodesAndRefreshRotationDetectsReuse() {
+        RegisteredActor actor = registerUser("Auth Tester", "auth-rot");
+        assertNotNull(actor.accessToken());
+        assertEquals(8, actor.recoveryCodes().size());
+        assertTrue(actor.refreshCookieHeader().contains("synergia_refresh="));
+
+        // 1. Rotate refresh token once -> succeeds and issues new cookie
+        ResponseEntity<Map> refreshed = client().post()
+            .uri("/auth/refresh")
+            .header(HttpHeaders.COOKIE, actor.refreshCookieHeader())
+            .retrieve()
+            .toEntity(Map.class);
+        assertEquals(200, refreshed.getStatusCode().value());
+        String newAccessToken = (String) refreshed.getBody().get("accessToken");
+        assertNotNull(newAccessToken);
+        List<String> newCookies = refreshed.getHeaders().get(HttpHeaders.SET_COOKIE);
+        String newCookiePair = newCookies.get(0).split(";")[0];
+        assertNotEquals(actor.refreshCookieHeader(), newCookiePair);
+
+        // 2. Replay the OLD refresh token -> must fail 401 AND revoke family!
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            client().post()
+                .uri("/auth/refresh")
+                .header(HttpHeaders.COOKIE, actor.refreshCookieHeader())
+                .retrieve()
+                .toBodilessEntity()
+        );
+
+        // 3. Using the newer cookie after reuse detection -> ALSO rejected 401!
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            client().post()
+                .uri("/auth/refresh")
+                .header(HttpHeaders.COOKIE, newCookiePair)
+                .retrieve()
+                .toBodilessEntity()
+        );
+    }
+
+    @Test
+    void recoveryCodeWorksOnceAndDeactivatedUsersAreBlocked() {
+        RegisteredActor actor = registerUser("Recover User", "recover");
+        String singleUseCode = actor.recoveryCodes().get(0);
+
+        // Reset password via recovery code
+        ResponseEntity<Map> recovered = client().post()
+            .uri("/auth/recover")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of(
+                "email", actor.email(),
+                "recoveryCode", singleUseCode,
+                "newPassword", "RecoveredPass999!"
+            ))
+            .retrieve()
+            .toEntity(Map.class);
+        assertEquals(200, recovered.getStatusCode().value());
+        String freshToken = (String) recovered.getBody().get("accessToken");
+
+        // Reusing same code must fail
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            client().post()
+                .uri("/auth/recover")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                    "email", actor.email(),
+                    "recoveryCode", singleUseCode,
+                    "newPassword", "RecoveredPass888!"
+                ))
+                .retrieve()
+                .toBodilessEntity()
+        );
+
+        // Deactivate account -> subsequent login blocked
+        authedClient(freshToken).post().uri("/users/me/deactivate").retrieve().toBodilessEntity();
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            client().post()
+                .uri("/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("email", actor.email(), "password", "RecoveredPass999!"))
+                .retrieve()
+                .toBodilessEntity()
+        );
+    }
+}

@@ -1,0 +1,40 @@
+# Render Blueprint (Free Tier Demo Deployment)
+# Note: Free Web Services sleep after 15m idle, have 512 MB RAM, and an ephemeral disk.
+# Free Key Value (Valkey 8) is 25 MB in-memory only and ephemeral.
+services:
+  - type: web
+    name: synergia-api
+    runtime: docker
+    dockerfilePath: ./infrastructure/docker/Dockerfile.backend
+    dockerContext: .
+    plan: free
+    healthCheckPath: /actuator/health/readiness
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: SERVER_PORT
+        value: "8080"
+      - key: SPRING_DATASOURCE_URL
+        sync: false
+      - key: SPRING_DATASOURCE_USERNAME
+        sync: false
+      - key: SPRING_DATASOURCE_PASSWORD
+        sync: false
+      - key: SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE
+        value: "4"
+      - key: SYNERGIA_JWT_SECRET
+        generateValue: true
+      - key: SYNERGIA_COOKIE_SECURE
+        value: "true"
+      - key: SYNERGIA_COOKIE_SAME_SITE
+        value: Lax
+      - key: SYNERGIA_STORAGE_MODE
+        value: disabled
+      - key: SYNERGIA_MAIL_MODE
+        value: none
+      - key: SYNERGIA_REDIS_ENABLED
+        value: "false"
+      - key: SYNERGIA_CORS_ALLOWED_ORIGINS
+        sync: false
+      - key: SYNERGIA_WS_ALLOWED_ORIGINS
+        sync: false

@@ -1,0 +1,140 @@
+package com.synergia.platform;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+import com.synergia.platform.challenge.api.ChallengeDtos.*;
+import com.synergia.platform.challenge.domain.Challenge;
+import com.synergia.platform.challenge.domain.ChallengeCategory;
+import com.synergia.platform.challenge.repository.*;
+import com.synergia.platform.challenge.service.ChallengeService;
+import com.synergia.platform.common.audit.AuditService;
+import com.synergia.platform.common.exception.BadRequestException;
+import com.synergia.platform.common.exception.InvalidStateTransitionException;
+import com.synergia.platform.common.exception.RateLimitExceededException;
+import com.synergia.platform.common.security.RateLimiterService;
+import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.common.security.TokenHashUtil;
+import com.synergia.platform.common.validation.UrlValidator;
+import com.synergia.platform.organization.repository.OrganizationRepository;
+import com.synergia.platform.organization.service.OrganizationService;
+import com.synergia.platform.user.domain.Skill;
+import com.synergia.platform.user.repository.SkillRepository;
+import com.synergia.platform.user.repository.UserProfileRepository;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+class DomainUnitTest {
+
+    @Test
+    void urlValidatorAcceptsHttpHttpsAndRejectsUnsafeSchemes() {
+        assertEquals("https://example.org/demo", UrlValidator.requireSafeHttpUrl(" https://example.org/demo ", "Demo URL"));
+        assertEquals("http://localhost:5173/test", UrlValidator.requireSafeHttpUrl("http://localhost:5173/test", "URL"));
+        assertNull(UrlValidator.requireSafeHttpUrl("   ", "URL"));
+        assertThrows(BadRequestException.class, () -> UrlValidator.requireSafeHttpUrl("javascript:alert(1)", "Demo URL"));
+        assertThrows(BadRequestException.class, () -> UrlValidator.requireSafeHttpUrl("file:///etc/passwd", "Demo URL"));
+        assertThrows(BadRequestException.class, () -> UrlValidator.requireSafeHttpUrl("not-a-url", "Demo URL"));
+    }
+
+    @Test
+    void tokenHashUtilGeneratesDeterministicHashesAndFormattedRecoveryCodes() {
+        String code = TokenHashUtil.generateRecoveryCode();
+        assertTrue(code.matches("^[A-Z0-9]{5}-[A-Z0-9]{5}$"), "Code format: " + code);
+        String h1 = TokenHashUtil.sha256Hex("sample-token");
+        String h2 = TokenHashUtil.sha256Hex("sample-token");
+        assertEquals(h1, h2);
+        assertEquals(64, h1.length());
+        assertNotEquals(h1, TokenHashUtil.sha256Hex("other-token"));
+    }
+
+    @Test
+    void rateLimiterEnforcesWindowThresholdLocally() {
+        RateLimiterService limiter = new RateLimiterService(mock());
+        String key = UUID.randomUUID().toString();
+        limiter.checkLimit("test-bucket", key, 2, Duration.ofMinutes(1));
+        limiter.checkLimit("test-bucket", key, 2, Duration.ofMinutes(1));
+        assertThrows(RateLimitExceededException.class, () ->
+            limiter.checkLimit("test-bucket", key, 2, Duration.ofMinutes(1))
+        );
+    }
+
+    @Test
+    void challengeCreationRejectsRubricWeightsNotSummingTo100() {
+        ChallengeRepository challengeRepo = mock();
+        ChallengeCategoryRepository categoryRepo = mock();
+        ChallengeTagRepository tagRepo = mock();
+        ChallengeRequiredSkillRepository reqSkillRepo = mock();
+        EvaluationCriterionRepository criterionRepo = mock();
+        OrganizationRepository orgRepo = mock();
+        OrganizationService orgService = mock();
+        SkillRepository skillRepo = mock();
+        UserProfileRepository profileRepo = mock();
+        AuditService auditService = mock();
+
+        ChallengeService service = new ChallengeService(
+            challengeRepo, categoryRepo, tagRepo, reqSkillRepo, criterionRepo,
+            orgRepo, mock(), orgService, skillRepo, profileRepo, mock(), auditService
+        );
+
+        UUID orgId = UUID.randomUUID();
+        UUID userId = UUID.randomUUID();
+        when(categoryRepo.findBySlug("software-systems"))
+            .thenReturn(Optional.of(new ChallengeCategory(UUID.randomUUID(), "software-systems", "Software", "Desc", 1)));
+
+        CreateChallengeRequest invalidRubricReq = new CreateChallengeRequest(
+            orgId,
+            "software-systems",
+            "Offline Sync Challenge",
+            "Summary of enough characters.",
+            "Long enough problem statement with real details and constraints.",
+            null,
+            "Working verified prototype.",
+            null,
+            "Repository and test suite",
+            null,
+            "INTERMEDIATE",
+            "TEAM",
+            "PUBLIC",
+            false,
+            true,
+            10,
+            4,
+            null, null, null, null,
+            null, null, null, null,
+            List.of("offline"),
+            List.of(new RequiredSkillInput("java", "REQUIRED")),
+            List.of(new EvaluationCriterionInput("Fit", "Fits", 10, 80))
+        );
+
+        assertThrows(BadRequestException.class, () -> service.create(userId, invalidRubricReq));
+    }
+
+    @Test
+    void challengeLifecycleRejectsIllegalStateTransitions() {
+        ChallengeRepository challengeRepo = mock();
+        ChallengeCategory cat = new ChallengeCategory(UUID.randomUUID(), "software-systems", "Software", "Desc", 1);
+        UUID orgId = UUID.randomUUID();
+        UUID challengeId = UUID.randomUUID();
+        Challenge closed = new Challenge(
+            challengeId, "closed-challenge", orgId, UUID.randomUUID(), cat,
+            "Closed Challenge", "Summary text.", "Detailed problem statement here.", "Desired outcome", "Deliverables"
+        );
+        closed.setStatus("CLOSED");
+
+        when(challengeRepo.findWithCategoryById(challengeId)).thenReturn(Optional.of(closed));
+        ChallengeService service = new ChallengeService(
+            challengeRepo, mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock()
+        );
+        SynergiaUserPrincipal admin = new SynergiaUserPrincipal(UUID.randomUUID(), "admin@synergia.local", "PLATFORM_ADMIN");
+
+        assertThrows(InvalidStateTransitionException.class, () ->
+            service.pause(challengeId, admin, new ChallengeStatusActionRequest("Pause", false))
+        );
+        assertThrows(InvalidStateTransitionException.class, () ->
+            service.close(challengeId, admin, new ChallengeStatusActionRequest("Close", false))
+        );
+    }
+}
