@@ -28,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -47,6 +48,7 @@ public class AuthService {
     private final EmailDeliveryService emailDeliveryService;
     private final AuditService auditService;
     private final AppProperties properties;
+    private final int registerRateLimit;
 
     public AuthService(
         UserRepository userRepository,
@@ -58,7 +60,8 @@ public class AuthService {
         RateLimiterService rateLimiter,
         EmailDeliveryService emailDeliveryService,
         AuditService auditService,
-        AppProperties properties
+        AppProperties properties,
+        @Value("${synergia.rate-limit.register-max:10}") int registerRateLimit
     ) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
@@ -70,13 +73,16 @@ public class AuthService {
         this.emailDeliveryService = emailDeliveryService;
         this.auditService = auditService;
         this.properties = properties;
+        this.registerRateLimit = Math.max(registerRateLimit, 1);
     }
 
     public record AuthSessionResult(AuthResponse response, String rawRefreshToken) {}
 
     @Transactional
     public AuthSessionResult register(RegisterRequest req, String clientIp, String userAgent) {
-        int regLimit = properties.seed() != null && properties.seed().enabled() ? 100 : 10;
+        int regLimit = properties.seed() != null && properties.seed().enabled()
+            ? Math.max(100, registerRateLimit)
+            : registerRateLimit;
         rateLimiter.checkLimit("auth-register", safeKey(clientIp), regLimit, Duration.ofMinutes(10));
         validatePasswordStrength(req.password());
 

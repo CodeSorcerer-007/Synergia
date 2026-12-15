@@ -240,5 +240,59 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             .retrieve()
             .body(Map.class);
         assertEquals("PUBLISHER_CONFIRMED", confirmed.get("verificationStatus"));
+
+        // 5. Public solutions search & verificationStatus filter + challenges sort=popular
+        Map<String, Object> filteredSolutions = client().get()
+            .uri("/solutions?q=Offline&verificationStatus=PUBLISHER_CONFIRMED")
+            .retrieve()
+            .body(Map.class);
+        List<Map<String, Object>> matchingSolutions = (List<Map<String, Object>>) filteredSolutions.get("content");
+        assertTrue(matchingSolutions.stream().anyMatch(s -> "Offline Queue Engine Solution".equals(s.get("title"))));
+
+        Map<String, Object> nonMatchingStatus = client().get()
+            .uri("/solutions?verificationStatus=PLATFORM_VERIFIED")
+            .retrieve()
+            .body(Map.class);
+        List<Map<String, Object>> platformOnly = (List<Map<String, Object>>) nonMatchingStatus.get("content");
+        assertTrue(platformOnly.stream().noneMatch(s -> "Offline Queue Engine Solution".equals(s.get("title"))));
+
+        assertEquals(200, client().get().uri("/challenges?status=PUBLISHED&sort=popular").retrieve().toBodilessEntity().getStatusCode().value());
+
+        // 6. Contribution dispute BOLA protection
+        UUID contributionId = jdbcTemplate.queryForObject(
+            "SELECT id FROM contribution_records WHERE workspace_id = ? LIMIT 1",
+            UUID.class,
+            workspaceId
+        );
+        assertThrows(HttpClientErrorException.Forbidden.class, () ->
+            authedClient(outsider.accessToken()).post()
+                .uri("/contributions/" + contributionId + "/dispute")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("reason", "Unauthorized outsider dispute attempt."))
+                .retrieve()
+                .toBodilessEntity()
+        );
+        Map<String, Object> disputed = authedClient(builder.accessToken()).post()
+            .uri("/contributions/" + contributionId + "/dispute")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("reason", "Clarifying commit scope before verification."))
+            .retrieve()
+            .body(Map.class);
+        assertEquals("DISPUTED", disputed.get("verificationStatus"));
+
+        // 7. Team single-membership invariant enforced on joinByInviteCode
+        Map<String, Object> secondTeam = authedClient(owner.accessToken()).post()
+            .uri("/teams")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("challengeId", challengeId, "name", "Second Squad " + slug))
+            .retrieve()
+            .body(Map.class);
+        String secondInviteCode = (String) secondTeam.get("inviteCode");
+        assertThrows(HttpClientErrorException.Conflict.class, () ->
+            authedClient(builder.accessToken()).post()
+                .uri("/teams/join-by-code?code=" + secondInviteCode)
+                .retrieve()
+                .toBodilessEntity()
+        );
     }
 }

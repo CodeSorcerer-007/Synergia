@@ -243,7 +243,7 @@ export function LandingPage() {
                     </Link>
                   </h3>
                   <p className="mt-1 text-xs text-[var(--text-muted)]">
-                    {sol.organizationName} · Team {sol.teamName}
+                    {sol.organizationName ? `${sol.organizationName} · ` : ''}Team {sol.teamName}
                   </p>
                   <p className="mt-2.5 line-clamp-3 text-sm text-[var(--text-muted)]">
                     {sol.outcomeSummary}

@@ -24,7 +24,7 @@ export const registerSchema = z.object({
     .min(10, 'Password must be at least 10 characters')
     .max(128, 'Password must be 128 characters or fewer'),
   termsAccepted: z.literal(true, {
-    errorMap: () => ({ message: 'You must accept the platform terms and conduct policy.' }),
+    error: 'You must accept the platform terms and conduct policy.',
   }),
 });
 
@@ -81,7 +81,7 @@ export const challengeCriterionSchema = z.object({
 });
 
 export const challengeSchema = z.object({
-  organizationId: z.string().uuid('Select an organization'),
+  organizationId: z.guid('Select an organization'),
   categorySlug: z.string().min(1, 'Select a category'),
   title: z.string().trim().min(5, 'Title must be at least 5 characters').max(200),
   summary: z.string().trim().min(10, 'Summary must be at least 10 characters').max(400),
@@ -125,7 +125,7 @@ export const applicationSchema = z.object({
 });
 
 export const teamSchema = z.object({
-  challengeId: z.string().uuid('Challenge is required'),
+  challengeId: z.guid('Challenge is required'),
   name: z.string().trim().min(2, 'Team name is required').max(120),
   description: z.string().trim().max(600).optional().or(z.literal('')),
   responsibilities: z.string().trim().max(300).optional().or(z.literal('')),
@@ -198,7 +198,7 @@ export const reportSchema = z.object({
     'SOLUTION',
     'CONTRIBUTION',
   ]),
-  targetId: z.string().uuid('Target ID must be a valid UUID'),
+  targetId: z.guid('Target ID must be a valid UUID'),
   reason: z.string().trim().min(3, 'Provide a concise reason').max(120),
   details: z.string().trim().min(5, 'Provide specific details').max(3000),
 });

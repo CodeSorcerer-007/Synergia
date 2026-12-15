@@ -54,11 +54,13 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        List<String> origins = (properties.ws() != null && properties.ws().allowedOrigins() != null)
+        List<String> rawOrigins = (properties.ws() != null && properties.ws().allowedOrigins() != null)
             ? properties.ws().allowedOrigins()
             : List.of("http://localhost:5173");
+        List<String> origins = rawOrigins.stream().map(String::trim).filter(s -> !s.isBlank()).toList();
+        List<String> resolved = origins.isEmpty() ? List.of("http://localhost:5173") : origins;
         registry.addEndpoint("/ws")
-            .setAllowedOrigins(origins.toArray(String[]::new));
+            .setAllowedOriginPatterns(resolved.toArray(String[]::new));
     }
 
     @Override
@@ -76,17 +78,27 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                         principal, null, principal.authorities()
                     ));
                 } else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+                    if (!(accessor.getUser() instanceof UsernamePasswordAuthenticationToken auth)
+                        || !(auth.getPrincipal() instanceof SynergiaUserPrincipal principal)) {
+                        throw new UnauthorizedException("WebSocket authentication required.");
+                    }
                     String destination = accessor.getDestination();
-                    if (destination != null && destination.startsWith("/topic/workspaces/")) {
-                        if (!(accessor.getUser() instanceof UsernamePasswordAuthenticationToken auth)
-                            || !(auth.getPrincipal() instanceof SynergiaUserPrincipal principal)) {
-                            throw new UnauthorizedException("WebSocket authentication required.");
-                        }
+                    if (destination == null) {
+                        throw new ForbiddenActionException("Invalid subscription destination.");
+                    }
+                    if (destination.startsWith("/topic/workspaces/")) {
                         String rawId = destination.substring("/topic/workspaces/".length()).split("/")[0];
-                        UUID workspaceId = UUID.fromString(rawId);
+                        UUID workspaceId;
+                        try {
+                            workspaceId = UUID.fromString(rawId);
+                        } catch (IllegalArgumentException ex) {
+                            throw new ForbiddenActionException("Invalid workspace subscription destination.");
+                        }
                         if (!workspaceAccessGuard.hasReadAccess(workspaceId, principal)) {
                             throw new ForbiddenActionException("Cannot subscribe to private workspace events.");
                         }
+                    } else {
+                        throw new ForbiddenActionException("Subscription to this destination is not permitted.");
                     }
                 }
                 return message;

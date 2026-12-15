@@ -166,12 +166,20 @@ export function ChallengeDetailPage() {
             <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">{ch.title}</h1>
             <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-[var(--text-muted)]">
               <span>Sponsored by</span>
-              <Link
-                to={`/organizations/${ch.publisher?.organizationSlug}`}
-                className="font-semibold text-[var(--text)] hover:text-[var(--accent)]"
-              >
-                {ch.publisher?.organizationName}
-              </Link>
+              {ch.publisher?.organizationSlug ? (
+                <Link
+                  to={`/organizations/${ch.publisher.organizationSlug}`}
+                  className="font-semibold text-[var(--text)] hover:text-[var(--accent)]"
+                >
+                  {ch.publisher.organizationName || ch.publisher.creatorDisplayName || 'Publisher'}
+                </Link>
+              ) : (
+                <span className="font-semibold text-[var(--text)]">
+                  {ch.publisher?.organizationName ||
+                    ch.publisher?.creatorDisplayName ||
+                    'Independent Publisher'}
+                </span>
+              )}
               {ch.publisher?.verificationStatus === 'VERIFIED' && (
                 <Badge variant="success" className="gap-1">
                   <CheckCircle2 className="h-3 w-3" /> Verified Organization

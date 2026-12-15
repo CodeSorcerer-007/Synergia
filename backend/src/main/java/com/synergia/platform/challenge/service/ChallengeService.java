@@ -334,7 +334,7 @@ public class ChallengeService {
         int safeSize = Math.min(Math.max(size, 1), 40);
         Sort sort = switch (sortBy != null ? sortBy : "newest") {
             case "deadline" -> Sort.by(Sort.Order.asc("due_at").nullsLast(), Sort.Order.desc("created_at"));
-            case "popularity" -> Sort.by(Sort.Order.desc("popularity_score"), Sort.Order.desc("published_at"));
+            case "popularity", "popular" -> Sort.by(Sort.Order.desc("popularity_score"), Sort.Order.desc("published_at"));
             default -> Sort.by(Sort.Order.desc("published_at").nullsLast(), Sort.Order.desc("created_at"));
         };
         Page<Challenge> results = challengeRepository.searchPublic(

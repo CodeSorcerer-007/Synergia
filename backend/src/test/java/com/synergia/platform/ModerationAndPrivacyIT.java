@@ -65,13 +65,31 @@ class ModerationAndPrivacyIT extends AbstractIntegrationTest {
             .body(Map.class);
         UUID reportId = UUID.fromString((String) receipt.get("reportId"));
 
+        RegisteredActor outsider = registerUser("Unrelated Outsider", "mod-out");
+        assertThrows(HttpClientErrorException.Forbidden.class, () ->
+            authedClient(outsider.accessToken()).post()
+                .uri("/reports/" + reportId + "/appeal")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("appealNote", "Unrelated party trying to hijack appeal state."))
+                .retrieve()
+                .toBodilessEntity()
+        );
+
+        Map<String, Object> appealRes = authedClient(owner.accessToken()).post()
+            .uri("/reports/" + reportId + "/appeal")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("appealNote", "Challenge documentation includes official rubric link."))
+            .retrieve()
+            .body(Map.class);
+        assertEquals(Boolean.TRUE, appealRes.get("appealed"));
+
         // Non-moderator cannot access admin moderation endpoints
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
             authedClient(owner.accessToken()).get().uri("/admin/moderation/reports").retrieve().toBodilessEntity()
         );
 
-        // Moderator can read reports and resolve, but cannot access PLATFORM_ADMIN-only /admin/users
-        assertEquals(200, authedClient(modToken).get().uri("/admin/moderation/reports").retrieve().toBodilessEntity().getStatusCode().value());
+        // Moderator can read reports (including APPEALED status) and resolve, but cannot access PLATFORM_ADMIN-only /admin/users
+        assertEquals(200, authedClient(modToken).get().uri("/admin/moderation/reports?status=APPEALED").retrieve().toBodilessEntity().getStatusCode().value());
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
             authedClient(modToken).get().uri("/admin/users").retrieve().toBodilessEntity()
         );

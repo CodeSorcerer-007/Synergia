@@ -30,7 +30,7 @@ public final class DeliveryDtos {
         @Size(max = 1024) String repoUrl,
         boolean extensionRequested,
         @Size(max = 500) String extensionReason,
-        @NotNull @Size(min = 1, max = 20) @Valid List<SubmissionItemInput> items
+        @NotNull @Size(min = 1, max = 20) List<@Valid SubmissionItemInput> items
     ) {}
 
     public record AssignEvaluatorRequest(
@@ -45,7 +45,7 @@ public final class DeliveryDtos {
     ) {}
 
     public record SubmitEvaluationRequest(
-        @NotNull @Size(min = 1) @Valid List<CriterionScoreInput> scores,
+        @NotNull @Size(min = 1) List<@Valid CriterionScoreInput> scores,
         @NotBlank @Size(min = 10, max = 4000) String feedback,
         @NotBlank @Pattern(regexp = "ACCEPT|ACCEPT_WITH_CONDITIONS|REQUEST_REVISION|REJECT") String recommendation,
         boolean releaseFeedbackToTeam

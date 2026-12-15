@@ -6,9 +6,12 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.convert.converter.Converter;
@@ -43,10 +46,12 @@ public class SecurityConfig {
 
     private final AppProperties properties;
     private final JwtService jwtService;
+    private final ObjectMapper objectMapper;
 
-    public SecurityConfig(AppProperties properties, JwtService jwtService) {
+    public SecurityConfig(AppProperties properties, JwtService jwtService, ObjectMapper objectMapper) {
         this.properties = properties;
         this.jwtService = jwtService;
+        this.objectMapper = objectMapper;
     }
 
     @Bean
@@ -73,7 +78,9 @@ public class SecurityConfig {
             .headers(headers -> headers
                 .frameOptions(frame -> frame.deny())
                 .referrerPolicy(ref -> ref.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
-                .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'self'; frame-ancestors 'none'"))
+                .contentSecurityPolicy(csp -> csp.policyDirectives(
+                    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+                ))
             )
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint((req, res, authEx) ->
@@ -150,10 +157,11 @@ public class SecurityConfig {
     @Bean
     CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        List<String> origins = (properties.cors() != null && properties.cors().allowedOrigins() != null)
+        List<String> rawOrigins = (properties.cors() != null && properties.cors().allowedOrigins() != null)
             ? properties.cors().allowedOrigins()
             : List.of("http://localhost:5173");
-        config.setAllowedOrigins(origins);
+        List<String> origins = rawOrigins.stream().map(String::trim).filter(s -> !s.isBlank()).toList();
+        config.setAllowedOriginPatterns(origins.isEmpty() ? List.of("http://localhost:5173") : origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Trace-Id", "Idempotency-Key"));
         config.setExposedHeaders(List.of("X-Trace-Id", "Content-Disposition"));
@@ -164,7 +172,7 @@ public class SecurityConfig {
         return source;
     }
 
-    private static void writeProblem(
+    private void writeProblem(
         HttpServletResponse response,
         HttpStatus status,
         String code,
@@ -174,16 +182,13 @@ public class SecurityConfig {
         response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
-        String json = """
-            {"type":"https://synergia.platform/errors/%s","title":"%s","status":%d,"detail":"%s","instance":"%s","code":"%s"}
-            """.formatted(
-            code.toLowerCase(),
-            status.getReasonPhrase(),
-            status.value(),
-            detail.replace("\"", "'"),
-            instance != null ? instance.replace("\"", "'") : "",
-            code
-        );
-        response.getWriter().write(json);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("type", "https://synergia.platform/errors/" + code.toLowerCase(Locale.ROOT).replace('_', '-'));
+        body.put("title", status.getReasonPhrase());
+        body.put("status", status.value());
+        body.put("detail", detail != null ? detail : "");
+        body.put("instance", instance != null ? instance : "");
+        body.put("code", code);
+        objectMapper.writeValue(response.getWriter(), body);
     }
 }

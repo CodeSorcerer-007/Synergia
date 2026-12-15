@@ -24,6 +24,14 @@
   --danger-soft: #fef2f2;
   --info: #0369a1;
   --info-soft: #f0f9ff;
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --surface-muted: var(--bg-subtle);
+  --border: var(--border-hairline);
+  --text: var(--text-primary);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
 }
 
 .dark {
@@ -48,6 +56,11 @@
   --danger-soft: rgba(239, 68, 68, 0.14);
   --info: #38bdf8;
   --info-soft: rgba(56, 189, 248, 0.14);
+  --bg: var(--bg-canvas);
+  --surface: var(--bg-surface);
+  --surface-muted: var(--bg-subtle);
+  --border: var(--border-hairline);
+  --text: var(--text-primary);
 }
 
 @layer base {

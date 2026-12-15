@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -101,6 +102,40 @@ class SecurityAndAuthIT extends AbstractIntegrationTest {
                 .uri("/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(Map.of("email", actor.email(), "password", "RecoveredPass999!"))
+                .retrieve()
+                .toBodilessEntity()
+        );
+    }
+
+    @Test
+    void xForwardedForHeaderSpoofingCannotBypassIpRateLimit() {
+        String targetEmail = "xff-spoof-" + UUID.randomUUID().toString().substring(0, 8) + "@synergia.test";
+        for (int i = 1; i <= 8; i++) {
+            final int attempt = i;
+            assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+                client().post()
+                    .uri("/auth/recover")
+                    .header("X-Forwarded-For", "198.51.100." + attempt)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of(
+                        "email", targetEmail,
+                        "recoveryCode", "ABCDE-FGHJK",
+                        "newPassword", "RecoveredPass777!"
+                    ))
+                    .retrieve()
+                    .toBodilessEntity()
+            );
+        }
+        assertThrows(HttpClientErrorException.TooManyRequests.class, () ->
+            client().post()
+                .uri("/auth/recover")
+                .header("X-Forwarded-For", "198.51.100.99")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                    "email", targetEmail,
+                    "recoveryCode", "ABCDE-FGHJK",
+                    "newPassword", "RecoveredPass777!"
+                ))
                 .retrieve()
                 .toBodilessEntity()
         );

@@ -55,7 +55,7 @@ public class ModerationController {
         @Valid @RequestBody AppealReportRequest req
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
-        moderationService.submitAppeal(reportId, user.userId(), req);
+        moderationService.submitAppeal(reportId, user, req);
         return ResponseEntity.ok(Map.of("appealed", true));
     }
 

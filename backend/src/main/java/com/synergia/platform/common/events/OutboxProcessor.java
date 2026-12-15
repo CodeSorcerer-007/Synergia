@@ -35,9 +35,9 @@ public class OutboxProcessor {
         processPending();
     }
 
+    @Transactional
     public void processPending() {
-        List<OutboxEvent> pending = outboxRepository
-            .findTop50ByStatusAndNextAttemptAtLessThanEqualOrderByCreatedAtAsc("PENDING", Instant.now());
+        List<OutboxEvent> pending = outboxRepository.lockNextPendingBatch();
         for (OutboxEvent event : pending) {
             try {
                 if ("SEND_EMAIL".equals(event.getEventType())) {

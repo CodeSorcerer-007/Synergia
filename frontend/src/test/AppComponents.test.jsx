@@ -3,10 +3,13 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { ToastProvider } from '@/components/feedback/Feedback';
+import { ErrorState, InlineAlert, ToastProvider } from '@/components/feedback/Feedback';
+import { Badge } from '@/components/ui/primitives';
+import { Input } from '@/components/ui/input';
 import { ChallengeCard } from '@/components/challenges/ChallengeCard';
 import { ChallengesPage } from '@/pages/ChallengesPage';
-import { LoginPage } from '@/pages/AuthPages';
+import { SolutionsPage } from '@/pages/SolutionsPages';
+import { LoginPage, RecoverPage } from '@/pages/AuthPages';
 import { api } from '@/lib/api/client';
 import { challengeSchema, loginSchema, registerSchema } from '@/lib/validation/schemas';
 
@@ -171,5 +174,89 @@ describe('ChallengesPage search and API integration states', () => {
     );
     expect(screen.getByRole('heading', { name: /Sign in to SYNERGIA/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/Email address/i)).toBeInTheDocument();
+  });
+
+  it('renders InlineAlert tone/description/action, ErrorState message, Input aria-invalid, and Badge variants', () => {
+    render(
+      <div>
+        <InlineAlert
+          tone="danger"
+          title="Sign-in failed"
+          description="Invalid credentials provided."
+          action={<button type="button">Reset</button>}
+        />
+        <ErrorState message="Custom fallback message" />
+        <Input aria-label="Broken field" error="Required" />
+        <Badge variant="outline">OUTLINE</Badge>
+        <Badge variant="default">DEFAULT</Badge>
+      </div>
+    );
+
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]).toHaveTextContent('Sign-in failed');
+    expect(alerts[0]).toHaveTextContent('Invalid credentials provided.');
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
+    expect(alerts[1]).toHaveTextContent('Custom fallback message');
+    const input = screen.getByLabelText('Broken field');
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(input).not.toHaveAttribute('error');
+    expect(screen.getByText('OUTLINE')).toBeInTheDocument();
+    expect(screen.getByText('DEFAULT')).toBeInTheDocument();
+  });
+
+  it('handles challenges without an organization without linking to /organizations/null', () => {
+    wrap(
+      <ChallengeCard
+        challenge={{
+          id: 'c2',
+          slug: 'solo-civic-audit',
+          title: 'Solo Independent Audit',
+          summary: 'Independent civic dataset check.',
+          categoryName: 'Civic Infrastructure',
+          difficulty: 'BEGINNER',
+          participationMode: 'SOLO',
+          status: 'PUBLISHED',
+          publisher: {
+            organizationName: null,
+            organizationSlug: null,
+            creatorDisplayName: 'Alice Independent',
+          },
+        }}
+      />
+    );
+
+    expect(screen.getByText('Alice Independent')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Alice Independent/i })).not.toBeInTheDocument();
+  });
+
+  it('uses 5-5 recovery code placeholder format on RecoverPage', () => {
+    wrap(<RecoverPage />);
+    expect(screen.getByPlaceholderText('ABCDE-FGHJK')).toBeInTheDocument();
+  });
+
+  it('forwards q and verificationStatus filters from SolutionsPage', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockResolvedValue({
+      content: [],
+      page: 0,
+      size: 20,
+      totalElements: 0,
+      totalPages: 1,
+    });
+
+    const user = userEvent.setup();
+    wrap(<SolutionsPage />);
+
+    const searchInput = screen.getByLabelText('Search published solutions');
+    await user.type(searchInput, 'water');
+    await user.click(screen.getByRole('button', { name: /EVIDENCE ATTACHED/i }));
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith(
+        expect.stringMatching(/\/solutions\?.*q=water.*verificationStatus=EVIDENCE_ATTACHED/)
+      );
+    });
+
+    getSpy.mockRestore();
   });
 });

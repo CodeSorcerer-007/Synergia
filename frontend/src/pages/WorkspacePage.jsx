@@ -74,7 +74,10 @@ export function WorkspacePage() {
         if (cancelled || !res?.ticket) return;
 
         const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const brokerURL = import.meta.env.VITE_WS_URL || `${wsProto}//${window.location.host}/ws`;
+        const defaultWsUrl = window.location.hostname.endsWith('.vercel.app')
+          ? 'wss://synergia-api.onrender.com/ws'
+          : `${wsProto}//${window.location.host}/ws`;
+        const brokerURL = import.meta.env.VITE_WS_URL || defaultWsUrl;
 
         stompClient = new Client({
           brokerURL,

@@ -93,14 +93,14 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         WebRequest request
     ) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(
-            HttpStatus.PAYLOAD_TOO_LARGE,
+            HttpStatus.CONTENT_TOO_LARGE,
             "Uploaded file exceeds the maximum allowed size."
         );
         pd.setType(URI.create("https://synergia.platform/errors/payload-too-large"));
         pd.setTitle("File too large");
         pd.setProperty("code", "FILE_TOO_LARGE");
         pd.setProperty("traceId", currentTraceId());
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(pd);
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(pd);
     }
 
     @ExceptionHandler(ObjectOptimisticLockingFailureException.class)

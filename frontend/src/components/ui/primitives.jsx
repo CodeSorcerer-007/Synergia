@@ -8,6 +8,9 @@ const badgeVariants = cva(
       variant: {
         neutral:
           'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-[var(--border-hairline)]',
+        default:
+          'bg-[var(--bg-subtle)] text-[var(--text-secondary)] border-[var(--border-hairline)]',
+        outline: 'bg-transparent text-[var(--text-secondary)] border-[var(--border-strong)]',
         accent: 'bg-[var(--accent-soft)] text-[var(--accent)] border-transparent',
         success: 'bg-[var(--success-soft)] text-[var(--success)] border-transparent',
         warning: 'bg-[var(--warning-soft)] text-[var(--warning)] border-transparent',

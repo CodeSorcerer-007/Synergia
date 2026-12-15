@@ -4,16 +4,21 @@ import com.synergia.platform.challenge.domain.Challenge;
 import com.synergia.platform.challenge.repository.ChallengeRepository;
 import com.synergia.platform.common.audit.AuditService;
 import com.synergia.platform.common.exception.BadRequestException;
+import com.synergia.platform.common.exception.ForbiddenActionException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
 import com.synergia.platform.common.pagination.PageResponse;
 import com.synergia.platform.common.security.RateLimiterService;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.contribution.repository.ContributionRecordRepository;
 import com.synergia.platform.discussion.repository.TaskCommentRepository;
 import com.synergia.platform.impact.repository.SolutionRepository;
 import com.synergia.platform.moderation.domain.Report;
 import com.synergia.platform.moderation.repository.ReportRepository;
 import com.synergia.platform.notification.service.NotificationService;
+import com.synergia.platform.organization.repository.OrganizationMemberRepository;
 import com.synergia.platform.organization.repository.OrganizationRepository;
+import com.synergia.platform.team.repository.TeamMemberRepository;
+import java.util.List;
 import com.synergia.platform.user.domain.UserProfile;
 import com.synergia.platform.user.repository.UserProfileRepository;
 import com.synergia.platform.user.repository.UserRepository;
@@ -79,6 +84,9 @@ public class ModerationService {
     private final SolutionRepository solutionRepository;
     private final UserRepository userRepository;
     private final UserProfileRepository profileRepository;
+    private final OrganizationMemberRepository organizationMemberRepository;
+    private final TeamMemberRepository teamMemberRepository;
+    private final ContributionRecordRepository contributionRecordRepository;
     private final RateLimiterService rateLimiter;
     private final NotificationService notificationService;
     private final AuditService auditService;
@@ -91,6 +99,9 @@ public class ModerationService {
         SolutionRepository solutionRepository,
         UserRepository userRepository,
         UserProfileRepository profileRepository,
+        OrganizationMemberRepository organizationMemberRepository,
+        TeamMemberRepository teamMemberRepository,
+        ContributionRecordRepository contributionRecordRepository,
         RateLimiterService rateLimiter,
         NotificationService notificationService,
         AuditService auditService
@@ -102,6 +113,9 @@ public class ModerationService {
         this.solutionRepository = solutionRepository;
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
+        this.organizationMemberRepository = organizationMemberRepository;
+        this.teamMemberRepository = teamMemberRepository;
+        this.contributionRecordRepository = contributionRecordRepository;
         this.rateLimiter = rateLimiter;
         this.notificationService = notificationService;
         this.auditService = auditService;
@@ -166,13 +180,60 @@ public class ModerationService {
     }
 
     @Transactional
-    public void submitAppeal(UUID reportId, UUID actorId, AppealReportRequest req) {
+    public void submitAppeal(UUID reportId, SynergiaUserPrincipal actor, AppealReportRequest req) {
         Report report = reportRepository.findById(reportId)
             .orElseThrow(() -> new ResourceNotFoundException("Report not found."));
-        report.setAppealNote(req.appealNote().trim());
+        if (!canAppealReport(report, actor)) {
+            throw new ForbiddenActionException("You do not have permission to appeal this report.");
+        }
+        report.appeal(req.appealNote().trim());
         reportRepository.save(report);
         auditService.record("MODERATION_APPEAL_SUBMITTED", report.getTargetType(), report.getTargetId(),
-            Map.of("reportId", reportId.toString(), "appellantId", actorId.toString()));
+            Map.of("reportId", reportId.toString(), "appellantId", actor.userId().toString()));
+    }
+
+    private boolean canAppealReport(Report report, SynergiaUserPrincipal actor) {
+        if (actor.isModeratorOrAdmin() || report.getReporterId().equals(actor.userId())) {
+            return true;
+        }
+        UUID targetId = report.getTargetId();
+        return switch (report.getTargetType()) {
+            case "PROFILE" -> profileRepository.findById(targetId)
+                .map(p -> p.getUserId().equals(actor.userId()))
+                .orElse(false);
+            case "CHALLENGE" -> challengeRepository.findById(targetId)
+                .map(c -> isChallengeOwnerOrManager(c, actor.userId()))
+                .orElse(false);
+            case "ORGANIZATION" -> isOrgManager(targetId, actor.userId());
+            case "COMMENT" -> commentRepository.findById(targetId)
+                .map(c -> c.getAuthorId().equals(actor.userId()))
+                .orElse(false);
+            case "SOLUTION" -> solutionRepository.findById(targetId)
+                .map(sol -> sol.getPublishedBy().equals(actor.userId())
+                    || teamMemberRepository.findByTeamIdAndUserIdAndStatus(sol.getTeamId(), actor.userId(), "ACTIVE").isPresent()
+                    || challengeRepository.findById(sol.getChallengeId())
+                        .map(c -> isChallengeOwnerOrManager(c, actor.userId())).orElse(false))
+                .orElse(false);
+            case "CONTRIBUTION" -> contributionRecordRepository.findById(targetId)
+                .map(rec -> rec.getUserId().equals(actor.userId())
+                    || challengeRepository.findById(rec.getChallengeId())
+                        .map(c -> isChallengeOwnerOrManager(c, actor.userId())).orElse(false))
+                .orElse(false);
+            default -> false;
+        };
+    }
+
+    private boolean isChallengeOwnerOrManager(Challenge c, UUID userId) {
+        if (c.getOrganizationId() != null) {
+            return isOrgManager(c.getOrganizationId(), userId);
+        }
+        return c.getCreatedBy().equals(userId);
+    }
+
+    private boolean isOrgManager(UUID orgId, UUID userId) {
+        return organizationMemberRepository.findByOrganizationIdAndUserIdAndStatus(orgId, userId, "ACTIVE")
+            .map(m -> List.of("OWNER", "ADMIN", "CHALLENGE_MANAGER").contains(m.getRole()))
+            .orElse(false);
     }
 
     private void applyModerationEffect(Report report, String action, String notes) {

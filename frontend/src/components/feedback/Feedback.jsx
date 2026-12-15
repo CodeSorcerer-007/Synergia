@@ -81,12 +81,13 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
-export function PageSkeleton({ rows = 4 }) {
+export function PageSkeleton({ rows = 4, cards }) {
+  const count = cards ?? rows;
   return (
     <div className="space-y-4 py-4" aria-busy="true" aria-label="Loading content">
       <div className="h-7 w-56 animate-pulse rounded bg-[var(--bg-subtle)]" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: rows }).map((_, i) => (
+        {Array.from({ length: count }).map((_, i) => (
           <div
             key={i}
             className="h-40 animate-pulse rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
@@ -118,8 +119,17 @@ export function EmptyState({ icon: Icon, title, description, action }) {
   );
 }
 
-export function ErrorState({ title = 'Unable to load data', error, onRetry }) {
-  const message = error?.detail || error?.message || 'An unexpected communication error occurred.';
+export function ErrorState({
+  title = 'Unable to load data',
+  error,
+  message: explicitMessage,
+  onRetry,
+}) {
+  const message =
+    explicitMessage ||
+    error?.detail ||
+    error?.message ||
+    'An unexpected communication error occurred.';
   return (
     <div
       role="alert"
@@ -147,25 +157,34 @@ export function ErrorState({ title = 'Unable to load data', error, onRetry }) {
   );
 }
 
-export function InlineAlert({ variant = 'info', title, children, className }) {
+export function InlineAlert({ variant, tone, title, description, action, children, className }) {
+  const effectiveVariant = variant || tone || 'info';
   const styles =
-    variant === 'danger'
+    effectiveVariant === 'danger'
       ? 'border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--text-primary)]'
-      : variant === 'warning'
+      : effectiveVariant === 'warning'
         ? 'border-[var(--warning)]/35 bg-[var(--warning-soft)] text-[var(--text-primary)]'
-        : variant === 'success'
+        : effectiveVariant === 'success'
           ? 'border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--text-primary)]'
           : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)]';
 
+  const body = description ?? children;
   return (
     <div
-      role={variant === 'danger' ? 'alert' : 'note'}
-      className={cn('rounded-md border px-4 py-3 text-sm', styles, className)}
+      role={effectiveVariant === 'danger' ? 'alert' : 'note'}
+      className={cn(
+        'flex flex-col gap-3 rounded-md border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between',
+        styles,
+        className
+      )}
     >
-      {title ? <p className="font-medium">{title}</p> : null}
-      {children ? (
-        <div className={cn(title ? 'mt-1' : '', 'text-[var(--text-secondary)]')}>{children}</div>
-      ) : null}
+      <div className="min-w-0 flex-1">
+        {title ? <p className="font-medium">{title}</p> : null}
+        {body ? (
+          <div className={cn(title ? 'mt-1' : '', 'text-[var(--text-secondary)]')}>{body}</div>
+        ) : null}
+      </div>
+      {action ? <div className="shrink-0">{action}</div> : null}
     </div>
   );
 }

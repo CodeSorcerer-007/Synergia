@@ -57,7 +57,13 @@ export function SolutionsPage() {
           />
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs">
-          {['ALL', 'PLATFORM_VERIFIED', 'PUBLISHER_CONFIRMED', 'SELF_REPORTED'].map((status) => (
+          {[
+            'ALL',
+            'PLATFORM_VERIFIED',
+            'PUBLISHER_CONFIRMED',
+            'EVIDENCE_ATTACHED',
+            'SELF_REPORTED',
+          ].map((status) => (
             <button
               key={status}
               type="button"
@@ -111,10 +117,20 @@ export function SolutionsPage() {
                     </Link>
                   </h2>
                   <p className="mt-1 text-xs text-[var(--text-muted)]">
-                    <Link to={`/organizations/${sol.organizationSlug}`} className="hover:underline">
-                      {sol.organizationName}
-                    </Link>{' '}
-                    · Team {sol.teamName}
+                    {sol.organizationSlug ? (
+                      <>
+                        <Link
+                          to={`/organizations/${sol.organizationSlug}`}
+                          className="hover:underline"
+                        >
+                          {sol.organizationName}
+                        </Link>{' '}
+                        ·{' '}
+                      </>
+                    ) : sol.organizationName ? (
+                      `${sol.organizationName} · `
+                    ) : null}
+                    Team {sol.teamName}
                   </p>
                 </div>
 
@@ -227,14 +243,21 @@ export function SolutionDetailPage() {
             className="font-medium text-[var(--accent)] hover:underline"
           >
             {sol.challengeTitle}
-          </Link>{' '}
-          sponsored by{' '}
-          <Link
-            to={`/organizations/${sol.organizationSlug}`}
-            className="font-medium text-[var(--accent)] hover:underline"
-          >
-            {sol.organizationName}
           </Link>
+          {sol.organizationSlug ? (
+            <>
+              {' '}
+              sponsored by{' '}
+              <Link
+                to={`/organizations/${sol.organizationSlug}`}
+                className="font-medium text-[var(--accent)] hover:underline"
+              >
+                {sol.organizationName}
+              </Link>
+            </>
+          ) : sol.organizationName ? (
+            <> sponsored by {sol.organizationName}</>
+          ) : null}
         </p>
 
         {sol.canPublisherConfirm && (

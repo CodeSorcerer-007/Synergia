@@ -80,6 +80,12 @@ public class Report {
     public String getResolutionNotes() { return resolutionNotes; }
     public String getAppealNote() { return appealNote; }
     public void setAppealNote(String appealNote) { this.appealNote = appealNote; this.updatedAt = Instant.now(); }
+
+    public void appeal(String appealNote) {
+        this.appealNote = appealNote;
+        this.status = "APPEALED";
+        this.updatedAt = Instant.now();
+    }
     public Instant getResolvedAt() { return resolvedAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

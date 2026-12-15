@@ -1,20 +1,25 @@
 # SYNERGIA Security & Privacy Model
 
 ## Authentication & Session Security
-- **Password Hashing**: `DelegatingPasswordEncoder` defaulting to Spring Security `Argon2id`, with legacy BCrypt upgrade compatibility. Minimum 10-character password requirement enforced cleanly on DTOs and Zod forms.
+- **Password Hashing**: `DelegatingPasswordEncoder` defaulting to Spring Security `Argon2id`, with legacy BCrypt upgrade compatibility. Minimum 10-character password requirement enforced on DTOs and Zod forms.
 - **Short-Lived Access Tokens**: Symmetric HS256 JWTs signed via Nimbus (`SYNERGIA_JWT_SECRET`, minimum 32 bytes enforced at startup by `ConfigurationValidator`), stored strictly in React memory—never `localStorage` or `sessionStorage`.
-- **Rotating Refresh Cookies**: Opaque cryptographic tokens stored hashed (SHA-256) in `refresh_sessions` with `HttpOnly`, `SameSite=Lax`, and configurable `Secure` flag. Refresh replay triggers automatic family revocation (`revoked_reason = REUSE_DETECTED`).
+- **Rotating Refresh Cookies**: Opaque cryptographic tokens stored hashed (SHA-256) in `refresh_sessions` with `HttpOnly`, `SameSite=Lax`, and configurable `Secure` flag (`true` in `prod`). Refresh replay triggers automatic family revocation (`revoked_reason = REUSE_DETECTED`).
 - **One-Time Recovery Codes**: Eight `XXXXX-XXXXX` single-use codes generated on registration and rotation, hashed before storage, enabling password reset in zero-cost no-email deployments.
-- **WebSocket & SSE Auth**: Single-use opaque short-lived tickets (`POST /api/v1/auth/ws-ticket`, 60s TTL) prevent putting bearer JWTs in query logs.
+- **IP Rate Limiting Without Header Spoofing**: `AuthController.extractClientIp` relies strictly on `HttpServletRequest.getRemoteAddr()`. Direct deployments set `server.forward-headers-strategy=none`, while trusted proxy deployments such as Render set `SERVER_FORWARD_HEADERS_STRATEGY=native` so only internal reverse proxies resolve client IP hops. Untrusted `X-Forwarded-For` headers cannot bypass auth rate limits.
+- **WebSocket & SSE Auth**: Single-use opaque short-lived tickets (`POST /api/v1/auth/ws-ticket`, 60s TTL) prevent putting bearer JWTs in query logs. STOMP `CONNECT` authenticates the ticket, and STOMP `SUBSCRIBE` requires an authenticated `SynergiaUserPrincipal`, rejects malformed UUID destinations, restricts topics to `/topic/workspaces/{workspaceId}`, and enforces `WorkspaceAccessGuard.hasReadAccess`.
+- **Origin & Redirect Hygiene**: `SecurityConfig` and `WebSocketConfig` restrict cross-origin REST/WS requests to `https://synergia-zeta.vercel.app` in production (`application-prod.properties`). Frontend `LoginPage` (`sanitizeRedirectPath`) rejects protocol-relative or off-site `?redirect=` parameters.
 
 ## Authorization & Data Isolation
 - **Method + Service Enforcement**: Every sensitive endpoint enforces tenant, workspace, organization, or platform role ownership inside service boundaries via `WorkspaceAccessGuard` and role checks.
-- **Private Workspace Isolation**: Workspaces, milestones, tasks, comments, research notes, decisions, and attachments deny access (`403 Forbidden`) to non-members and unauthorized users, preventing enumeration/ID guessing.
+- **Contribution & Appeal Authorization (BOLA Protection)**: `POST /api/v1/contributions/{id}/dispute` requires the attributed contributor, challenge/organization manager (`challengeService.canUserManage`), or moderator/admin. `POST /api/v1/reports/{id}/appeal` requires the original reporter, an authorized owner/manager of the targeted `PROFILE`/`CHALLENGE`/`ORGANIZATION`/`COMMENT`/`SOLUTION`/`CONTRIBUTION`, or moderator/admin, transitioning the report status to `APPEALED`.
+- **Single Team Per Challenge Invariant**: `TeamService` enforces `ALREADY_IN_CHALLENGE_TEAM` across `createTeam`, `acceptInvitation`, and `joinByInviteCode`.
+- **Private Workspace Isolation**: Workspaces, milestones, tasks, comments, research notes, decisions, and attachments deny access (`403 Forbidden`) to non-members and unauthorized users.
 - **Evaluator Boundary**: Assigned evaluators may inspect workspace materials and score submissions, but receive `403` when attempting to mutate team tasks, milestones, comments, or uploads.
 - **Organization RBAC**: Non-owners cannot self-promote to `OWNER` or demote/remove the final remaining `OWNER`.
 - **Moderation & Reporter Privacy**: Safety reports record reporter IDs internally without exposing reporter identity to challenge authors or public listings; `PLATFORM_ADMIN` and `MODERATOR` privilege separation prevents non-admin moderators from editing user roles or organization verification.
 
-## Input Validation & Safe Output
-- **Upload Magic-Byte Verification**: `AttachmentService` verifies binary magic bytes against claimed MIME types before writing bytes, assigns randomized storage keys, sanitizes filenames, and serves downloads with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
-- **URL Safety**: `UrlValidator` allows strictly `http://` and `https://` URLs with valid hosts (`javascript:`, `file:`, and `data:` rejected).
-- **No Sensitive Log Leaks**: Actuator exposes only `/actuator/health` and `/actuator/info`; error responses use sanitized RFC 9457 `ProblemDetail` payloads with stack traces suppressed.
+## Input Validation, Headers & Safe Output
+- **Upload Magic-Byte & Text Verification**: `AttachmentService` verifies binary magic signatures (`pdf`, `png`, `jpg`/`jpeg`, `zip`, `docx`, `xlsx`) and validates text uploads (`txt`, `md`, `csv`, `json`) against NUL (`0x00`) bytes, strict UTF-8 decoding, and JSON token starts. Downloads are served with `Content-Disposition: attachment` and `X-Content-Type-Options: nosniff`.
+- **HTTP Security Headers & Error Responses**: Backend `SecurityConfig` applies `X-Frame-Options: DENY`, `Strict-Origin-WHEN-CROSS-ORIGIN` `Referrer-Policy`, and `Content-Security-Policy` (`default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'`). Security entry-point responses and `ApiExceptionHandler` emit structured RFC 9457 `ProblemDetail` payloads serialized with Jackson `ObjectMapper` without stack-trace leaks.
+- **Vercel Edge Headers**: [frontend/vercel.json](../frontend/vercel.json) enforces `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy: camera=(), microphone=(), geolocation=()`.
+- **URL Safety**: `UrlValidator` and frontend Zod schemas restrict external URLs strictly to `http://` and `https://` with valid hosts (`javascript:`, `file:`, and `data:` rejected).

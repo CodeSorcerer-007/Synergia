@@ -20,11 +20,20 @@ import {
 } from '@/components/ui/primitives';
 import { InlineAlert, useToast } from '@/components/feedback/Feedback';
 
+function sanitizeRedirectPath(raw) {
+  if (typeof raw !== 'string') return '/dashboard';
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
+    return '/dashboard';
+  }
+  return trimmed;
+}
+
 export function LoginPage() {
   const { login, capabilities } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const redirectTo = searchParams.get('redirect') || '/dashboard';
+  const redirectTo = sanitizeRedirectPath(searchParams.get('redirect'));
   const [serverError, setServerError] = useState(null);
 
   const demoQuery = useQuery({
@@ -435,7 +444,7 @@ export function RecoverPage() {
               <Input
                 id="rec-code"
                 type="text"
-                placeholder="ABCD-EFGH"
+                placeholder="ABCDE-FGHJK"
                 className="mt-1.5 font-mono"
                 error={errors.recoveryCode?.message}
                 {...register('recoveryCode')}

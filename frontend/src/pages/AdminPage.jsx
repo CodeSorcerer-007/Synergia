@@ -403,8 +403,8 @@ export function AdminPage() {
               <div>
                 <Badge variant="outline">{l.action}</Badge>
                 <span className="ml-2 text-[var(--text)]">{l.resourceType}</span>
-                {l.actorIdentifier && (
-                  <span className="ml-2 text-[var(--text-muted)]">by {l.actorIdentifier}</span>
+                {l.actorEmail && (
+                  <span className="ml-2 text-[var(--text-muted)]">by {l.actorEmail}</span>
                 )}
               </div>
               <span className="text-[var(--text-muted)]">

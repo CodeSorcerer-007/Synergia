@@ -238,8 +238,25 @@ public class SolutionService {
 
     @Transactional(readOnly = true)
     public PageResponse<SolutionSummaryResponse> listPublic(int page, int size) {
-        Page<Solution> res = solutionRepository.findByVisibilityOrderByPublishedAtDesc(
-            "PUBLIC", PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 30))
+        return listPublic(null, null, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<SolutionSummaryResponse> listPublic(
+        String q,
+        String verificationStatus,
+        int page,
+        int size
+    ) {
+        String normalizedQ = (q == null || q.isBlank()) ? "" : q.trim();
+        String normalizedStatus = (verificationStatus == null || verificationStatus.isBlank()
+            || "ALL".equalsIgnoreCase(verificationStatus.trim()))
+            ? ""
+            : verificationStatus.trim();
+        Page<Solution> res = solutionRepository.searchPublic(
+            normalizedQ,
+            normalizedStatus,
+            PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 30))
         );
         List<Solution> list = res.getContent();
         if (list.isEmpty()) {
@@ -333,16 +350,23 @@ public class SolutionService {
     }
 
     @Transactional
-    public ContributionResponse disputeContribution(UUID contributionId, UUID actorId, DisputeContributionRequest req) {
+    public ContributionResponse disputeContribution(UUID contributionId, SynergiaUserPrincipal actor, DisputeContributionRequest req) {
         ContributionRecord record = contributionRepository.findById(contributionId)
             .orElseThrow(() -> new ResourceNotFoundException("Contribution record not found."));
+        Challenge ch = challengeRepository.findById(record.getChallengeId()).orElse(null);
+        boolean authorized = record.getUserId().equals(actor.userId())
+            || actor.isModeratorOrAdmin()
+            || (ch != null && challengeService.canUserManage(ch, actor));
+        if (!authorized) {
+            throw new ForbiddenActionException("You do not have permission to dispute this contribution record.");
+        }
         record.dispute(req.reason().trim());
         contributionRepository.save(record);
-        auditService.record("CONTRIBUTION_DISPUTED", "CONTRIBUTION", contributionId, Map.of("reason", req.reason().trim()));
-        Challenge c = challengeRepository.findById(record.getChallengeId()).orElse(null);
+        auditService.record("CONTRIBUTION_DISPUTED", "CONTRIBUTION", contributionId,
+            Map.of("reason", req.reason().trim(), "actorId", actor.userId().toString()));
         return new ContributionResponse(
             record.getId(), record.getUserId(), record.getWorkspaceId(), record.getChallengeId(),
-            c != null ? c.getSlug() : "", c != null ? c.getTitle() : "Challenge",
+            ch != null ? ch.getSlug() : "", ch != null ? ch.getTitle() : "Challenge",
             record.getContributionType(), record.getTitle(), record.getSummary(), record.getEvidenceUrl(),
             record.getVerificationStatus(), record.getDisputeNote(), record.getVerifiedAt(), record.getCreatedAt()
         );

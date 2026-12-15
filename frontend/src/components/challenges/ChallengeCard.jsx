@@ -35,10 +35,14 @@ export function ChallengeCard({ challenge }) {
                 to={`/organizations/${publisher.organizationSlug}`}
                 className="font-medium text-[var(--text)] hover:underline"
               >
-                {publisher.organizationName}
+                {publisher.organizationName || publisher.creatorDisplayName || 'Organization'}
               </Link>
             ) : (
-              <span className="font-medium text-[var(--text)]">{publisher.organizationName}</span>
+              <span className="font-medium text-[var(--text)]">
+                {publisher.organizationName ||
+                  publisher.creatorDisplayName ||
+                  'Independent Publisher'}
+              </span>
             )}
             {publisher.verificationStatus === 'VERIFIED' && (
               <span

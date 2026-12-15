@@ -60,10 +60,12 @@ public class SolutionController {
 
     @GetMapping("/solutions")
     public PageResponse<SolutionSummaryResponse> listPublic(
+        @RequestParam(required = false) String q,
+        @RequestParam(required = false) String verificationStatus,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "12") int size
     ) {
-        return solutionService.listPublic(page, size);
+        return solutionService.listPublic(q, verificationStatus, page, size);
     }
 
     @GetMapping("/solutions/{solutionId}")
@@ -86,6 +88,6 @@ public class SolutionController {
         @PathVariable UUID contributionId,
         @Valid @RequestBody DisputeContributionRequest req
     ) {
-        return solutionService.disputeContribution(contributionId, SynergiaUserPrincipal.currentRequired().userId(), req);
+        return solutionService.disputeContribution(contributionId, SynergiaUserPrincipal.currentRequired(), req);
     }
 }

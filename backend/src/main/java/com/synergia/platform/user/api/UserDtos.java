@@ -75,12 +75,10 @@ public final class UserDtos {
         List<@NotBlank @Size(max = 80) String> interests,
 
         @Size(max = 16)
-        @Valid
-        List<UpdateSkillItem> skills,
+        List<@Valid UpdateSkillItem> skills,
 
         @Size(max = 8)
-        @Valid
-        List<PortfolioLinkInput> portfolioLinks,
+        List<@Valid PortfolioLinkInput> portfolioLinks,
 
         @Pattern(regexp = "PUBLIC|MEMBERS_ONLY|PRIVATE")
         String visibility,

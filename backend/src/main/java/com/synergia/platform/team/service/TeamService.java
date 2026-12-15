@@ -99,12 +99,7 @@ public class TeamService {
             throw new ForbiddenActionException("You must have an accepted application or challenge manager access to create a team.");
         }
 
-        // Prevent user from joining multiple active teams in the same challenge
-        for (Team existing : teamRepository.findByChallengeIdOrderByCreatedAtDesc(challenge.getId())) {
-            if (teamMemberRepository.findByTeamIdAndUserIdAndStatus(existing.getId(), actorId, "ACTIVE").isPresent()) {
-                throw new ConflictException("ALREADY_IN_CHALLENGE_TEAM", "You are already on an active team for this challenge.");
-            }
-        }
+        ensureNotAlreadyInChallengeTeam(challenge.getId(), actorId);
 
         Team team = createTeamAndWorkspaceInternal(challenge, req.name().trim(), req.description(), actorId, req.responsibilities());
         return getTeam(team.getId(), actorId);
@@ -309,6 +304,7 @@ public class TeamService {
 
         Team team = teamRepository.findById(teamId)
             .orElseThrow(() -> new ResourceNotFoundException("Team not found."));
+        ensureNotAlreadyInChallengeTeam(team.getChallengeId(), userId);
         enforceCapacity(team);
 
         addMemberToTeamInternal(team, userId, invitation.getIntendedRole(), invitation.getResponsibilities());
@@ -331,10 +327,19 @@ public class TeamService {
         if ("SOLO".equals(challenge.getParticipationMode())) {
             throw new BadRequestException("Solo challenges do not support joining teams.");
         }
+        ensureNotAlreadyInChallengeTeam(challenge.getId(), userId);
         enforceCapacity(team);
         addMemberToTeamInternal(team, userId, "CONTRIBUTOR", "Team Contributor");
         auditService.record("TEAM_JOINED_BY_CODE", "TEAM", team.getId(), Map.of("userId", userId.toString()));
         return getTeam(team.getId(), userId);
+    }
+
+    private void ensureNotAlreadyInChallengeTeam(UUID challengeId, UUID userId) {
+        for (Team existing : teamRepository.findByChallengeIdOrderByCreatedAtDesc(challengeId)) {
+            if (teamMemberRepository.findByTeamIdAndUserIdAndStatus(existing.getId(), userId, "ACTIVE").isPresent()) {
+                throw new ConflictException("ALREADY_IN_CHALLENGE_TEAM", "You are already on an active team for this challenge.");
+            }
+        }
     }
 
     @Transactional

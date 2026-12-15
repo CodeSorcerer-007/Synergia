@@ -29,7 +29,7 @@ public final class SolutionDtos {
         @Size(max = 4000) String futureWork,
         @Size(max = 1024) String demoUrl,
         @Pattern(regexp = "PUBLIC|ORGANIZATION|PRIVATE") String visibility,
-        @Size(max = 12) @Valid List<ImpactMetricInput> impactMetrics
+        @Size(max = 12) List<@Valid ImpactMetricInput> impactMetrics
     ) {}
 
     public record ConfirmSolutionRequest(

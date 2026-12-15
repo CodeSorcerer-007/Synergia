@@ -15,6 +15,10 @@ import com.synergia.platform.workspace.service.WorkspaceAccessGuard;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.util.List;
@@ -208,8 +212,11 @@ public class AttachmentService {
     }
 
     private void validateMagicSignature(String ext, byte[] bytes) {
+        if (Set.of("txt", "md", "csv", "json").contains(ext)) {
+            validateTextPayload(ext, bytes);
+            return;
+        }
         if (bytes.length < 4) {
-            if (Set.of("txt", "md", "csv", "json").contains(ext)) return;
             throw new BadRequestException("INVALID_FILE_CONTENT", "File content is invalid or corrupted.");
         }
         switch (ext) {
@@ -234,6 +241,30 @@ public class AttachmentService {
                 }
             }
             default -> {}
+        }
+    }
+
+    private void validateTextPayload(String ext, byte[] bytes) {
+        for (byte b : bytes) {
+            if (b == 0) {
+                throw new BadRequestException("INVALID_FILE_CONTENT", "Binary control bytes are not allowed in text files.");
+            }
+        }
+        String text;
+        try {
+            text = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT)
+                .decode(ByteBuffer.wrap(bytes))
+                .toString();
+        } catch (CharacterCodingException ex) {
+            throw new BadRequestException("INVALID_FILE_CONTENT", "Text upload must be valid UTF-8.");
+        }
+        if ("json".equals(ext)) {
+            String trimmed = text.stripLeading();
+            if (trimmed.isEmpty() || ("{[".indexOf(trimmed.charAt(0)) < 0)) {
+                throw new BadRequestException("INVALID_FILE_SIGNATURE", "JSON upload must contain a JSON object or array.");
+            }
         }
     }
 

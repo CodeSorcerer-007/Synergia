@@ -103,13 +103,11 @@ public final class ChallengeDtos {
         List<@NotBlank @Size(max = 64) String> tags,
 
         @Size(max = 12)
-        @Valid
-        List<RequiredSkillInput> requiredSkills,
+        List<@Valid RequiredSkillInput> requiredSkills,
 
         @NotNull(message = "Evaluation criteria are required.")
         @Size(min = 1, max = 10)
-        @Valid
-        List<EvaluationCriterionInput> evaluationCriteria
+        List<@Valid EvaluationCriterionInput> evaluationCriteria
     ) {}
 
     public record UpdateChallengeRequest(
@@ -138,8 +136,8 @@ public final class ChallengeDtos {
         Instant startsAt,
         Instant dueAt,
         @Size(max = 10) List<@NotBlank @Size(max = 64) String> tags,
-        @Size(max = 12) @Valid List<RequiredSkillInput> requiredSkills,
-        @Size(min = 1, max = 10) @Valid List<EvaluationCriterionInput> evaluationCriteria
+        @Size(max = 12) List<@Valid RequiredSkillInput> requiredSkills,
+        @Size(min = 1, max = 10) List<@Valid EvaluationCriterionInput> evaluationCriteria
     ) {}
 
     public record ChallengeStatusActionRequest(

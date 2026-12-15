@@ -32,8 +32,7 @@ public final class ApplicationDtos {
         String availabilityNote,
 
         @Size(max = 6)
-        @Valid
-        List<LinkInput> portfolioLinks,
+        List<@Valid LinkInput> portfolioLinks,
 
         UUID preferredTeamId
     ) {}

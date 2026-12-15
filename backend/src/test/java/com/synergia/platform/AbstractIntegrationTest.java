@@ -93,15 +93,11 @@ public abstract class AbstractIntegrationTest {
             .build();
     }
 
-    private static final java.util.concurrent.atomic.AtomicInteger IP_SEQ = new java.util.concurrent.atomic.AtomicInteger(10);
-
     @SuppressWarnings("unchecked")
     protected RegisteredActor registerUser(String displayName, String emailPrefix) {
         String email = emailPrefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@synergia.test";
-        String testIp = "10.20." + ((IP_SEQ.get() / 250) % 250) + "." + (IP_SEQ.incrementAndGet() % 250 + 1);
         ResponseEntity<Map> res = client().post()
             .uri("/auth/register")
-            .header("X-Forwarded-For", testIp)
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
                 "displayName", displayName,

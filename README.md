@@ -6,11 +6,20 @@ SYNERGIA is a full-stack collaborative innovation platform connecting organizati
 
 ---
 
+## Live Deployment
+
+- **Frontend (Vercel)**: [https://synergia-zeta.vercel.app](https://synergia-zeta.vercel.app)
+- **Backend API & STOMP WebSocket (Render)**: [https://synergia-api.onrender.com](https://synergia-api.onrender.com) (`GET /actuator/health/readiness`)
+- **API Proxy Architecture**: Vercel rewrites `/api/:path*` to `https://synergia-api.onrender.com/api/:path*` ([frontend/vercel.json](frontend/vercel.json)) so authentication cookies remain first-party (`SameSite=Lax`, `HttpOnly`, `Secure`). STOMP workspace WebSockets connect directly to `wss://synergia-api.onrender.com/ws`.
+- **Deployment Manifests**: [frontend/vercel.json](frontend/vercel.json), [infrastructure/deployment/vercel.json](infrastructure/deployment/vercel.json), [infrastructure/deployment/render.yaml](infrastructure/deployment/render.yaml), and [infrastructure/docker/Dockerfile.backend](infrastructure/docker/Dockerfile.backend).
+
+---
+
 ## Core Architecture & Stack
 
 - **Backend**: Java 25 LTS · Spring Boot 4.2.0 (`spring-boot-starter-webmvc`, Spring Security 7 + Nimbus JWT + Argon2id, Spring Data JPA + Hibernate 7, Flyway 12 migrations, WebSocket STOMP + SSE, Springdoc OpenAPI 3.2.1).
 - **Database**: PostgreSQL 17/18 (primary normalized schema across 35 tables with GIN full-text indexes).
-- **Frontend**: React 19 (pure JavaScript `.js`/`.jsx`, zero TypeScript) · Vite · Tailwind CSS v4 · Radix UI primitives · TanStack Query · React Hook Form + Zod · Recharts · Lucide React · Framer Motion · `@stomp/stompjs`.
+- **Frontend**: React 19 (pure JavaScript `.js`/`.jsx`, zero TypeScript) · Vite 7 (route-level `React.lazy` splitting + vendor chunks) · Tailwind CSS v4 · Radix UI primitives · TanStack Query · React Hook Form + Zod 4 · Recharts · Lucide React · Framer Motion · `@stomp/stompjs`.
 - **Zero-Cost Operation**: Works completely without paid external APIs, paid SaaS dependencies, or payment intermediation.
 
 ---
@@ -19,7 +28,7 @@ SYNERGIA is a full-stack collaborative innovation platform connecting organizati
 
 ### 1. Prerequisites
 - Java 25 LTS (Eclipse Temurin JDK 25)
-- Node.js 20+ LTS & npm
+- Node.js 22+ LTS & npm
 - PostgreSQL 17/18 (via Docker Compose or local PostgreSQL binary)
 
 ### 2. One-Command Startup
@@ -46,10 +55,10 @@ cd frontend && npm install && npm run dev
 ### 3. Local URLs & Dev Seed Accounts
 - **Frontend**: `http://localhost:5173`
 - **Backend API**: `http://localhost:8080/api/v1`
-- **Swagger / OpenAPI**: `http://localhost:8080/swagger-ui.html`
+- **Swagger / OpenAPI**: `http://localhost:8080/swagger-ui.html` (disabled in `prod`)
 - **Health Check**: `http://localhost:8080/actuator/health`
 
-Under `-Dspring-boot.run.profiles=dev` (`synergia.seed.enabled=true`), local sample demo accounts are available via `GET /api/v1/system/demo-accounts` and the quick-fill buttons on `/login` (`maya@synergia.local`, `arjun@synergia.local`, `civic@synergia.local`, `mod@synergia.local`, `admin@synergia.local`).
+Under `-Dspring-boot.run.profiles=dev` (`synergia.seed.enabled=true`), local sample demo accounts are available via `GET /api/v1/system/demo-accounts` and the quick-fill buttons on `/login` (`maya@synergia.local`, `arjun@synergia.local`, `civic@synergia.local`, `mod@synergia.local`, `admin@synergia.local`). Seeding is blocked outside `dev` by `ConfigurationValidator`.
 
 ---
 
@@ -61,11 +70,13 @@ cd backend
 ./mvnw verify
 ```
 
-### Frontend (ESLint + Vitest + Production Build + Playwright E2E)
+### Frontend (ESLint + Prettier + Vitest + Audit + Build + Playwright E2E)
 ```bash
 cd frontend
 npm run lint
+npm run format:check
 npm test
+npm audit --omit=dev --audit-level=high
 npm run build
 npx playwright test
 ```
