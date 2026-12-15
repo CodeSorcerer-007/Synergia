@@ -188,9 +188,9 @@ export function OrgDashboardPage() {
       {dash ? (
         <div className="grid gap-3 grid-cols-2 md:grid-cols-5 tnum">
           {[
-            { label: 'Published Briefs', val: dash.publishedChallenges },
+            { label: 'Open Challenges', val: dash.publishedChallenges },
             { label: 'Drafts', val: dash.draftChallenges },
-            { label: 'Awaiting Triage', val: dash.awaitingReviewApplications },
+            { label: 'Needs Review', val: dash.awaitingReviewApplications },
             { label: 'Active Workspaces', val: dash.activeWorkspaces },
             { label: 'Completed Solutions', val: dash.completedSolutions },
           ].map((kpi) => (

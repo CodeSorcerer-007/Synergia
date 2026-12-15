@@ -24,8 +24,8 @@ function AuthSplitShell({ title, subtitle, sideTitle, sidePoints, children }) {
               {sideTitle}
             </h2>
             <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-              SYNERGIA isolates team workspaces, enforces 100%-weighted evaluation rubrics, and
-              keeps credential recovery strictly under your control.
+              Private team workspaces, clear scoring rules, and backup access codes so you never get
+              stuck or lose your work.
             </p>
           </div>
           <ul className="space-y-3 border-t border-[var(--border-hairline)] pt-5 text-sm text-[var(--text-secondary)]">
@@ -87,12 +87,16 @@ export function LoginPage() {
   return (
     <AuthSplitShell
       title="Sign in to SYNERGIA"
-      subtitle="Access your builder workspaces, applications, evaluations, and organizations."
-      sideTitle="Accountable sessions with rotating token protection"
+      subtitle={
+        redirectTarget && redirectTarget !== '/dashboard'
+          ? 'Sign in and we will take you right back to what you were viewing.'
+          : 'Pick up where you left off — your teams, applications, and saved projects.'
+      }
+      sideTitle="Safe, worry-free access"
       sidePoints={[
-        'Access tokens remain strictly in memory with HttpOnly rotating refresh cookies.',
-        'Argon2id password verification with automatic rate-limit defense.',
-        'Instant single-use recovery code fallback if you lose your password.',
+        'Your private team workspaces stay visible only to invited collaborators.',
+        'Keep your account protected automatically with built-in sign-in safeguards.',
+        'Use any saved backup code to reset your password in seconds.',
       ]}
     >
       {serverError ? (
@@ -236,8 +240,9 @@ export function RegisterPage() {
                 Save Your 8 One-Time Recovery Codes
               </h1>
               <p className="text-sm text-[var(--text-secondary)]">
-                Store these codes in your password manager. Each code resets your password once
-                without requiring external email delivery.
+                Take 10 seconds to copy or download these backup codes. Because we don&apos;t rely
+                on password-reset emails, any single code lets you sign back in if you forget your
+                password.
               </p>
             </div>
           </div>
@@ -297,9 +302,19 @@ export function RegisterPage() {
               </Button>
             </div>
 
-            <Button type="button" size="lg" onClick={() => navigate('/settings/profile')}>
-              Continue to Profile Setup
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => navigate('/dashboard')}
+              >
+                Skip to Dashboard
+              </Button>
+              <Button type="button" size="lg" onClick={() => navigate('/settings/profile')}>
+                Continue to Profile Setup
+              </Button>
+            </div>
           </div>
         </Card>
       </div>
@@ -309,12 +324,12 @@ export function RegisterPage() {
   return (
     <AuthSplitShell
       title="Join SYNERGIA"
-      subtitle="Create a builder or organization account to apply to challenges or publish problem briefs."
-      sideTitle="Built for serious collaborative execution"
+      subtitle="Create one free account to join teams, offer your skills, or post a problem for your organization."
+      sideTitle="Simple from day one"
       sidePoints={[
-        'Zero credit card required. Off-platform award disclosures only.',
-        'Generate 8 offline single-use recovery codes on registration.',
-        'Customize visibility and opt out of matching anytime in Settings.',
+        'Free to join — no credit cards or setup checklists required.',
+        'Includes 8 backup recovery codes in case you forget your password.',
+        'Control who sees your profile and recommendations anytime in Settings.',
       ]}
     >
       {serverError ? (
@@ -458,12 +473,12 @@ export function RecoverPage() {
   return (
     <AuthSplitShell
       title="Recover Your Account"
-      subtitle="Enter your email address and one of the 8 single-use recovery codes saved during signup."
-      sideTitle="Zero external email lock-in"
+      subtitle="Enter your email address and one of the 8 backup recovery codes you saved at signup."
+      sideTitle="Get back in without waiting for email"
       sidePoints={[
-        'Recovery codes verify offline via cryptographic SHA-256 hash comparison.',
-        'Each code is invalidated permanently upon use.',
-        'Previous active refresh sessions are rotated immediately after reset.',
+        'Works instantly — no waiting around for reset emails to arrive.',
+        'Each backup code works once, keeping older codes safe.',
+        'Signs out older devices automatically once your new password is saved.',
       ]}
     >
       {serverError ? (

@@ -21,46 +21,46 @@ export function HowItWorksPage() {
   const stages = [
     {
       num: '01',
-      title: 'Organizations Define Real Constraints & Weighted Rubrics',
+      title: 'Organizations Share Clear Goals & Scoring Rules',
       summary:
-        'A challenge starts with an unambiguous problem statement, hard operational constraints, expected deliverables, eligibility terms, and rubric criteria whose percentage weights sum strictly to 100%.',
+        'A challenge starts with plain answers: what problem needs solving, what practical limits exist, and how finished work will be scored.',
       bullets: [
-        'Configurable SOLO, TEAM, or EITHER participation modes',
-        'Optional blind evaluation hides team names during peer scoring',
-        'Off-platform award metadata clearly separated from payment processing',
+        'Choose whether individuals, teams, or both can apply',
+        'Optional blind review keeps scoring focused purely on the work',
+        'Any grant or stipend is handled directly by the sponsoring organization',
       ],
     },
     {
       num: '02',
-      title: 'Builders Apply with Provenance & Availability',
+      title: 'People Apply with Skills & Weekly Time',
       summary:
-        'Deterministic matching surfaces relevant open challenges and explains every match reason without black-box scores. Builders apply with concrete engineering or domain proposals.',
+        'We suggest open projects that match your background and explain the reason in plain words. Applying takes just a few short answers.',
       bullets: [
-        'Clarification requests happen inside structured application history',
-        'Acceptance atomically creates a team and provisions its workspace',
-        'Applicants can withdraw or inspect full state transition timestamps',
+        'Organizers can ask quick follow-up questions before deciding',
+        'When accepted, your team and workspace open automatically',
+        'You can check application updates or withdraw at any time',
       ],
     },
     {
       num: '03',
-      title: 'Teams Execute Inside Scoped Workspaces',
+      title: 'Teams Work Together Inside a Private Space',
       summary:
-        'Accepted builders and organization managers coordinate inside a BOLA-isolated workspace with milestone targets, list and Kanban tasks, discussions, research sources, ADRs, and verified file attachments.',
+        'Your team, organizers, and reviewers coordinate in one calm space with milestones, a visual task board, team chat, notes, and safe file uploads.',
       bullets: [
-        'Live task, comment, and deliverable events push over STOMP/WebSocket',
-        'Immutable Architecture Decision Records (ADRs) capture design tradeoffs',
-        'Magic-byte validation enforces safe file uploads across PDFs, images, JSON, CSV, and ZIPs',
+        'Live task and message updates without refreshing the page',
+        'Save key decisions cleanly so nobody has to ask twice',
+        'Share PDFs, spreadsheets, documents, and code links safely',
       ],
     },
     {
       num: '04',
-      title: 'Versioned Deliverables, Rubric Scoring & Public Graduation',
+      title: 'Fair Review & Public Case Study',
       summary:
-        'Teams release versioned deliverable packages (v1, v2+). Assigned evaluators score every criterion individually. Accepted work graduates to the Public Impact Registry with clear verification provenance.',
+        'Teams submit their completed package when ready. Reviewers grade each goal honestly, and approved work is published with real proof of impact.',
       bullets: [
-        'Evaluators can request revisions with actionable feedback before re-submission',
-        'Graduated solutions preserve team attribution and milestone records',
-        'Contributors can formally dispute inaccurate records through an audited workflow',
+        'Need changes? Reviewers leave specific notes so you can submit v2',
+        'Every contributor keeps permanent credit on their profile',
+        'Built-in dispute option lets contributors flag inaccurate records',
       ],
     },
   ];
@@ -137,22 +137,19 @@ export function ForOrganizationsPage() {
   return (
     <div className="synergia-container py-12 space-y-12">
       <header className="max-w-3xl space-y-3 border-b border-[var(--border-hairline)] pb-8">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          Organizations &amp; Civic Labs
-        </p>
         <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
-          Structured problem publishing from intake to verified handoff
+          Publish a problem cleanly — from application to verified solution
         </h1>
         <p className="text-base leading-relaxed text-[var(--text-secondary)]">
-          Set up an organization console with scoped administrative roles, publish technical or
-          field briefs, triage applicants, assign peer evaluators, and verify real-world outcomes.
+          Set up your organization page in a minute, describe what needs solving in plain language,
+          review applicants without spreadsheet chaos, and confirm finished work publicly.
         </p>
         <div className="flex flex-wrap gap-3 pt-2">
           <Button asChild size="lg">
             <Link to="/organizations/new">Create Organization Console</Link>
           </Button>
           <Button asChild size="lg" variant="outline">
-            <Link to="/challenges">Inspect Live Briefs</Link>
+            <Link to="/challenges">See Open Challenges</Link>
           </Button>
         </div>
       </header>
@@ -160,16 +157,16 @@ export function ForOrganizationsPage() {
       <div className="grid gap-4 md:grid-cols-3">
         {[
           {
-            title: 'Scoped Organization RBAC',
-            desc: 'Separate OWNER, ADMIN, CHALLENGE_MANAGER, and MEMBER capabilities across invitations, publishing, and oversight.',
+            title: 'Simple Team Roles',
+            desc: 'Share management with trusted teammates so project leads, admins, and members each see exactly what they need.',
           },
           {
-            title: 'Application Funnel & Clarifications',
-            desc: 'Shortlist candidates, send direct clarification prompts, and provision team workspaces atomically on acceptance.',
+            title: 'Guided Applicant Review',
+            desc: 'Shortlist candidates, ask a quick question before deciding, and open a private team workspace in one click.',
           },
           {
-            title: 'Independent Evaluator Assignment',
-            desc: 'Invite reviewers directly to deliverables, enforce optional blind review, and compute weighted rubric scores.',
+            title: 'Clear Rubric Scoring',
+            desc: 'Invite reviewers directly to finished deliverables, turn on blind scoring if helpful, and sign off on final results.',
           },
         ].map((item) => (
           <Card key={item.title} className="p-5 space-y-2">

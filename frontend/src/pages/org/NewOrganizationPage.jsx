@@ -58,15 +58,11 @@ export function NewOrganizationPage() {
   return (
     <div className="synergia-container py-10 max-w-2xl space-y-6">
       <header className="space-y-1.5 border-b border-[var(--border-hairline)] pb-5">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          Organization Onboarding
-        </p>
         <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
           Create Organization Console
         </h1>
         <p className="text-sm text-[var(--text-secondary)]">
-          Publish structured engineering challenges, invite challenge managers, and oversee team
-          workspaces.
+          Set up a home for your group to post problems, invite helpers, and oversee projects.
         </p>
       </header>
 
@@ -89,7 +85,7 @@ export function NewOrganizationPage() {
             >
               <Input
                 id="org-name"
-                placeholder="CivicGrid Digital Lab"
+                placeholder="Harbor Community Library"
                 error={form.formState.errors.name?.message}
                 {...nameReg}
                 onChange={(e) => {
@@ -102,16 +98,16 @@ export function NewOrganizationPage() {
             </FormField>
 
             <FormField
-              label="URL Slug"
+              label="Web Address (URL Slug)"
               htmlFor="org-slug"
               required
               error={form.formState.errors.slug?.message}
-              hint="Lowercase letters, numbers, and hyphens only."
+              hint="Auto-filled from your name — lowercase letters, numbers, and dashes only."
             >
               <Input
                 id="org-slug"
                 className="font-mono"
-                placeholder="civicgrid-digital-lab"
+                placeholder="harbor-community-library"
                 error={form.formState.errors.slug?.message}
                 {...form.register('slug', {
                   onChange: () => setSlugTouched(true),

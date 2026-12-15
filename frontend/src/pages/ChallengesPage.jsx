@@ -131,15 +131,12 @@ export function ChallengesPage() {
     <div className="synergia-container py-10 space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[var(--border-hairline)] pb-6">
         <div className="space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-            Discovery
-          </p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
             Challenge Directory
           </h1>
           <p className="text-sm text-[var(--text-secondary)]">
-            Discover scoped engineering, civic, climate, healthcare, and education problems seeking
-            collaborative teams.
+            Browse real civic, climate, school, clinic, and neighborhood problems looking for
+            collaborators.
           </p>
         </div>
         {data ? (
@@ -245,21 +242,24 @@ export function ChallengesPage() {
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 font-medium text-[var(--text-muted)]">
               <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Lifecycle:</span>
+              <span>Show:</span>
             </span>
-            {['PUBLISHED', 'CLOSED'].map((st) => (
+            {[
+              { id: 'PUBLISHED', label: 'Open Now' },
+              { id: 'CLOSED', label: 'Closed / Finished' },
+            ].map((st) => (
               <button
-                key={st}
+                key={st.id}
                 type="button"
-                onClick={() => updateParam('status', st)}
+                onClick={() => updateParam('status', st.id)}
                 className={cn(
                   'rounded-[var(--radius-sm)] border px-2.5 py-1 font-medium transition-colors cursor-pointer',
-                  status === st
+                  status === st.id
                     ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 )}
               >
-                {humanizeToken(st)}
+                {st.label}
               </button>
             ))}
 
@@ -287,7 +287,7 @@ export function ChallengesPage() {
                   : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
               )}
             >
-              Off-platform award only
+              Includes grant or stipend
             </button>
           </div>
 

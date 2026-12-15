@@ -33,70 +33,70 @@ const WORKFLOW_STAGES = [
   {
     id: 'brief',
     step: '01',
-    label: 'Brief & Rubric',
-    title: 'Problem brief locked to a 100% weighted rubric',
+    label: 'Clear Brief',
+    title: 'Every challenge starts with clear rules and honest goals',
     description:
-      'Every organization defines concrete technical constraints, acceptance criteria, and scored rubric criteria summing strictly to 100% before accepting applications.',
+      'An organization shares what needs solving, practical limits, what finished work looks like, and exactly how answers will be scored before anyone applies.',
     meta: [
-      { key: 'Rubric weight rule', value: 'Strict 100% invariant' },
-      { key: 'Evaluation mode', value: 'Configurable blind review' },
-      { key: 'Awards', value: 'Off-platform metadata only' },
+      { key: 'Scoring rules', value: 'Published upfront' },
+      { key: 'Fairness', value: 'Optional blind review' },
+      { key: 'Grants & stipends', value: 'Handed off directly' },
     ],
     sampleRows: [
-      { label: 'Problem Fit & Field Validity', weight: 40 },
-      { label: 'Technical Reliability & Security', weight: 35 },
-      { label: 'Documentation & Reproducibility', weight: 25 },
+      { label: 'Solves the real-world problem', weight: 40 },
+      { label: 'Reliable & safe to use', weight: 35 },
+      { label: 'Easy for staff to run', weight: 25 },
     ],
   },
   {
     id: 'team',
     step: '02',
-    label: 'Team Assembly',
-    title: 'Transparent skill matching & structured application triage',
+    label: 'Team Match',
+    title: 'Find helpful people and agree on a clear plan together',
     description:
-      'Builders apply with skills, role fit, and availability. Organizations shortlist applicants, request clarification, and convert acceptances into active workspaces.',
+      'People apply with their background and weekly hours. Project leads can ask quick follow-up questions, pick a team, and open their shared workspace in one click.',
     meta: [
-      { key: 'Matching engine', value: 'Deterministic explainable rules' },
-      { key: 'Clarification', value: 'In-thread applicant Q&A' },
-      { key: 'Opt-out', value: 'Honored per builder privacy' },
+      { key: 'Recommendations', value: 'Plain skill & hour fit' },
+      { key: 'Follow-up Q&A', value: 'Right inside your inbox' },
+      { key: 'Privacy choice', value: 'Hide matching anytime' },
     ],
     sampleRows: [
-      { label: 'Shortlisted -> Clarification -> Accepted', weight: 100 },
-      { label: 'Team Workspace Provisioned Atomically', weight: 100 },
+      { label: 'Applied -> Question Answered -> Accepted', weight: 100 },
+      { label: 'Private Workspace Opens Automatically', weight: 100 },
     ],
   },
   {
     id: 'workspace',
     step: '03',
     label: 'Workspace',
-    title: 'Scoped collaboration for milestones, ADRs, and deliverables',
+    title: 'One quiet room for tasks, files, notes, and team chat',
     description:
-      'Only accepted team members, organization challenge managers, and assigned evaluators can access a workspace. Tasks, research notes, decisions, files, and v1/v2 packages stay together.',
+      'Only your accepted team, organizers, and reviewers can enter. Check off tasks, upload drafts, record why big choices were made, and see progress clearly.',
     meta: [
-      { key: 'Access isolation', value: 'Backend BOLA guard enforced' },
-      { key: 'Live updates', value: 'STOMP over ticketed WebSocket' },
-      { key: 'Upload validation', value: 'Magic-byte & UTF-8 verified' },
+      { key: 'Access', value: 'Private to your team' },
+      { key: 'Updates', value: 'Instant live sync' },
+      { key: 'Files', value: 'Safe document sharing' },
     ],
     sampleRows: [
-      { label: 'Milestones, List & Drag-and-Drop Kanban', weight: 100 },
-      { label: 'Immutable Architecture Decision Records (ADRs)', weight: 100 },
+      { label: 'Milestones, Checklist & Task Board', weight: 100 },
+      { label: 'Shared Notes, Research & File Library', weight: 100 },
     ],
   },
   {
     id: 'impact',
     step: '04',
     label: 'Verified Impact',
-    title: 'Evaluated submissions graduate into public case studies',
+    title: 'Finished solutions go public with real, honest proof',
     description:
-      'Accepted solutions publish outcomes with explicit verification provenance distinguishing platform-verified, publisher-confirmed, evidence-attached, and self-reported metrics.',
+      'Reviewers score your team’s final package against every goal listed upfront. Accepted work is published as a real-world story showing how it was tested.',
     meta: [
-      { key: 'Score visibility', value: 'Criterion-level weighted audit' },
-      { key: 'Revision loops', value: 'Versioned v1 -> v2 submissions' },
-      { key: 'Attribution', value: 'Disputable team contributor ledger' },
+      { key: 'Scorecard', value: 'Clear feedback per goal' },
+      { key: 'Revisions', value: 'Update & resubmit cleanly' },
+      { key: 'Team credit', value: 'Every member credited' },
     ],
     sampleRows: [
-      { label: 'Platform Verified & Publisher Confirmed', weight: 100 },
-      { label: 'Public Impact Registry & Case Study', weight: 100 },
+      { label: 'Confirmed by the Project Owner', weight: 100 },
+      { label: 'Published Public Case Study', weight: 100 },
     ],
   },
 ];
@@ -132,17 +132,16 @@ export function LandingPage() {
             <div className="lg:col-span-6 space-y-6">
               <div className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)]">
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                <span>Problem-to-Solution Collaboration Infrastructure</span>
+                <span>Simple, step-by-step civic &amp; community collaboration</span>
               </div>
 
               <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-semibold tracking-[-0.025em] leading-[1.12] text-[var(--text-primary)]">
-                Where challenges meet builders and become verifiable impact.
+                Where challenges meet builders and turn into real solutions.
               </h1>
 
               <p className="max-w-xl text-base sm:text-[17px] leading-relaxed text-[var(--text-secondary)]">
-                Organizations publish real-world engineering, civic, climate, and healthcare briefs.
-                Capable builders assemble into teams, execute inside private workspaces, and
-                graduate rubric-evaluated deliverables into a public impact registry.
+                Organizations describe a real problem that needs help. Builders team up inside a
+                shared workspace, get clear feedback, and share finished solutions anyone can trust.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -154,36 +153,32 @@ export function LandingPage() {
                 </Button>
                 <Button asChild size="lg" variant="outline">
                   <Link to={isAuthenticated ? '/organizations/new' : '/for-organizations'}>
-                    Publish a Challenge
+                    Post a Problem
                   </Link>
                 </Button>
                 <Link
-                  to="/solutions"
+                  to="/how-it-works"
                   className="inline-flex items-center gap-1 px-1.5 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
                 >
-                  <span>View Impact Registry</span>
+                  <span>How it works</span>
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </div>
 
               <dl className="grid grid-cols-3 gap-4 border-t border-[var(--border-hairline)] pt-5 text-xs">
                 <div>
-                  <dt className="text-[var(--text-muted)]">Rubric enforcement</dt>
-                  <dd className="mt-1 font-mono font-medium text-[var(--text-primary)]">
-                    100% weight sum
+                  <dt className="text-[var(--text-muted)]">Scoring rules</dt>
+                  <dd className="mt-1 font-medium text-[var(--text-primary)]">
+                    Clear &amp; upfront
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-[var(--text-muted)]">Matching model</dt>
-                  <dd className="mt-1 font-mono font-medium text-[var(--text-primary)]">
-                    Deterministic
-                  </dd>
+                  <dt className="text-[var(--text-muted)]">Team matching</dt>
+                  <dd className="mt-1 font-medium text-[var(--text-primary)]">Plain reasons</dd>
                 </div>
                 <div>
-                  <dt className="text-[var(--text-muted)]">Intermediation</dt>
-                  <dd className="mt-1 font-mono font-medium text-[var(--text-primary)]">
-                    Zero escrow
-                  </dd>
+                  <dt className="text-[var(--text-muted)]">Platform fees</dt>
+                  <dd className="mt-1 font-medium text-[var(--text-primary)]">Zero cost to use</dd>
                 </div>
               </dl>
             </div>
@@ -191,10 +186,10 @@ export function LandingPage() {
             <div className="lg:col-span-6">
               <Card variant="elevated" className="overflow-hidden">
                 <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2.5">
-                  <span className="font-mono text-[11px] font-medium text-[var(--text-muted)]">
-                    SYNERGIA LIFECYCLE ARCHITECTURE PREVIEW
+                  <span className="text-xs font-medium text-[var(--text-secondary)]">
+                    How a project moves forward
                   </span>
-                  <Badge variant="outline">4 Stages</Badge>
+                  <Badge variant="outline">4 Simple Steps</Badge>
                 </div>
 
                 <div
@@ -298,39 +293,30 @@ export function LandingPage() {
         <div className="synergia-container">
           <div className="grid gap-8 md:grid-cols-3 md:divide-x md:divide-[var(--border-hairline)]">
             <div className="space-y-2 md:pr-6">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
-                Not a job board
-              </p>
               <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                Structured around concrete operational constraints
+                Clear goals before anyone applies
               </h2>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Organizations specify hard technical boundaries, deliverables, eligibility rules,
-                and scored evaluation weights before a single application arrives.
+                Organizations explain real constraints, expected deliverables, and how solutions
+                will be judged — so nobody guesses what good work looks like.
               </p>
             </div>
             <div className="space-y-2 md:px-6">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
-                Not a generic hackathon list
-              </p>
               <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                Execution happens in scoped team workspaces
+                Everything your team needs in one place
               </h2>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Accepted applicants receive dedicated workspaces with milestones, Kanban tasks,
-                ADRs, research notes, file uploads, and versioned release history.
+                Accepted applicants get a calm, private workspace for checklists, task boards,
+                shared files, discussions, and versioned handoffs.
               </p>
             </div>
             <div className="space-y-2 md:pl-6">
-              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
-                Not unverified self-promotion
-              </p>
               <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                Graduated solutions carry explicit proof levels
+                Real results with honest labels
               </h2>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Published metrics display whether claims are platform verified, publisher confirmed,
-                backed by attached evidence URLs, or clearly marked sample demonstrations.
+                Every completed project clearly shows whether outcomes were checked by the project
+                owner, backed by proof files, or tested in the field.
               </p>
             </div>
           </div>
@@ -341,13 +327,13 @@ export function LandingPage() {
       <section className="py-16 sm:py-20">
         <div className="synergia-container space-y-10">
           <SectionHeader
-            eyebrow="Workflow"
-            title="Four accountable stages from brief to public outcome"
-            description="Every action follows strict state transitions, role-based boundaries, and permanent audit trails."
+            eyebrow="Step by Step"
+            title="Four clear steps from problem to finished solution"
+            description="Whether you are technical or completely new to project tools, every step shows you clearly what comes next."
             actions={
               <Button asChild variant="outline" size="sm">
                 <Link to="/how-it-works">
-                  Read methodology
+                  Read step-by-step guide
                   <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 </Link>
               </Button>
@@ -358,23 +344,23 @@ export function LandingPage() {
             {[
               {
                 num: '01',
-                title: 'Publish Brief & Rubric',
-                body: 'Verified or reviewed organizations create detailed problem briefs with required skills and 100%-weighted evaluation criteria.',
+                title: 'Post a Clear Problem',
+                body: 'Organizations share what isn’t working, what skills can help, and a simple checklist of what reviewers will look for.',
               },
               {
                 num: '02',
-                title: 'Triage & Assemble Teams',
-                body: 'Builders review deterministic match explanations and apply. Organizations shortlist, request clarifications, and launch teams.',
+                title: 'Review & Pick a Team',
+                body: 'Interested builders apply in minutes. Organizers can ask quick questions and turn accepted applicants into an active team.',
               },
               {
                 num: '03',
-                title: 'Build in Private Workspaces',
-                body: 'Teams track milestones, Kanban cards, Architecture Decision Records, research sources, and versioned deliverables.',
+                title: 'Build Together in Private',
+                body: 'Your team tracks tasks, shares files, chats, and saves key decisions in a clean, organized workspace.',
               },
               {
                 num: '04',
-                title: 'Evaluate & Graduate Impact',
-                body: 'Assigned evaluators score against each criterion. Accepted packages publish to the registry with confirmed metrics.',
+                title: 'Score Fairly & Share Results',
+                body: 'Reviewers grade each goal transparently. Approved solutions become a public case study honoring every contributor.',
               },
             ].map((item) => (
               <div key={item.num} className="bg-[var(--bg-surface)] p-6 space-y-2.5">
@@ -430,15 +416,15 @@ export function LandingPage() {
             <div className="space-y-4">
               <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
                 <Users className="h-4 w-4" aria-hidden="true" />
-                <span>For Builders</span>
+                <span>For Builders &amp; Contributors</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-                Turn applied engineering into a verifiable portfolio of shipped outcomes
+                Use your skills on meaningful work — and keep permanent credit
               </h2>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Maintain an honest skills and availability profile, understand why a challenge
-                matches your background, track clarification prompts, and accumulate confirmed
-                contribution records you can dispute or verify anytime.
+                Share the hours you have available, see why a project fits you in plain English,
+                chat with organizations directly, and build a verified record of what you helped
+                ship.
               </p>
               <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
                 <li className="flex items-center gap-2">
@@ -446,27 +432,27 @@ export function LandingPage() {
                     className="h-4 w-4 text-[var(--success)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Deterministic skill and hours-per-week matching with opt-out control</span>
+                  <span>Clear explanations for why each project matches your skills</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2
                     className="h-4 w-4 text-[var(--success)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Full application status history from shortlist to workspace handoff</span>
+                  <span>Live status updates from application to active team workspace</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2
                     className="h-4 w-4 text-[var(--success)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span>8 one-time recovery codes + instant personal data JSON export</span>
+                  <span>Download your account data or update privacy controls anytime</span>
                 </li>
               </ul>
             </div>
             <div>
               <Button asChild variant="outline">
-                <Link to="/register">Create builder account</Link>
+                <Link to="/register">Join as a builder</Link>
               </Button>
             </div>
           </Card>
@@ -478,12 +464,11 @@ export function LandingPage() {
                 <span>For Organizations</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-                Publish rigorous briefs and oversee evaluation without spreadsheet chaos
+                Turn an overwhelming problem into guided team delivery
               </h2>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Configure organization roles (`OWNER`, `ADMIN`, `CHALLENGE_MANAGER`, `MEMBER`),
-                publish weighted rubrics, compare applicants, assign domain evaluators, and confirm
-                verified solutions publicly.
+                Invite colleagues to help manage projects, publish clear problem briefs with scoring
+                checklists, review applicants side by side, and confirm finished work publicly.
               </p>
               <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
                 <li className="flex items-center gap-2">
@@ -491,29 +476,27 @@ export function LandingPage() {
                     className="h-4 w-4 text-[var(--success)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span>
-                    Atomic application acceptance creates team and private workspace together
-                  </span>
+                  <span>Accepting an applicant opens their team workspace automatically</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2
                     className="h-4 w-4 text-[var(--success)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Optional blind evaluation hides team identity during peer scoring</span>
+                  <span>Optional blind review keeps scoring fair and focused on quality</span>
                 </li>
                 <li className="flex items-center gap-2">
                   <CheckCircle2
                     className="h-4 w-4 text-[var(--success)] shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Off-platform grant metadata clearly disclosed without holding funds</span>
+                  <span>Share stipends or grants directly with zero platform fees</span>
                 </li>
               </ul>
             </div>
             <div>
               <Button asChild variant="outline">
-                <Link to="/for-organizations">Explore organization console</Link>
+                <Link to="/for-organizations">See how organizations use it</Link>
               </Button>
             </div>
           </Card>
@@ -525,15 +508,14 @@ export function LandingPage() {
         <div className="synergia-container grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-5 space-y-4">
             <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              Workspace &amp; Assessment
+              Workspaces &amp; Reviews
             </p>
             <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-              Every decision, deliverable, and rubric score stays linked
+              No scattered emails or lost spreadsheets
             </h2>
             <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-              Instead of scattering work across chat threads and disconnected spreadsheets, each
-              team collaborates in a unified workbench connecting planning, engineering logs, and
-              review.
+              Everything from the first task checklist to the final review score stays connected
+              inside one calm team workspace.
             </p>
             <div className="pt-2 space-y-3 text-sm">
               <div className="flex items-start gap-3">
@@ -543,11 +525,11 @@ export function LandingPage() {
                 />
                 <div>
                   <p className="font-medium text-[var(--text-primary)]">
-                    Versioned Deliverable Releases
+                    Easy Versioned Submissions
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Submit v1 packages with repository links, live demos, and uploaded proof
-                    artifacts; respond to explicit revision requests cleanly in v2+.
+                    Share your first finished draft, read clear feedback if anything needs fixing,
+                    and submit an updated version cleanly.
                   </p>
                 </div>
               </div>
@@ -558,11 +540,11 @@ export function LandingPage() {
                 />
                 <div>
                   <p className="font-medium text-[var(--text-primary)]">
-                    Weighted Criterion Scoring
+                    Transparent Goal-by-Goal Scoring
                   </p>
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Evaluators score every rubric criterion individually so weighted averages and
-                    revision feedback remain transparent.
+                    Reviewers grade each goal listed in the brief so teams always understand how the
+                    final score was calculated.
                   </p>
                 </div>
               </div>
@@ -573,24 +555,24 @@ export function LandingPage() {
             <div className="grid gap-3 sm:grid-cols-2">
               {[
                 {
-                  title: 'Milestones & Task Board',
+                  title: 'Checklists & Visual Task Board',
                   detail:
-                    'Switch smoothly between structured list view and status Kanban with full task history and assignee tracking.',
+                    'View work as a simple list or drag cards across To Do, In Progress, Review, and Done.',
                 },
                 {
-                  title: 'Architecture Decision Records',
+                  title: 'Shared Decision Log',
                   detail:
-                    'Record context, chosen engineering tradeoffs, and status across every technical choice.',
+                    'Write down key team choices and why they were made so everyone stays on the same page.',
                 },
                 {
-                  title: 'Verified File Attachments',
+                  title: 'Safe File Sharing',
                   detail:
-                    'Magic-byte inspected PDF, image, Markdown, CSV, JSON, and ZIP uploads with BOLA-guarded downloads.',
+                    'Upload PDFs, images, spreadsheets, and notes into one library visible only to your team.',
                 },
                 {
-                  title: 'Blind Review Isolation',
+                  title: 'Fair Blind Reviews',
                   detail:
-                    'When enabled, evaluators inspect deliverable quality independently before organization finalization.',
+                    'When turned on, reviewers focus strictly on the submitted work without seeing team names.',
                 },
               ].map((panel) => (
                 <Card key={panel.title} variant="subtle" className="p-5 space-y-1.5">
@@ -611,9 +593,9 @@ export function LandingPage() {
       <section className="py-16 sm:py-20">
         <div className="synergia-container space-y-8">
           <SectionHeader
-            eyebrow="Public Impact Registry"
-            title="Completed solutions with explicit verification provenance"
-            description="Sample demonstrations and verified team case studies showing measured baselines, validation methods, and verification status."
+            eyebrow="Completed Work"
+            title="Real outcomes with transparent proof"
+            description="Completed team projects showing measured results, how they were checked, and who built them."
             actions={
               <Button asChild variant="outline" size="sm">
                 <Link to="/solutions">
@@ -692,11 +674,11 @@ export function LandingPage() {
       <section className="bg-[var(--bg-surface)] py-16">
         <div className="synergia-container space-y-8">
           <SectionHeader
-            eyebrow="Trust & Security"
-            title="Designed for honest records and multi-tenant isolation"
+            eyebrow="Trust &amp; Privacy"
+            title="Built to protect your team, your privacy, and your credit"
             actions={
               <Button asChild variant="outline" size="sm">
-                <Link to="/trust-and-safety">Read full security overview</Link>
+                <Link to="/trust-and-safety">Read trust &amp; safety policy</Link>
               </Button>
             }
           />
@@ -705,23 +687,23 @@ export function LandingPage() {
             {[
               {
                 Icon: Lock,
-                title: 'Tenant & Workspace Isolation',
-                body: 'Server-side authorization guards validate organization roles and workspace memberships across REST, SSE, WebSockets, and file downloads.',
+                title: 'Private Team Spaces',
+                body: 'Workspaces, files, and discussions are locked strictly to your team, project organizers, and reviewers.',
               },
               {
                 Icon: ShieldCheck,
-                title: 'Rotating Token Defense',
-                body: 'Short-lived in-memory access JWTs paired with HttpOnly rotating refresh cookies, replay detection, Argon2id hashing, and recovery codes.',
+                title: 'Safe, Simple Sign-In',
+                body: 'Modern password protection plus 8 backup codes you can save at signup so you never get locked out.',
               },
               {
                 Icon: FileCheck2,
-                title: 'Verifiable Impact Labels',
-                body: 'Platform verified, publisher confirmed, evidence attached, and sample demonstration labels prevent overstated claims.',
+                title: 'Clear Verification Badges',
+                body: 'Every published solution shows whether the project owner confirmed the results or proof files are attached.',
               },
               {
                 Icon: Scale,
-                title: 'Confidential Safety Review',
-                body: 'Any participant can submit a confidential moderation report. Appeals and moderator resolutions are logged in immutable audit trails.',
+                title: 'Confidential Safety Reports',
+                body: 'Flag anything concerning privately — moderators review every report without sharing who raised it.',
               },
             ].map((item) => {
               const Icon = item.Icon;

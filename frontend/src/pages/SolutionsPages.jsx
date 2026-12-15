@@ -131,22 +131,18 @@ export function SolutionsPage() {
 
       {/* Provenance Legend */}
       <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-xs text-[var(--text-secondary)]">
-        <span className="font-semibold text-[var(--text-primary)]">Provenance tiers:</span>
+        <span className="font-semibold text-[var(--text-primary)]">Verification badges:</span>
         <div className="flex items-center gap-1.5">
           <VerificationBadge status="PLATFORM_VERIFIED" />
-          <span>Bench or audit verified</span>
+          <span>Tested &amp; checked on site</span>
         </div>
         <div className="flex items-center gap-1.5">
           <VerificationBadge status="PUBLISHER_CONFIRMED" />
-          <span>Confirmed by challenge publisher</span>
+          <span>Confirmed by project owner</span>
         </div>
         <div className="flex items-center gap-1.5">
           <VerificationBadge status="EVIDENCE_ATTACHED" />
-          <span>Linked empirical artifact</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Badge variant="outline">Sample Demo</Badge>
-          <span>Seed demonstration case study</span>
+          <span>Supporting proof attached</span>
         </div>
       </div>
 

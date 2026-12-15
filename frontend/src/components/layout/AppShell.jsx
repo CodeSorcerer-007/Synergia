@@ -386,18 +386,17 @@ export function AppShell({ children }) {
               <div className="md:col-span-5 space-y-3">
                 <SynergiaLogo lockup />
                 <p className="max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
-                  Collaborative problem-to-solution workspace infrastructure connecting
-                  public-interest challenges with multidisciplinary builders and rubric-verified
-                  outcomes.
+                  A calm place where real-world problems meet capable people — from first question
+                  to tested solution.
                 </p>
                 <div className="inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
-                  <span>Audited workspaces</span>
+                  <span>Private team spaces</span>
                   <span>·</span>
-                  <span>Off-platform awards only</span>
+                  <span>No platform fees</span>
                   {capabilities?.demoAccountsEnabled ? (
                     <>
                       <span>·</span>
-                      <span className="font-mono text-[var(--accent)]">Local Demo Seed Active</span>
+                      <span className="font-mono text-[var(--accent)]">Local Demo Active</span>
                     </>
                   ) : null}
                 </div>
@@ -479,10 +478,8 @@ export function AppShell({ children }) {
             </div>
 
             <div className="mt-10 flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:justify-between">
-              <p>SYNERGIA Collaborative Execution Platform</p>
-              <p>
-                Deterministic matching · Explicit verification labels · Zero payment intermediation
-              </p>
+              <p>SYNERGIA — Problems turned into tested solutions</p>
+              <p>Clear scoring rules · Private team spaces · Zero payment fees</p>
             </div>
           </div>
         </footer>

@@ -88,8 +88,8 @@ describe('SYNERGIA workflow components & guardrails', () => {
 
     expect(await screen.findByText('Implement offline sync')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Board' }));
-    expect(screen.getByText('TODO')).toBeInTheDocument();
-    expect(screen.getByText('IN_PROGRESS')).toBeInTheDocument();
+    expect(screen.getByText('To Do', { selector: 'span' })).toBeInTheDocument();
+    expect(screen.getByText('In Progress', { selector: 'span' })).toBeInTheDocument();
 
     getSpy.mockRestore();
   });

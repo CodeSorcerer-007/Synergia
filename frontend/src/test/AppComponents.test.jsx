@@ -11,8 +11,10 @@ import { ChallengeCard } from '@/components/challenges/ChallengeCard';
 import { ChallengesPage } from '@/pages/ChallengesPage';
 import { SolutionsPage } from '@/pages/SolutionsPages';
 import { LoginPage, RecoverPage } from '@/pages/AuthPages';
-import { api } from '@/lib/api/client';
+import { api, ApiError } from '@/lib/api/client';
+import { humanizeToken } from '@/lib/formatters';
 import { sanitizeRedirectPath } from '@/lib/utils';
+import { BuilderDashboardPage } from '@/pages/BuilderDashboardPage';
 import { challengeSchema, loginSchema, registerSchema } from '@/lib/validation/schemas';
 
 function wrap(ui, initialEntries = ['/']) {
@@ -330,5 +332,57 @@ describe('ChallengesPage search and API integration states', () => {
     await user.type(screen.getAllByLabelText(/Password/i)[0], 'StrongPass123!');
     await user.click(screen.getAllByRole('button', { name: 'Sign in' })[0]);
     expect(await screen.findByText('Blocked Evil Redirect')).toBeInTheDocument();
+  });
+
+  it('maps technical status tokens cleanly and turns offline network errors into plain English', async () => {
+    expect(humanizeToken('PUBLISHED')).toBe('Open');
+    expect(humanizeToken('CLARIFICATION_REQUESTED')).toBe('Question Asked');
+    expect(humanizeToken('EITHER')).toBe('Solo or Team');
+    expect(humanizeToken('CUSTOM_STATUS')).toBe('Custom Status');
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new TypeError('Failed to fetch'));
+    await expect(api.get('/challenges')).rejects.toMatchObject({
+      name: 'ApiError',
+      code: 'NETWORK_UNAVAILABLE',
+      status: 0,
+    });
+    try {
+      await api.get('/challenges');
+    } catch (err) {
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err.message).toMatch(/couldn't connect to SYNERGIA/i);
+    }
+    fetchSpy.mockRestore();
+  });
+
+  it('shows newcomer onboarding guide on BuilderDashboardPage only when user has no active items', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/users/me/dashboard') {
+        return {
+          profile: {
+            displayName: 'Alex Newcomer',
+            username: 'alex-new',
+            availability: 'AVAILABLE',
+            profileCompletion: { completionPercent: 40 },
+          },
+          recommendations: [],
+          applications: [],
+          workspaces: [],
+          assignedTasks: [],
+          contributions: [],
+          unreadNotifications: 0,
+        };
+      }
+      return [];
+    });
+
+    wrap(<BuilderDashboardPage />);
+    expect(
+      await screen.findByText('Welcome! What would you like to do first?')
+    ).toBeInTheDocument();
+    expect(screen.getByText('1. Help solve a problem')).toBeInTheDocument();
+    getSpy.mockRestore();
   });
 });

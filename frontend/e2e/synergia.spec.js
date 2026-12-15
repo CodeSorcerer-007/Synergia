@@ -169,7 +169,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
     await expect(orgPage.getByRole('heading', { name: 'Edit Challenge' })).toBeVisible();
 
     await orgPage.getByRole('button', { name: 'Publish Live' }).click();
-    await expect(orgPage.getByText('Challenge status: PUBLISHED')).toBeVisible();
+    await expect(orgPage.getByText('Open').first()).toBeVisible();
 
     // Journey 4: Builder discovers challenge & applies -> Org shortlists, asks clarification, Builder replies, Org accepts
     await builderPage.goto('/challenges');
@@ -232,7 +232,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
     await expect(builderPage.getByText('Build alert table UI').first()).toBeVisible();
 
     await builderPage.getByRole('button', { name: 'Board' }).click();
-    await expect(builderPage.getByText('TODO').first()).toBeVisible();
+    await expect(builderPage.getByText('To Do').first()).toBeVisible();
 
     await builderPage.getByRole('tab', { name: 'Discussion' }).click();
     await builderPage.getByLabel(/Post message/i).fill('Kickoff complete, moving to build.');
@@ -322,7 +322,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
 
   test('Journey 10: Dev Moderator & Admin moderation queue flow', async ({ page }) => {
     await page.goto('/login');
-    await page.getByText('Moderator (David)').click();
+    await page.getByText('Moderator (Daniel)').click();
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     await expect(page).toHaveURL(/\/dashboard/);

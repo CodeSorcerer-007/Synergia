@@ -20,20 +20,20 @@ import { humanizeToken } from '@/lib/formatters';
 
 const DEFAULT_CRITERIA = [
   {
-    name: 'Problem Fit & Field Usability',
-    description: 'Addresses real-world operational constraints cleanly.',
+    name: 'Problem Fit & Practical Usability',
+    description: 'Solves the day-to-day problem within real staff and field limits.',
     maxScore: 10,
     weightPercent: 40,
   },
   {
-    name: 'Technical Reliability & Security',
-    description: 'Clean engineering, verification, and safe data boundaries.',
+    name: 'Reliability & Safety',
+    description: 'Handles mistakes gracefully, protects privacy, and stays dependable.',
     maxScore: 10,
     weightPercent: 35,
   },
   {
-    name: 'Documentation & Reproducibility',
-    description: 'Clear setup instructions and reproducible evidence.',
+    name: 'Easy Handoff & Documentation',
+    description: 'Includes clear setup steps so team members can run it comfortably.',
     maxScore: 10,
     weightPercent: 25,
   },
@@ -86,6 +86,7 @@ export function ChallengeEditorPage() {
   const [criteria, setCriteria] = useState(DEFAULT_CRITERIA);
   const [hydrated, setHydrated] = useState(false);
   const [lifecycleConfirm, setLifecycleConfirm] = useState(null);
+  const [showOptionalSettings, setShowOptionalSettings] = useState(false);
 
   useEffect(() => {
     if (isEditing && existingQuery.data && !hydrated) {
@@ -107,6 +108,14 @@ export function ChallengeEditorPage() {
       setRewardAmountMajor(
         ch.rewardAmountMinor != null ? String(Math.round(ch.rewardAmountMinor / 100)) : ''
       );
+      if (
+        ch.constraintsText ||
+        ch.blindEvaluation ||
+        ch.rewardDescription ||
+        ch.rewardAmountMinor
+      ) {
+        setShowOptionalSettings(true);
+      }
       setSelectedSkills((ch.requiredSkills || []).map((s) => s.slug));
       if (ch.evaluationCriteria?.length) {
         setCriteria(
@@ -123,6 +132,33 @@ export function ChallengeEditorPage() {
   }, [isEditing, existingQuery.data, hydrated]);
 
   const totalWeight = criteria.reduce((sum, c) => sum + Number(c.weightPercent || 0), 0);
+
+  const applyEvenSplit = () => {
+    if (criteria.length === 0) return;
+    const base = Math.floor(100 / criteria.length);
+    const rem = 100 - base * criteria.length;
+    setCriteria((prev) =>
+      prev.map((c, idx) => ({ ...c, weightPercent: base + (idx < rem ? 1 : 0) }))
+    );
+  };
+
+  const rebalanceTo100 = () => {
+    if (criteria.length === 0) return;
+    const positiveSum = criteria.reduce(
+      (sum, c) => sum + Math.max(0, Number(c.weightPercent || 0)),
+      0
+    );
+    if (positiveSum <= 0) {
+      applyEvenSplit();
+      return;
+    }
+    const scaled = criteria.map((c) =>
+      Math.max(1, Math.round((Math.max(0, Number(c.weightPercent || 0)) / positiveSum) * 100))
+    );
+    const diff = 100 - scaled.reduce((a, b) => a + b, 0);
+    scaled[0] = Math.max(1, scaled[0] + diff);
+    setCriteria((prev) => prev.map((c, idx) => ({ ...c, weightPercent: scaled[idx] })));
+  };
 
   const buildPayload = () => ({
     organizationId: orgQuery.data?.id,
@@ -249,15 +285,14 @@ export function ChallengeEditorPage() {
             {isEditing ? 'Edit Challenge' : 'Create Challenge'}
           </h1>
           {ch ? (
-            <p className="text-sm font-medium text-[var(--text-secondary)]">
-              Challenge status:{' '}
-              <span className="font-mono font-semibold text-[var(--text-primary)]">
-                {ch.status}
-              </span>
-            </p>
+            <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)]">
+              <span>Status:</span>
+              <Badge variant={statusToBadgeVariant(ch.status)}>{humanizeToken(ch.status)}</Badge>
+            </div>
           ) : (
             <p className="text-sm text-[var(--text-secondary)]">
-              Author a scoped problem brief and lock a 100%-weighted rubric before publishing.
+              Describe the problem clearly in plain words, choose how you&apos;ll score finished
+              work, and save a draft before going live.
             </p>
           )}
         </div>
@@ -428,21 +463,92 @@ export function ChallengeEditorPage() {
                 </FormField>
               </div>
 
-              <FormField label="Constraints (optional)" htmlFor="ch-constraints">
-                <Textarea
-                  id="ch-constraints"
-                  className="min-h-[70px]"
-                  value={constraintsText}
-                  onChange={(e) => setConstraintsText(e.target.value)}
-                  placeholder="Hardware ceiling, battery life, regulatory or accessibility constraints..."
-                />
-              </FormField>
+              <div className="border-t border-[var(--border-hairline)] pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowOptionalSettings((prev) => !prev)}
+                  className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  {showOptionalSettings
+                    ? 'Hide optional rules, grants & blind review settings'
+                    : 'Optional: Add practical limits, grant stipend, or blind review settings'}
+                </button>
+              </div>
             </CardContent>
           </Card>
 
+          {showOptionalSettings ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Optional Rules &amp; Stipend Details</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <FormField
+                  label="Constraints (optional)"
+                  htmlFor="ch-constraints"
+                  hint="Any limits teams should keep in mind (hardware, budget, offline use, privacy)."
+                >
+                  <Textarea
+                    id="ch-constraints"
+                    className="min-h-[70px]"
+                    value={constraintsText}
+                    onChange={(e) => setConstraintsText(e.target.value)}
+                    placeholder="Hardware ceiling, battery life, regulatory or accessibility constraints..."
+                  />
+                </FormField>
+
+                <div className="flex flex-wrap gap-6 pt-1 text-xs">
+                  <label className="flex items-center gap-2 font-medium text-[var(--text-primary)] cursor-pointer">
+                    <Checkbox
+                      checked={blindEvaluation}
+                      onChange={(e) => setBlindEvaluation(e.target.checked)}
+                    />
+                    <span>Hide team names while reviewers score (blind review)</span>
+                  </label>
+                  <label className="flex items-center gap-2 font-medium text-[var(--text-primary)] cursor-pointer">
+                    <Checkbox
+                      checked={allowResubmission}
+                      onChange={(e) => setAllowResubmission(e.target.checked)}
+                    />
+                    <span>Allow teams to submit revised versions (v2+)</span>
+                  </label>
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-3 border-t border-[var(--border-hairline)] pt-4">
+                  <FormField label="Grant / Stipend Note (handled directly)" htmlFor="ch-rew-desc">
+                    <Input
+                      id="ch-rew-desc"
+                      value={rewardDescription}
+                      onChange={(e) => setRewardDescription(e.target.value)}
+                      placeholder="Optional stipend or civic grant"
+                    />
+                  </FormField>
+                  <FormField label="Currency" htmlFor="ch-rew-cur">
+                    <Input
+                      id="ch-rew-cur"
+                      value={rewardCurrency}
+                      onChange={(e) => setRewardCurrency(e.target.value)}
+                      maxLength={8}
+                    />
+                  </FormField>
+                  <FormField label="Amount (e.g. 2500)" htmlFor="ch-rew-amt">
+                    <Input
+                      id="ch-rew-amt"
+                      type="number"
+                      min={0}
+                      value={rewardAmountMajor}
+                      onChange={(e) => setRewardAmountMajor(e.target.value)}
+                      placeholder="e.g. 2500"
+                    />
+                  </FormField>
+                </div>
+              </CardContent>
+            </Card>
+          ) : null}
+
           <Card>
             <CardHeader>
-              <CardTitle>Participation &amp; Off-Platform Award Metadata</CardTitle>
+              <CardTitle>Who Can Join &amp; Helpful Skills</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid gap-4 sm:grid-cols-3">
@@ -452,10 +558,10 @@ export function ChallengeEditorPage() {
                     value={difficulty}
                     onChange={(e) => setDifficulty(e.target.value)}
                   >
-                    <option value="BEGINNER">Beginner</option>
+                    <option value="BEGINNER">Beginner-Friendly</option>
                     <option value="INTERMEDIATE">Intermediate</option>
                     <option value="ADVANCED">Advanced</option>
-                    <option value="EXPERT">Expert</option>
+                    <option value="EXPERT">Specialist</option>
                   </SelectNative>
                 </FormField>
                 <FormField label="Participation Mode" htmlFor="ch-mode">
@@ -488,56 +594,10 @@ export function ChallengeEditorPage() {
                 </FormField>
               </div>
 
-              <div className="flex flex-wrap gap-6 pt-1 text-xs">
-                <label className="flex items-center gap-2 font-medium text-[var(--text-primary)] cursor-pointer">
-                  <Checkbox
-                    checked={blindEvaluation}
-                    onChange={(e) => setBlindEvaluation(e.target.checked)}
-                  />
-                  <span>Enable blind peer evaluation (hide team identity from evaluators)</span>
-                </label>
-                <label className="flex items-center gap-2 font-medium text-[var(--text-primary)] cursor-pointer">
-                  <Checkbox
-                    checked={allowResubmission}
-                    onChange={(e) => setAllowResubmission(e.target.checked)}
-                  />
-                  <span>Allow versioned revision resubmissions (v2+)</span>
-                </label>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-3 border-t border-[var(--border-hairline)] pt-4">
-                <FormField label="Grant / Award Note (off-platform)" htmlFor="ch-rew-desc">
-                  <Input
-                    id="ch-rew-desc"
-                    value={rewardDescription}
-                    onChange={(e) => setRewardDescription(e.target.value)}
-                    placeholder="Optional stipend or civic grant"
-                  />
-                </FormField>
-                <FormField label="Currency" htmlFor="ch-rew-cur">
-                  <Input
-                    id="ch-rew-cur"
-                    value={rewardCurrency}
-                    onChange={(e) => setRewardCurrency(e.target.value)}
-                    maxLength={8}
-                  />
-                </FormField>
-                <FormField label="Amount (major units)" htmlFor="ch-rew-amt">
-                  <Input
-                    id="ch-rew-amt"
-                    type="number"
-                    min={0}
-                    value={rewardAmountMajor}
-                    onChange={(e) => setRewardAmountMajor(e.target.value)}
-                    placeholder="e.g. 2500"
-                  />
-                </FormField>
-              </div>
-
               {skills.length > 0 ? (
                 <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
                   <p className="text-xs font-medium text-[var(--text-primary)]">
-                    Required Skills (used for deterministic builder matching)
+                    Helpful Skills (optional — helps match the right builders)
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {skills.map((sk) => {
@@ -568,30 +628,45 @@ export function ChallengeEditorPage() {
           </Card>
 
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between space-y-0">
               <div className="flex items-center gap-2">
                 <Scale className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                <CardTitle>Weighted Evaluation Rubric (100% Sum)</CardTitle>
+                <div>
+                  <CardTitle>How Solutions Will Be Scored (100% Total)</CardTitle>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Default weights already sum to 100%, or use the buttons to rebalance anytime.
+                  </p>
+                </div>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={() =>
-                  setCriteria((prev) => [
-                    ...prev,
-                    {
-                      name: 'Additional Criterion',
-                      description: '',
-                      maxScore: 10,
-                      weightPercent: 0,
-                    },
-                  ])
-                }
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add Criterion
-              </Button>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {totalWeight !== 100 ? (
+                  <Button type="button" size="xs" onClick={rebalanceTo100}>
+                    Fix to 100%
+                  </Button>
+                ) : null}
+                <Button type="button" variant="outline" size="xs" onClick={applyEvenSplit}>
+                  Split Evenly
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  onClick={() =>
+                    setCriteria((prev) => [
+                      ...prev,
+                      {
+                        name: 'Additional Goal',
+                        description: '',
+                        maxScore: 10,
+                        weightPercent: 0,
+                      },
+                    ])
+                  }
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add Criterion
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               {criteria.map((c, idx) => (

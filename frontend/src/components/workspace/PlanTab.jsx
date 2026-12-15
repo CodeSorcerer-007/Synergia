@@ -26,11 +26,11 @@ import { cn } from '@/lib/utils';
 import { formatDate, formatDateTime, humanizeToken } from '@/lib/formatters';
 
 const KANBAN_COLUMNS = [
-  { status: 'TODO', label: 'TODO' },
-  { status: 'IN_PROGRESS', label: 'IN_PROGRESS' },
-  { status: 'BLOCKED', label: 'BLOCKED' },
-  { status: 'IN_REVIEW', label: 'IN_REVIEW' },
-  { status: 'DONE', label: 'DONE' },
+  { status: 'TODO', label: 'To Do', hint: 'Not started yet' },
+  { status: 'IN_PROGRESS', label: 'In Progress', hint: 'Working on it' },
+  { status: 'BLOCKED', label: 'Blocked', hint: 'Needs help' },
+  { status: 'IN_REVIEW', label: 'In Review', hint: 'Ready to check' },
+  { status: 'DONE', label: 'Done', hint: 'Finished' },
 ];
 
 export function PlanTab({ workspace }) {
@@ -417,7 +417,9 @@ export function PlanTab({ workspace }) {
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={statusToBadgeVariant(task.priority)}>{task.priority}</Badge>
+                      <Badge variant={statusToBadgeVariant(task.priority)}>
+                        {humanizeToken(task.priority)}
+                      </Badge>
                       {workspace.canWriteCollaboration ? (
                         <SelectNative
                           aria-label={`Change status for ${task.title}`}
@@ -440,7 +442,9 @@ export function PlanTab({ workspace }) {
                           ))}
                         </SelectNative>
                       ) : (
-                        <Badge variant={statusToBadgeVariant(task.status)}>{task.status}</Badge>
+                        <Badge variant={statusToBadgeVariant(task.status)}>
+                          {humanizeToken(task.status)}
+                        </Badge>
                       )}
                       <Button
                         type="button"
@@ -493,7 +497,12 @@ export function PlanTab({ workspace }) {
                   )}
                 >
                   <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="font-mono text-[var(--text-primary)]">{col.label}</span>
+                    <div>
+                      <span className="text-[var(--text-primary)]">{col.label}</span>
+                      <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)]">
+                        {col.hint}
+                      </span>
+                    </div>
                     <Badge variant="outline" className="tnum">
                       {colTasks.length}
                     </Badge>
@@ -528,7 +537,7 @@ export function PlanTab({ workspace }) {
 
                         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-[var(--text-muted)]">
                           <Badge variant={statusToBadgeVariant(task.priority)}>
-                            {task.priority}
+                            {humanizeToken(task.priority)}
                           </Badge>
                           <span>{task.assigneeDisplayName || 'Unassigned'}</span>
                         </div>

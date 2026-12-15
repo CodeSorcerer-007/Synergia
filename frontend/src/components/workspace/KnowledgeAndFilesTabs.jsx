@@ -86,7 +86,7 @@ export function DiscussionTab({ workspace }) {
         <EmptyState
           icon={<MessageSquare className="h-5 w-5" aria-hidden="true" />}
           title="No workspace messages yet"
-          description="Start the team coordination thread above. Updates sync live over WebSocket."
+          description="Start the team conversation above — updates appear live for your teammates."
         />
       ) : (
         <div className="space-y-3">
@@ -304,7 +304,10 @@ export function DecisionsTab({ workspace }) {
       {workspace.canWriteCollaboration ? (
         <Card className="lg:col-span-5 h-fit">
           <CardHeader>
-            <CardTitle>Record Architecture Decision (ADR)</CardTitle>
+            <CardTitle>Team Decision Log (ADRs)</CardTitle>
+            <p className="text-xs text-[var(--text-muted)]">
+              Save important choices your team agreed on — and why — so everyone stays aligned.
+            </p>
           </CardHeader>
           <CardContent>
             <form
@@ -396,7 +399,9 @@ export function DecisionsTab({ workspace }) {
           items.map((adr) => (
             <Card key={adr.id} className="p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Badge variant={statusToBadgeVariant(adr.status)}>{adr.status}</Badge>
+                <Badge variant={statusToBadgeVariant(adr.status)}>
+                  {humanizeToken(adr.status)}
+                </Badge>
                 <span className="text-xs text-[var(--text-muted)]">
                   {adr.ownerDisplayName} · {formatDateTime(adr.decidedAt || adr.createdAt)}
                 </span>

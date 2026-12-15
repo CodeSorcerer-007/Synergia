@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -34,6 +34,7 @@ import { formatDate, formatMoneyMinor, humanizeToken } from '@/lib/formatters';
 export function ChallengeDetailPage() {
   const { idOrSlug } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isAuthenticated } = useAuth();
   const { notify } = useToast();
   const queryClient = useQueryClient();
@@ -227,7 +228,9 @@ export function ChallengeDetailPage() {
                     onClick={(e) => {
                       if (!isAuthenticated) {
                         e.preventDefault();
-                        navigate('/login');
+                        navigate(
+                          `/login?redirect=${encodeURIComponent(location.pathname + location.search)}`
+                        );
                       }
                     }}
                   >
@@ -238,7 +241,8 @@ export function ChallengeDetailPage() {
                   <DialogHeader>
                     <DialogTitle>Apply to {challenge.title}</DialogTitle>
                     <DialogDescription>
-                      Explain your technical fit, expected contribution, and weekly availability.
+                      Plain, honest answers work best — no formal cover letter needed. Tell the
+                      organizer how you&apos;d like to help and how many hours you have.
                     </DialogDescription>
                   </DialogHeader>
 
@@ -474,7 +478,7 @@ export function ChallengeDetailPage() {
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                 <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-                  Deterministic Builder Recommendations
+                  People Who Fit This Project
                 </h2>
               </div>
               {recommendedBuildersQuery.data?.length ? (
@@ -598,12 +602,12 @@ export function ChallengeDetailPage() {
                 <div className="rounded-[var(--radius-md)] border border-[var(--accent-border)] bg-[var(--accent-soft)] p-3.5 space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
                     <Award className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Off-Platform Award Disclosure</span>
+                    <span>Sponsor Grant or Stipend (Direct)</span>
                   </div>
                   <p className="text-sm font-medium text-[var(--text-primary)]">{grantSummary}</p>
                   <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
                     {challenge.rewardTerms ||
-                      'Arranged directly off-platform by the sponsoring organization after final verification. SYNERGIA does not hold or disburse funds.'}
+                      'Arranged directly between the sponsoring organization and selected contributors. SYNERGIA never holds or transfers funds.'}
                   </p>
                 </div>
               ) : null}

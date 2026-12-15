@@ -62,7 +62,11 @@ export function DeliverablesTab({ workspace }) {
       {workspace.canSubmitDeliverables ? (
         <Card>
           <CardHeader>
-            <CardTitle>Submit Versioned Deliverable Package</CardTitle>
+            <CardTitle>Submit Work for Review</CardTitle>
+            <p className="text-xs text-[var(--text-muted)]">
+              Summarize what your team built and attach links or proof. You can always upload a
+              newer version if reviewers request changes.
+            </p>
           </CardHeader>
           <CardContent>
             <form

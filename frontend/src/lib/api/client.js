@@ -42,8 +42,23 @@ export function setSlowWakeupListener(cb) {
   slowWakeupListener = cb;
 }
 
+function friendlyHttpFallback(status) {
+  if (status === 401) return 'Your session expired. Sign in again to continue.';
+  if (status === 403) return "You don't have permission to view or change this item.";
+  if (status === 404) return "We couldn't find what you were looking for — it may have moved.";
+  if (status === 413) return 'That file is too big to upload. Try a smaller file.';
+  if (status === 429) return 'Too many quick requests — wait a minute and try again.';
+  if (status === 502 || status === 503 || status === 504) {
+    return 'The service is waking up or busy right now. Wait a moment and try again.';
+  }
+  if (status >= 500) {
+    return 'Something went wrong on our side — please try again in a moment.';
+  }
+  return "We couldn't complete that request. Please check your details and try again.";
+}
+
 async function parseErrorResponse(res) {
-  const fallback = `Request failed (${res.status})`;
+  const fallback = friendlyHttpFallback(res.status);
   try {
     const rawText = await res.text();
     if (!rawText) {
@@ -51,10 +66,15 @@ async function parseErrorResponse(res) {
     }
     try {
       const data = JSON.parse(rawText);
+      const serverMsg = data.detail || data.title;
+      const safeDetail =
+        res.status >= 500 && (!serverMsg || /internal server error|unexpected/i.test(serverMsg))
+          ? fallback
+          : serverMsg || fallback;
       return new ApiError(
         res.status,
         data.code || 'HTTP_ERROR',
-        data.detail || data.title || fallback,
+        safeDetail,
         Array.isArray(data.fieldErrors) ? data.fieldErrors : [],
         data.traceId || res.headers.get('X-Trace-Id')
       );
@@ -63,7 +83,7 @@ async function parseErrorResponse(res) {
       return new ApiError(
         res.status,
         'HTTP_ERROR',
-        cleanText || fallback,
+        res.status >= 500 ? fallback : cleanText || fallback,
         [],
         res.headers.get('X-Trace-Id')
       );
@@ -186,6 +206,15 @@ export async function apiRequest(path, options = {}) {
       return await res.json();
     }
     return await res.text();
+  } catch (err) {
+    if (err instanceof ApiError || err?.name === 'AbortError') {
+      throw err;
+    }
+    throw new ApiError(
+      0,
+      'NETWORK_UNAVAILABLE',
+      "We couldn't connect to SYNERGIA right now. Check your internet connection or try again in a few seconds."
+    );
   } finally {
     if (slowTimer !== null) {
       window.clearTimeout(slowTimer);

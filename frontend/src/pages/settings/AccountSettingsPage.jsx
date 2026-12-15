@@ -79,8 +79,7 @@ export function AccountSettingsPage() {
           Account &amp; Security Settings
         </h1>
         <p className="text-sm text-[var(--text-secondary)]">
-          Manage your password, single-use recovery codes, personal data portability, and account
-          lifecycle.
+          Update your password, keep spare backup codes handy, or download a copy of your data.
         </p>
       </header>
 

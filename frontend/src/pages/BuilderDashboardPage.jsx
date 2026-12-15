@@ -104,7 +104,7 @@ export function BuilderDashboardPage() {
             </div>
             <p className="text-sm text-[var(--text-secondary)]">
               {profile?.headline ||
-                'Complete your builder headline and skills to unlock deterministic challenge matching.'}
+                'Add a short summary of what you enjoy doing so teams can spot a good fit.'}
             </p>
           </div>
         </div>
@@ -118,6 +118,54 @@ export function BuilderDashboardPage() {
           </Button>
         </div>
       </header>
+
+      {!d.workspaces?.length && !d.applications?.length && orgs.length === 0 ? (
+        <Card className="p-6 space-y-4 border-[var(--accent-border)] bg-[var(--accent-soft)]/30">
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              Welcome! What would you like to do first?
+            </h2>
+            <p className="text-sm text-[var(--text-secondary)]">
+              Pick one simple starting point — you can always switch or do both later.
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            <Link
+              to="/challenges"
+              className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--border-strong)]"
+            >
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                1. Help solve a problem
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Browse open projects and apply with what you know and the hours you have.
+              </p>
+            </Link>
+            <Link
+              to="/organizations/new"
+              className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--border-strong)]"
+            >
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                2. Post a problem for your group
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Set up an organization page and invite builders to help solve a real issue.
+              </p>
+            </Link>
+            <Link
+              to="/settings/profile"
+              className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 transition-colors hover:border-[var(--border-strong)]"
+            >
+              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                3. Share your skills &amp; hours
+              </p>
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                Fill in a quick profile so relevant challenges find you automatically.
+              </p>
+            </Link>
+          </div>
+        </Card>
+      ) : null}
 
       {/* Priority Attention Queue */}
       {clarifyingApps.length > 0 ||
@@ -209,7 +257,9 @@ export function BuilderDashboardPage() {
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
-                          <Badge variant={statusToBadgeVariant(ws.status)}>{ws.status}</Badge>
+                          <Badge variant={statusToBadgeVariant(ws.status)}>
+                            {humanizeToken(ws.status)}
+                          </Badge>
                           <Badge variant="outline">{humanizeToken(ws.myRole)}</Badge>
                         </div>
                         <h3 className="text-base font-semibold text-[var(--text-primary)] pt-1">
@@ -276,7 +326,9 @@ export function BuilderDashboardPage() {
                         </p>
                       </div>
                       <div className="flex items-center gap-1.5">
-                        <Badge variant={statusToBadgeVariant(t.priority)}>{t.priority}</Badge>
+                        <Badge variant={statusToBadgeVariant(t.priority)}>
+                          {humanizeToken(t.priority)}
+                        </Badge>
                         <Badge variant={statusToBadgeVariant(t.status)}>
                           {humanizeToken(t.status)}
                         </Badge>
@@ -373,7 +425,7 @@ export function BuilderDashboardPage() {
             <CardHeader>
               <div className="flex items-center gap-2">
                 <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                <CardTitle>Deterministic Matches</CardTitle>
+                <CardTitle>Recommended Challenges</CardTitle>
               </div>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -411,7 +463,7 @@ export function BuilderDashboardPage() {
                 ))
               ) : (
                 <p className="text-xs text-[var(--text-muted)]">
-                  Add skills to your builder profile to see deterministic recommendations.
+                  Add a few skills to your profile to see matching projects here.
                 </p>
               )}
             </CardContent>

@@ -213,7 +213,7 @@ export function WorkspacePage() {
               }`}
             >
               <Radio className="h-3 w-3" aria-hidden="true" />
-              <span>{wsConnected ? 'Live sync active' : 'Standard sync'}</span>
+              <span>{wsConnected ? 'Live updates on' : 'Auto-saving'}</span>
             </span>
           </div>
         </div>
@@ -269,6 +269,41 @@ export function WorkspacePage() {
           </div>
         </div>
       </header>
+
+      {/* Guided Next Step Strip */}
+      {(() => {
+        let nextTitle = 'Work through your team checklist and share files';
+        let nextTab = 'plan';
+        let nextLabel = 'Go to Plan & Tasks';
+        if (ws.status === 'COMPLETED') {
+          nextTitle = 'This project is complete — view or share your published solution';
+          nextTab = 'impact';
+          nextLabel = 'Open Impact & Solution';
+        } else if (!ws.milestones?.length || ws.totalActiveTasks === 0) {
+          nextTitle = 'First step: break the goal into simple milestones and tasks';
+          nextTab = 'plan';
+          nextLabel = 'Start in Plan & Tasks';
+        } else if (ws.overallProgressPercent >= 100 && ws.canSubmitDeliverables) {
+          nextTitle = 'All tasks are done — upload or submit your finished package for review';
+          nextTab = 'deliverables';
+          nextLabel = 'Open Deliverables';
+        }
+        return (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--accent-border)] bg-[var(--accent-soft)]/35 px-4 py-2.5 text-xs">
+            <span className="font-medium text-[var(--text-primary)]">{nextTitle}</span>
+            {activeTab !== nextTab ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => handleTabChange(nextTab)}
+              >
+                {nextLabel}
+              </Button>
+            ) : null}
+          </div>
+        );
+      })()}
 
       {/* Main Workspace Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
