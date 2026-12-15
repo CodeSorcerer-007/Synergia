@@ -38,14 +38,29 @@ export function setSlowWakeupListener(cb) {
 async function parseErrorResponse(res) {
   const fallback = `Request failed (${res.status})`;
   try {
-    const data = await res.json();
-    return new ApiError(
-      res.status,
-      data.code || 'HTTP_ERROR',
-      data.detail || data.title || fallback,
-      Array.isArray(data.fieldErrors) ? data.fieldErrors : [],
-      data.traceId || res.headers.get('X-Trace-Id')
-    );
+    const rawText = await res.text();
+    if (!rawText) {
+      return new ApiError(res.status, 'HTTP_ERROR', fallback, [], res.headers.get('X-Trace-Id'));
+    }
+    try {
+      const data = JSON.parse(rawText);
+      return new ApiError(
+        res.status,
+        data.code || 'HTTP_ERROR',
+        data.detail || data.title || fallback,
+        Array.isArray(data.fieldErrors) ? data.fieldErrors : [],
+        data.traceId || res.headers.get('X-Trace-Id')
+      );
+    } catch {
+      const cleanText = rawText.trim().startsWith('<') ? fallback : rawText.slice(0, 220);
+      return new ApiError(
+        res.status,
+        'HTTP_ERROR',
+        cleanText || fallback,
+        [],
+        res.headers.get('X-Trace-Id')
+      );
+    }
   } catch {
     return new ApiError(res.status, 'HTTP_ERROR', fallback, [], res.headers.get('X-Trace-Id'));
   }

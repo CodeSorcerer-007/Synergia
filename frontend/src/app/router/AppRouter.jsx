@@ -14,6 +14,7 @@ const ForOrganizationsPage = lazyNamed(
   'ForOrganizationsPage'
 );
 const TrustAndSafetyPage = lazyNamed(() => import('@/pages/StaticInfoPages'), 'TrustAndSafetyPage');
+const LegalPage = lazyNamed(() => import('@/pages/StaticInfoPages'), 'LegalPage');
 const LoginPage = lazyNamed(() => import('@/pages/AuthPages'), 'LoginPage');
 const RegisterPage = lazyNamed(() => import('@/pages/AuthPages'), 'RegisterPage');
 const RecoverPage = lazyNamed(() => import('@/pages/AuthPages'), 'RecoverPage');
@@ -39,7 +40,7 @@ const BuilderDashboardPage = lazyNamed(
 );
 const MyApplicationsPage = lazyNamed(
   () => import('@/pages/BuilderDashboardPage'),
-  'MyApplicationsPage'
+  'ApplicationsPage'
 );
 const WorkspacesIndexPage = lazyNamed(
   () => import('@/pages/WorkspacesIndexPage'),
@@ -51,7 +52,7 @@ const AccountSettingsPage = lazyNamed(() => import('@/pages/SettingsPages'), 'Ac
 const NotificationsPage = lazyNamed(() => import('@/pages/SettingsPages'), 'NotificationsPage');
 const CreateOrganizationPage = lazyNamed(
   () => import('@/pages/OrganizationPages'),
-  'CreateOrganizationPage'
+  'NewOrganizationPage'
 );
 const OrgDashboardPage = lazyNamed(() => import('@/pages/OrganizationPages'), 'OrgDashboardPage');
 const ChallengeEditorPage = lazyNamed(
@@ -102,6 +103,8 @@ export function AppRouter() {
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/for-organizations" element={<ForOrganizationsPage />} />
         <Route path="/trust-and-safety" element={<TrustAndSafetyPage />} />
+        <Route path="/privacy" element={<LegalPage type="privacy" />} />
+        <Route path="/terms" element={<LegalPage type="terms" />} />
 
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -109,9 +112,9 @@ export function AppRouter() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
 
         <Route path="/challenges" element={<ChallengesPage />} />
-        <Route path="/challenges/:slug" element={<ChallengeDetailPage />} />
+        <Route path="/challenges/:idOrSlug" element={<ChallengeDetailPage />} />
         <Route path="/solutions" element={<SolutionsPage />} />
-        <Route path="/solutions/:slug" element={<SolutionDetailPage />} />
+        <Route path="/solutions/:idOrSlug" element={<SolutionDetailPage />} />
         <Route path="/organizations/:slug" element={<OrganizationProfilePage />} />
         <Route path="/builders/:username" element={<BuilderProfilePage />} />
 

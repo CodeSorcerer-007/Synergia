@@ -101,10 +101,16 @@ public class NotificationService {
 
     @Transactional(readOnly = true)
     public NotificationFeedResponse listForUser(UUID userId, int page, int size) {
+        return listForUser(userId, false, page, size);
+    }
+
+    @Transactional(readOnly = true)
+    public NotificationFeedResponse listForUser(UUID userId, boolean unreadOnly, int page, int size) {
         int clampedSize = Math.min(Math.max(size, 1), 50);
-        Page<Notification> result = notificationRepository.findByRecipientIdOrderByCreatedAtDesc(
-            userId, PageRequest.of(Math.max(page, 0), clampedSize)
-        );
+        PageRequest pr = PageRequest.of(Math.max(page, 0), clampedSize);
+        Page<Notification> result = unreadOnly
+            ? notificationRepository.findByRecipientIdAndReadAtIsNullOrderByCreatedAtDesc(userId, pr)
+            : notificationRepository.findByRecipientIdOrderByCreatedAtDesc(userId, pr);
         long unread = notificationRepository.countByRecipientIdAndReadAtIsNull(userId);
         return new NotificationFeedResponse(PageResponse.from(result.map(this::toDto)), unread);
     }

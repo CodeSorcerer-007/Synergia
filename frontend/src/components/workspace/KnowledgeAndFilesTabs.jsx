@@ -1,21 +1,20 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookOpen,
   Download,
   ExternalLink,
-  FileText,
-  GitCommitHorizontal,
+  FileCode2,
   MessageSquare,
+  Paperclip,
   Trash2,
   Upload,
 } from 'lucide-react';
 import { api, getAccessToken } from '@/lib/api/client';
-import { useAuth } from '@/app/providers/AuthProvider';
-import { formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { FormField, Input, SelectNative, Textarea } from '@/components/ui/input';
 import {
+  Avatar,
   Badge,
   Card,
   CardContent,
@@ -23,567 +22,583 @@ import {
   CardTitle,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/overlay';
-import { InlineAlert, useToast } from '@/components/feedback/Feedback';
+import { ConfirmDialog } from '@/components/ui/overlay';
+import { EmptyState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { formatDateTime, humanizeToken } from '@/lib/formatters';
 
-export function DiscussionTab({ workspaceId, canWrite }) {
-  const { toast } = useToast();
-  const qc = useQueryClient();
+export function DiscussionTab({ workspace }) {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
   const [content, setContent] = useState('');
 
-  const commentsQuery = useQuery({
-    queryKey: ['workspaces', workspaceId, 'discussions'],
-    queryFn: () => api.get(`/workspaces/${workspaceId}/discussions`),
+  const discussionsQuery = useQuery({
+    queryKey: ['workspace-discussions', workspace.id],
+    queryFn: () => api.get(`/workspaces/${workspace.id}/discussions`),
   });
 
   const postMutation = useMutation({
-    mutationFn: () => api.post(`/workspaces/${workspaceId}/discussions`, { content }),
+    mutationFn: (payload) => api.post(`/workspaces/${workspace.id}/discussions`, payload),
     onSuccess: () => {
       setContent('');
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'discussions'] });
+      notify({ title: 'Message posted', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-discussions', workspace.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Message failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Could not post message', description: err.message, tone: 'danger' });
+    },
   });
 
-  const comments = commentsQuery.data ?? [];
+  if (discussionsQuery.isLoading) return <PageSkeleton rows={2} />;
+  const messages = discussionsQuery.data || [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <MessageSquare className="h-4 w-4 text-[var(--accent)]" /> Team Discussion Thread
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {canWrite && (
+    <div className="space-y-6">
+      {workspace.canWriteCollaboration ? (
+        <Card className="p-5">
           <form
-            className="space-y-2 border-b border-[var(--border)] pb-4"
+            className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
-              if (content.trim()) postMutation.mutate();
+              if (!content.trim()) return;
+              postMutation.mutate({ content: content.trim() });
             }}
           >
-            <Label htmlFor="ws-disc-input">Post message (supports @username mentions)</Label>
-            <Textarea
-              id="ws-disc-input"
-              rows={2}
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Share progress, blockers, or tag @teammate…"
-            />
-            <Button type="submit" size="sm" disabled={!content.trim() || postMutation.isPending}>
-              {postMutation.isPending ? 'Posting…' : 'Post Message'}
-            </Button>
-          </form>
-        )}
-
-        <div className="space-y-3">
-          {comments.map((c) => (
-            <div
-              key={c.id}
-              className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3.5 text-sm"
-            >
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <strong className="text-[var(--text)]">
-                  {c.authorDisplayName} (@{c.authorUsername})
-                </strong>
-                <span className="text-[var(--text-muted)]">
-                  {formatDate(c.createdAt, { includeTime: true })}
-                </span>
-              </div>
-              <p className="mt-1.5 whitespace-pre-line text-[var(--text)]">{c.content}</p>
+            <FormField label="Post message" htmlFor="ws-discussion-input" required>
+              <Textarea
+                id="ws-discussion-input"
+                placeholder="Share updates, architectural questions, or coordination notes with teammates..."
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                required
+              />
+            </FormField>
+            <div className="flex justify-end">
+              <Button type="submit" loading={postMutation.isPending}>
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                Post Message
+              </Button>
             </div>
+          </form>
+        </Card>
+      ) : null}
+
+      {messages.length === 0 ? (
+        <EmptyState
+          icon={<MessageSquare className="h-5 w-5" aria-hidden="true" />}
+          title="No workspace messages yet"
+          description="Start the team coordination thread above. Updates sync live over WebSocket."
+        />
+      ) : (
+        <div className="space-y-3">
+          {messages.map((msg) => (
+            <Card key={msg.id} className="p-4">
+              <div className="flex items-start gap-3">
+                <Avatar size="sm" name={msg.authorDisplayName} />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <span className="text-sm font-semibold text-[var(--text-primary)]">
+                      {msg.authorDisplayName}
+                    </span>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      {formatDateTime(msg.createdAt)}
+                    </span>
+                  </div>
+                  <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {msg.content}
+                  </p>
+                </div>
+              </div>
+            </Card>
           ))}
         </div>
-      </CardContent>
-    </Card>
+      )}
+    </div>
   );
 }
 
-export function ResearchTab({ workspaceId, canWrite }) {
-  const { toast } = useToast();
-  const qc = useQueryClient();
+export function ResearchTab({ workspace }) {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
   const [title, setTitle] = useState('');
-  const [sourceType, setSourceType] = useState('ARTICLE');
+  const [sourceType, setSourceType] = useState('DOCUMENT');
   const [url, setUrl] = useState('');
   const [summary, setSummary] = useState('');
-  const [notes, setNotes] = useState('');
 
-  const itemsQuery = useQuery({
-    queryKey: ['workspaces', workspaceId, 'research'],
-    queryFn: () => api.get(`/workspaces/${workspaceId}/research-items`),
+  const researchQuery = useQuery({
+    queryKey: ['workspace-research', workspace.id],
+    queryFn: () => api.get(`/workspaces/${workspace.id}/research-items`),
   });
 
   const addMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/workspaces/${workspaceId}/research-items`, {
-        title,
-        sourceType,
-        url: url || null,
-        summary,
-        notes: notes || null,
-      }),
+    mutationFn: (payload) => api.post(`/workspaces/${workspace.id}/research-items`, payload),
     onSuccess: () => {
-      toast({ title: 'Research item recorded', variant: 'success' });
       setTitle('');
       setUrl('');
       setSummary('');
-      setNotes('');
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'research'] });
+      notify({ title: 'Research item logged', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-research', workspace.id] });
     },
-    onError: (err) => toast({ title: 'Save failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Could not add research note', description: err.message, tone: 'danger' });
+    },
   });
 
-  const items = itemsQuery.data ?? [];
+  if (researchQuery.isLoading) return <PageSkeleton rows={2} />;
+  const items = researchQuery.data || [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <BookOpen className="h-4 w-4 text-[var(--accent)]" /> Research Notes &amp; References
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        {canWrite && (
-          <form
-            className="grid gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              addMutation.mutate();
-            }}
-          >
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <Label htmlFor="res-title">Reference Title *</Label>
+    <div className="grid gap-6 lg:grid-cols-12">
+      {workspace.canWriteCollaboration ? (
+        <Card className="lg:col-span-5 h-fit">
+          <CardHeader>
+            <CardTitle>Log Field Research or Reference</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (title.trim().length < 2) return;
+                addMutation.mutate({
+                  title: title.trim(),
+                  sourceType,
+                  url: url.trim() || null,
+                  summary: summary.trim() || null,
+                });
+              }}
+            >
+              <FormField label="Title" htmlFor="res-title" required>
                 <Input
                   id="res-title"
-                  className="mt-1"
+                  required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  placeholder="e.g. Municipal offline latency survey"
                 />
-              </div>
-              <div>
-                <Label>Source Type</Label>
-                <Select value={sourceType} onValueChange={setSourceType}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {[
-                      'ARTICLE',
-                      'PAPER',
-                      'DATASET',
-                      'REPO',
-                      'INTERVIEW',
-                      'STANDARD',
-                      'DOCUMENT',
-                    ].map((st) => (
-                      <SelectItem key={st} value={st}>
-                        {st}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="res-url">External URL</Label>
+              </FormField>
+
+              <FormField label="Source Type" htmlFor="res-type">
+                <SelectNative
+                  id="res-type"
+                  value={sourceType}
+                  onChange={(e) => setSourceType(e.target.value)}
+                >
+                  <option value="DOCUMENT">Document</option>
+                  <option value="PAPER">Paper</option>
+                  <option value="DATASET">Dataset</option>
+                  <option value="REPO">Repository</option>
+                  <option value="INTERVIEW">Field Interview</option>
+                  <option value="STANDARD">Technical Standard</option>
+                  <option value="ARTICLE">Article</option>
+                </SelectNative>
+              </FormField>
+
+              <FormField label="Reference URL (optional)" htmlFor="res-url">
                 <Input
                   id="res-url"
-                  className="mt-1"
-                  placeholder="https://..."
+                  type="url"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
+                  placeholder="https://..."
                 />
-              </div>
-              <div>
-                <Label htmlFor="res-notes">Takeaway Note</Label>
-                <Input
-                  id="res-notes"
-                  className="mt-1"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="res-sum">Summary *</Label>
-              <Textarea
-                id="res-sum"
-                rows={2}
-                className="mt-1"
-                value={summary}
-                onChange={(e) => setSummary(e.target.value)}
-              />
-            </div>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={
-                title.trim().length < 2 || summary.trim().length < 5 || addMutation.isPending
-              }
-            >
-              Add Research Reference
-            </Button>
-          </form>
-        )}
+              </FormField>
 
-        <div className="space-y-3">
-          {items.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-4 space-y-1.5 text-sm"
-            >
+              <FormField label="Key Findings / Notes" htmlFor="res-summary">
+                <Textarea
+                  id="res-summary"
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder="Summarize verified metrics, edge cases, or interview insights..."
+                />
+              </FormField>
+
+              <Button type="submit" className="w-full" loading={addMutation.isPending}>
+                Save Research Reference
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <div
+        className={
+          workspace.canWriteCollaboration ? 'lg:col-span-7 space-y-3' : 'lg:col-span-12 space-y-3'
+        }
+      >
+        {items.length === 0 ? (
+          <EmptyState
+            icon={<BookOpen className="h-5 w-5" aria-hidden="true" />}
+            title="No research references logged yet"
+            description="Store datasets, standards, benchmark reports, and interview summaries here."
+          />
+        ) : (
+          items.map((item) => (
+            <Card key={item.id} className="p-5 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Badge variant="outline">{item.sourceType}</Badge>
-                  <h3 className="font-semibold text-[var(--text)]">{item.title}</h3>
-                </div>
-                {item.url && (
-                  <a
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-xs text-[var(--accent)] hover:underline inline-flex items-center gap-1"
-                  >
-                    Source <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
+                <Badge variant="outline">{humanizeToken(item.sourceType)}</Badge>
+                <span className="text-xs text-[var(--text-muted)]">
+                  Added by {item.addedByDisplayName} · {formatDateTime(item.createdAt)}
+                </span>
               </div>
-              <p className="text-[var(--text-muted)]">{item.summary}</p>
-              {item.notes && <p className="text-xs text-[var(--text)]">Note: {item.notes}</p>}
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">{item.title}</h3>
+              {item.summary ? (
+                <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {item.summary}
+                </p>
+              ) : null}
+              {item.url ? (
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                >
+                  <span>Open source link</span>
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              ) : null}
+            </Card>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
 
-export function DecisionsTab({ workspaceId, canWrite }) {
-  const { toast } = useToast();
-  const qc = useQueryClient();
+export function DecisionsTab({ workspace }) {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
   const [title, setTitle] = useState('');
   const [context, setContext] = useState('');
   const [decisionText, setDecisionText] = useState('');
-  const [alternativesConsidered, setAlternatives] = useState('');
+  const [alternativesConsidered, setAlternativesConsidered] = useState('');
   const [consequences, setConsequences] = useState('');
-  const [supersedesDecisionId, setSupersedesDecisionId] = useState('NONE');
+  const [status, setStatus] = useState('ACCEPTED');
 
   const decisionsQuery = useQuery({
-    queryKey: ['workspaces', workspaceId, 'decisions'],
-    queryFn: () => api.get(`/workspaces/${workspaceId}/decisions`),
+    queryKey: ['workspace-decisions', workspace.id],
+    queryFn: () => api.get(`/workspaces/${workspace.id}/decisions`),
   });
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/workspaces/${workspaceId}/decisions`, {
-        title,
-        context,
-        decisionText,
-        alternativesConsidered,
-        consequences,
-        status: 'ACCEPTED',
-        supersedesDecisionId: supersedesDecisionId !== 'NONE' ? supersedesDecisionId : null,
-      }),
+  const addMutation = useMutation({
+    mutationFn: (payload) => api.post(`/workspaces/${workspace.id}/decisions`, payload),
     onSuccess: () => {
-      toast({ title: 'Decision record logged', variant: 'success' });
       setTitle('');
       setContext('');
       setDecisionText('');
-      setAlternatives('');
+      setAlternativesConsidered('');
       setConsequences('');
-      setSupersedesDecisionId('NONE');
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'decisions'] });
+      notify({ title: 'Architecture decision recorded', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-decisions', workspace.id] });
     },
-    onError: (err) => toast({ title: 'Save failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Could not record ADR', description: err.message, tone: 'danger' });
+    },
   });
 
-  const decisions = decisionsQuery.data ?? [];
+  if (decisionsQuery.isLoading) return <PageSkeleton rows={2} />;
+  const items = decisionsQuery.data || [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <GitCommitHorizontal className="h-4 w-4 text-[var(--accent)]" /> Architecture &amp;
-          Product Decision Log (ADR)
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        {canWrite && (
-          <form
-            className="grid gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              createMutation.mutate();
-            }}
-          >
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="dec-title">ADR Title *</Label>
+    <div className="grid gap-6 lg:grid-cols-12">
+      {workspace.canWriteCollaboration ? (
+        <Card className="lg:col-span-5 h-fit">
+          <CardHeader>
+            <CardTitle>Record Architecture Decision (ADR)</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!title.trim() || !context.trim() || !decisionText.trim()) return;
+                addMutation.mutate({
+                  title: title.trim(),
+                  context: context.trim(),
+                  decisionText: decisionText.trim(),
+                  alternativesConsidered: alternativesConsidered.trim() || null,
+                  consequences: consequences.trim() || null,
+                  status,
+                });
+              }}
+            >
+              <FormField label="ADR Title" htmlFor="adr-title" required>
                 <Input
-                  id="dec-title"
-                  className="mt-1"
-                  placeholder="e.g. ADR-003: Queue Encryption"
+                  id="adr-title"
+                  required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  placeholder="ADR-001: Local Cache Engine"
                 />
-              </div>
-              <div>
-                <Label>Supersedes Previous Decision (optional)</Label>
-                <Select value={supersedesDecisionId} onValueChange={setSupersedesDecisionId}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="NONE">New standalone decision</SelectItem>
-                    {decisions
-                      .filter((d) => !d.supersededById)
-                      .map((d) => (
-                        <SelectItem key={d.id} value={d.id}>
-                          {d.title}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="dec-ctx">Context *</Label>
+              </FormField>
+
+              <FormField label="Context" htmlFor="adr-context" required>
                 <Textarea
-                  id="dec-ctx"
-                  rows={2}
-                  className="mt-1"
+                  id="adr-context"
+                  required
                   value={context}
                   onChange={(e) => setContext(e.target.value)}
+                  placeholder="Why was a decision required and what constraints exist?"
                 />
-              </div>
-              <div>
-                <Label htmlFor="dec-txt">Chosen Decision *</Label>
+              </FormField>
+
+              <FormField label="Chosen Decision" htmlFor="adr-decision" required>
                 <Textarea
-                  id="dec-txt"
-                  rows={2}
-                  className="mt-1"
+                  id="adr-decision"
+                  required
                   value={decisionText}
                   onChange={(e) => setDecisionText(e.target.value)}
+                  placeholder="Exact technical choice and operational boundary..."
                 />
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="dec-alt">Alternatives Considered</Label>
-                <Input
-                  id="dec-alt"
-                  className="mt-1"
-                  value={alternativesConsidered}
-                  onChange={(e) => setAlternatives(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label htmlFor="dec-con">Consequences &amp; Tradeoffs</Label>
-                <Input
-                  id="dec-con"
-                  className="mt-1"
-                  value={consequences}
-                  onChange={(e) => setConsequences(e.target.value)}
-                />
-              </div>
-            </div>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={
-                title.trim().length < 3 ||
-                context.trim().length < 5 ||
-                decisionText.trim().length < 5 ||
-                createMutation.isPending
-              }
-            >
-              Record ADR
-            </Button>
-          </form>
-        )}
+              </FormField>
 
-        <div className="space-y-3">
-          {decisions.map((d) => (
-            <div
-              key={d.id}
-              className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-4 space-y-2 text-sm"
-            >
+              <FormField label="Alternatives &amp; Consequences (optional)" htmlFor="adr-alt">
+                <Input
+                  id="adr-alt"
+                  value={alternativesConsidered}
+                  onChange={(e) => setAlternativesConsidered(e.target.value)}
+                  placeholder="Alternatives rejected and tradeoff notes"
+                />
+              </FormField>
+
+              <FormField label="Decision Status" htmlFor="adr-status">
+                <SelectNative
+                  id="adr-status"
+                  value={status}
+                  onChange={(e) => setStatus(e.target.value)}
+                >
+                  <option value="ACCEPTED">Accepted</option>
+                  <option value="PROPOSED">Proposed</option>
+                </SelectNative>
+              </FormField>
+
+              <Button type="submit" className="w-full" loading={addMutation.isPending}>
+                <FileCode2 className="h-4 w-4" aria-hidden="true" />
+                Record ADR
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      ) : null}
+
+      <div
+        className={
+          workspace.canWriteCollaboration ? 'lg:col-span-7 space-y-3' : 'lg:col-span-12 space-y-3'
+        }
+      >
+        {items.length === 0 ? (
+          <EmptyState
+            icon={<FileCode2 className="h-5 w-5" aria-hidden="true" />}
+            title="No ADRs recorded yet"
+            description="Capture architecture tradeoffs so reviewers and future contributors can verify your design choices."
+          />
+        ) : (
+          items.map((adr) => (
+            <Card key={adr.id} className="p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="font-semibold text-[var(--text)]">{d.title}</h3>
-                <div className="flex items-center gap-2">
-                  <Badge variant={statusToBadgeVariant(d.status)}>{d.status}</Badge>
-                  {d.supersededById && <Badge variant="warning">Superseded</Badge>}
-                </div>
+                <Badge variant={statusToBadgeVariant(adr.status)}>{adr.status}</Badge>
+                <span className="text-xs text-[var(--text-muted)]">
+                  {adr.ownerDisplayName} · {formatDateTime(adr.decidedAt || adr.createdAt)}
+                </span>
               </div>
-              <p className="text-xs text-[var(--text-muted)]">
-                By {d.ownerDisplayName} · {formatDate(d.createdAt)}
-              </p>
-              <p>
-                <strong className="text-xs uppercase text-[var(--text-muted)]">Context:</strong>{' '}
-                {d.context}
-              </p>
-              <p>
-                <strong className="text-xs uppercase text-[var(--text-muted)]">Decision:</strong>{' '}
-                {d.decisionText}
-              </p>
-              {d.consequences && (
-                <p className="text-xs text-[var(--text-muted)]">Tradeoffs: {d.consequences}</p>
-              )}
-            </div>
-          ))}
-        </div>
-      </CardContent>
-    </Card>
+              <h3 className="text-base font-semibold text-[var(--text-primary)]">{adr.title}</h3>
+              <div className="space-y-2 text-xs leading-relaxed text-[var(--text-secondary)]">
+                <p>
+                  <strong className="text-[var(--text-primary)]">Context: </strong>
+                  {adr.context}
+                </p>
+                <p>
+                  <strong className="text-[var(--text-primary)]">Decision: </strong>
+                  {adr.decisionText}
+                </p>
+                {adr.alternativesConsidered ? (
+                  <p>
+                    <strong className="text-[var(--text-primary)]">Alternatives: </strong>
+                    {adr.alternativesConsidered}
+                  </p>
+                ) : null}
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
 
-export function FilesTab({ workspaceId, canWrite }) {
-  const { capabilities } = useAuth();
-  const { toast } = useToast();
-  const qc = useQueryClient();
+export function FilesTab({ workspace }) {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const fileInputRef = useRef(null);
   const [selectedFile, setSelectedFile] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
   const filesQuery = useQuery({
-    queryKey: ['workspaces', workspaceId, 'attachments'],
-    queryFn: () => api.get(`/workspaces/${workspaceId}/attachments`),
+    queryKey: ['workspace-attachments', workspace.id],
+    queryFn: () => api.get(`/workspaces/${workspace.id}/attachments`),
   });
 
   const uploadMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: (file) => {
       const formData = new FormData();
-      formData.append('file', selectedFile);
-      return api.upload(`/workspaces/${workspaceId}/attachments`, formData);
+      formData.append('file', file);
+      return api.upload(`/workspaces/${workspace.id}/attachments`, formData);
     },
     onSuccess: () => {
-      toast({ title: 'File uploaded safely', variant: 'success' });
       setSelectedFile(null);
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'attachments'] });
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      notify({ title: 'File uploaded and verified', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-attachments', workspace.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Upload failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Upload failed', description: err.message, tone: 'danger' });
+    },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => api.delete(`/workspaces/${workspaceId}/attachments/${id}`),
+    mutationFn: (attachmentId) =>
+      api.delete(`/workspaces/${workspace.id}/attachments/${attachmentId}`),
     onSuccess: () => {
-      toast({ title: 'Attachment deleted', variant: 'info' });
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'attachments'] });
+      notify({ title: 'File deleted', tone: 'info' });
+      setDeleteTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['workspace-attachments', workspace.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Delete failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Delete failed', description: err.message, tone: 'danger' });
+    },
   });
 
-  const handleDownload = async (att) => {
+  const handleAuthenticatedDownload = async (attachment) => {
     try {
-      const base = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+      const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
       const token = getAccessToken();
-      const res = await fetch(`${base}/attachments/${att.id}/download`, {
+      const response = await fetch(`${base}/attachments/${attachment.id}/download`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
         credentials: 'include',
       });
-      if (!res.ok) throw new Error(`Download failed (${res.status})`);
-      const blob = await res.blob();
+      if (!response.ok) {
+        throw new Error(`Download failed (${response.status})`);
+      }
+      const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = att.displayFilename;
+      a.download = attachment.displayFilename || 'attachment';
       a.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      toast({ title: 'Download failed', description: err.message, variant: 'danger' });
+      notify({ title: 'Download error', description: err.message, tone: 'danger' });
     }
   };
 
-  const storageDisabled = capabilities ? !capabilities.uploadsEnabled : false;
-  const files = filesQuery.data ?? [];
+  if (filesQuery.isLoading) return <PageSkeleton rows={2} />;
+  const files = filesQuery.data || [];
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <FileText className="h-4 w-4 text-[var(--accent)]" /> Workspace Attachments &amp; Evidence
-          Files
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {storageDisabled && (
-          <InlineAlert
-            tone="warning"
-            title="File upload disabled in current deployment"
-            description="Attachments storage is configured as 'none'. Attach external repository or demo URLs in Deliverables instead."
-          />
-        )}
-
-        {canWrite && !storageDisabled && (
-          <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-sm)] border border-dashed border-[var(--border-strong)] bg-[var(--bg)] p-4">
-            <input
-              type="file"
-              aria-label="Choose workspace attachment file"
-              className="text-xs text-[var(--text)]"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-            />
-            <Button
-              size="sm"
-              disabled={!selectedFile || uploadMutation.isPending}
-              onClick={() => uploadMutation.mutate()}
-            >
-              <Upload className="h-3.5 w-3.5" />
-              {uploadMutation.isPending ? 'Uploading…' : 'Upload File'}
-            </Button>
-            <span className="text-xs text-[var(--text-muted)]">
-              Storage mode: {capabilities?.storageProvider || 'local'} · Allowed: PDF, PNG, JPG,
-              TXT, CSV, ZIP (signature checked)
-            </span>
-          </div>
-        )}
-
-        {!files.length ? (
-          <p className="text-sm text-[var(--text-muted)]">No files uploaded yet.</p>
-        ) : (
-          <div className="space-y-2.5">
-            {files.map((f) => (
-              <div
-                key={f.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3 text-sm"
+    <div className="space-y-6">
+      {workspace.canWriteCollaboration ? (
+        <Card className="p-5">
+          <form
+            className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!selectedFile) return;
+              uploadMutation.mutate(selectedFile);
+            }}
+          >
+            <div className="flex-1 space-y-1.5">
+              <label
+                htmlFor="workspace-file-input"
+                className="block text-xs font-medium text-[var(--text-primary)]"
               >
-                <div>
-                  <p className="font-medium text-[var(--text)]">{f.displayFilename}</p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {f.mimeType} · {Math.max(1, Math.round(f.sizeBytes / 1024))} KB ·{' '}
-                    {formatDate(f.createdAt)}
+                Choose workspace attachment file
+              </label>
+              <input
+                ref={fileInputRef}
+                id="workspace-file-input"
+                type="file"
+                aria-label="Choose workspace attachment file"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:rounded-[var(--radius-sm)] file:border file:border-[var(--border-strong)] file:bg-[var(--bg-subtle)] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[var(--text-primary)] hover:file:bg-[var(--bg-muted)] cursor-pointer"
+              />
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Supports PDF, PNG, JPEG, WebP, Markdown, CSV, JSON, plain text, and ZIP (up to 10
+                MB, magic-byte checked).
+              </p>
+            </div>
+            <Button type="submit" disabled={!selectedFile} loading={uploadMutation.isPending}>
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              Upload File
+            </Button>
+          </form>
+        </Card>
+      ) : null}
+
+      {files.length === 0 ? (
+        <EmptyState
+          icon={<Paperclip className="h-5 w-5" aria-hidden="true" />}
+          title="No workspace files uploaded yet"
+          description="Attach test reports, schematics, architecture diagrams, or prototype bundles."
+        />
+      ) : (
+        <Card>
+          <div className="divide-y divide-[var(--border-hairline)]">
+            {files.map((att) => (
+              <div
+                key={att.id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <p className="truncate font-medium text-[var(--text-primary)]">
+                    {att.displayFilename}
+                  </p>
+                  <p className="font-mono text-[11px] text-[var(--text-muted)] tnum">
+                    {att.mimeType} · {Math.max(1, Math.round((att.sizeBytes || 0) / 1024))} KB ·{' '}
+                    {att.storageProvider} · {formatDateTime(att.createdAt)}
                   </p>
                 </div>
+
                 <div className="flex items-center gap-2">
-                  <Button size="sm" variant="outline" onClick={() => handleDownload(f)}>
-                    <Download className="h-3.5 w-3.5" /> Download
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    onClick={() => handleAuthenticatedDownload(att)}
+                  >
+                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    Download
                   </Button>
-                  {canWrite && (
+                  {workspace.canWriteCollaboration ? (
                     <Button
-                      size="sm"
+                      type="button"
                       variant="ghost"
-                      onClick={() => deleteMutation.mutate(f.id)}
-                      aria-label={`Delete ${f.displayFilename}`}
+                      size="xs"
+                      onClick={() => setDeleteTarget(att)}
+                      aria-label={`Delete ${att.displayFilename}`}
                     >
-                      <Trash2 className="h-4 w-4 text-[var(--danger)]" />
+                      <Trash2 className="h-3.5 w-3.5 text-[var(--danger)]" aria-hidden="true" />
                     </Button>
-                  )}
+                  ) : null}
                 </div>
               </div>
             ))}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </Card>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Delete workspace attachment?"
+        description={`Remove "${deleteTarget?.displayFilename}" from this workspace? Any submission referencing it will lose the download link.`}
+        confirmLabel="Delete File"
+        loading={deleteMutation.isPending}
+        onConfirm={() => {
+          if (deleteTarget) deleteMutation.mutate(deleteTarget.id);
+        }}
+      />
+    </div>
   );
 }

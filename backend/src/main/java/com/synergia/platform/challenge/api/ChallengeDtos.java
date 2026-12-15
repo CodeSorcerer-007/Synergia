@@ -142,7 +142,7 @@ public final class ChallengeDtos {
 
     public record ChallengeStatusActionRequest(
         @Size(max = 600) String reason,
-        boolean submitForReviewOnly
+        Boolean submitForReviewOnly
     ) {}
 
     public record RequiredSkillDto(

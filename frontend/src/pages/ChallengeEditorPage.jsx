@@ -1,758 +1,720 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Eye, Plus, Scale, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api/client';
-import { challengeSchema } from '@/lib/validation/schemas';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Checkbox, FormField, Input, SelectNative, Textarea } from '@/components/ui/input';
 import {
   Badge,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  ProgressBar,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/overlay';
+import { ConfirmDialog } from '@/components/ui/overlay';
 import { InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
-import { PLATFORM_DEFAULTS } from '@/models/types';
+import { humanizeToken } from '@/lib/formatters';
+
+const DEFAULT_CRITERIA = [
+  {
+    name: 'Problem Fit & Field Usability',
+    description: 'Addresses real-world operational constraints cleanly.',
+    maxScore: 10,
+    weightPercent: 40,
+  },
+  {
+    name: 'Technical Reliability & Security',
+    description: 'Clean engineering, verification, and safe data boundaries.',
+    maxScore: 10,
+    weightPercent: 35,
+  },
+  {
+    name: 'Documentation & Reproducibility',
+    description: 'Clear setup instructions and reproducible evidence.',
+    maxScore: 10,
+    weightPercent: 25,
+  },
+];
 
 export function ChallengeEditorPage() {
   const { slug, challengeId } = useParams();
-  const isEditing = Boolean(challengeId);
-  const { toast } = useToast();
-  const qc = useQueryClient();
   const navigate = useNavigate();
-
-  const [criteria, setCriteria] = useState([
-    {
-      name: 'Problem Fit & Usability',
-      description: 'Addresses core operational constraints.',
-      maxScore: 10,
-      weightPercent: 40,
-    },
-    {
-      name: 'Technical Reliability & Security',
-      description: 'Tests, safe error handling, clean code.',
-      maxScore: 10,
-      weightPercent: 35,
-    },
-    {
-      name: 'Documentation & Evidence',
-      description: 'Clear setup guide and validation results.',
-      maxScore: 10,
-      weightPercent: 25,
-    },
-  ]);
-  const [selectedSkillSlugs, setSelectedSkillSlugs] = useState([]);
-  const [skillToAdd, setSkillToAdd] = useState('');
-  const [tagsText, setTagsText] = useState('');
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const isEditing = Boolean(challengeId);
 
   const orgQuery = useQuery({
-    queryKey: ['organizations', 'slug', slug],
+    queryKey: ['organization', slug],
     queryFn: () => api.get(`/organizations/${slug}`),
   });
 
-  const categoriesQuery = useQuery({
-    queryKey: ['taxonomy', 'categories'],
-    queryFn: () => api.get('/taxonomy/categories', { skipAuthRefresh: true }),
-    staleTime: 10 * 60_000,
-  });
-
-  const skillsQuery = useQuery({
-    queryKey: ['taxonomy', 'skills'],
-    queryFn: () => api.get('/taxonomy/skills', { skipAuthRefresh: true }),
-    staleTime: 10 * 60_000,
-  });
-
   const existingQuery = useQuery({
-    queryKey: ['challenges', 'id', challengeId],
+    queryKey: ['challenge-edit', challengeId],
     queryFn: () => api.get(`/challenges/${challengeId}`),
     enabled: isEditing,
   });
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(challengeSchema),
-    defaultValues: {
-      organizationId: '',
-      categorySlug: 'software-systems',
-      title: '',
-      summary: '',
-      problemStatement: '',
-      backgroundContext: '',
-      desiredOutcome: '',
-      constraintsText: '',
-      expectedDeliverables: '',
-      eligibilityRequirements: 'Open to builders meeting required skill areas.',
-      difficulty: 'INTERMEDIATE',
-      participationMode: 'TEAM',
-      visibility: 'PUBLIC',
-      blindEvaluation: false,
-      allowResubmission: true,
-      maxTeamSize: 4,
-      maxParticipants: 30,
-      rewardDescription: '',
-      rewardCurrency: 'USD',
-      rewardAmount: '',
-      dueAt: '',
-    },
+  const categoriesQuery = useQuery({
+    queryKey: ['taxonomy', 'categories'],
+    queryFn: () => api.get('/taxonomy/categories'),
   });
 
-  useEffect(() => {
-    if (orgQuery.data?.id && !isEditing) {
-      setValue('organizationId', orgQuery.data.id);
-    }
-  }, [orgQuery.data, isEditing, setValue]);
+  const skillsQuery = useQuery({
+    queryKey: ['taxonomy', 'skills'],
+    queryFn: () => api.get('/taxonomy/skills'),
+  });
+
+  const [categorySlug, setCategorySlug] = useState('software-systems');
+  const [title, setTitle] = useState('');
+  const [summary, setSummary] = useState('');
+  const [problemStatement, setProblemStatement] = useState('');
+  const [desiredOutcome, setDesiredOutcome] = useState('');
+  const [constraintsText, setConstraintsText] = useState('');
+  const [expectedDeliverables, setExpectedDeliverables] = useState('');
+  const [difficulty, setDifficulty] = useState('INTERMEDIATE');
+  const [participationMode, setParticipationMode] = useState('TEAM');
+  const [maxTeamSize, setMaxTeamSize] = useState(4);
+  const [blindEvaluation, setBlindEvaluation] = useState(false);
+  const [allowResubmission, setAllowResubmission] = useState(true);
+  const [rewardDescription, setRewardDescription] = useState('');
+  const [rewardCurrency, setRewardCurrency] = useState('USD');
+  const [rewardAmountMajor, setRewardAmountMajor] = useState('');
+  const [selectedSkills, setSelectedSkills] = useState([]);
+  const [criteria, setCriteria] = useState(DEFAULT_CRITERIA);
+  const [hydrated, setHydrated] = useState(false);
+  const [lifecycleConfirm, setLifecycleConfirm] = useState(null);
 
   useEffect(() => {
-    const ch = existingQuery.data;
-    if (!ch) return;
-    reset({
-      organizationId: ch.publisher?.organizationId || orgQuery.data?.id || '',
-      categorySlug: ch.categorySlug || 'software-systems',
-      title: ch.title || '',
-      summary: ch.summary || '',
-      problemStatement: ch.problemStatement || '',
-      backgroundContext: ch.backgroundContext || '',
-      desiredOutcome: ch.desiredOutcome || '',
-      constraintsText: ch.constraintsText || '',
-      expectedDeliverables: ch.expectedDeliverables || '',
-      eligibilityRequirements: ch.eligibilityRequirements || '',
-      difficulty: ch.difficulty || 'INTERMEDIATE',
-      participationMode: ch.participationMode || 'TEAM',
-      visibility: ch.visibility || 'PUBLIC',
-      blindEvaluation: Boolean(ch.blindEvaluation),
-      allowResubmission: Boolean(ch.allowResubmission),
-      maxTeamSize: ch.maxTeamSize ?? 4,
-      maxParticipants: ch.maxParticipants ?? 30,
-      rewardDescription: ch.rewardDescription || '',
-      rewardCurrency: ch.rewardCurrency || 'USD',
-      rewardAmount: ch.rewardAmountMinor ? String(Math.round(ch.rewardAmountMinor / 100)) : '',
-      dueAt: ch.dueAt ? ch.dueAt.slice(0, 10) : '',
-    });
-    if (ch.evaluationCriteria?.length) {
-      setCriteria(
-        ch.evaluationCriteria.map((c) => ({
-          name: c.name,
-          description: c.description || '',
-          maxScore: c.maxScore,
-          weightPercent: c.weightPercent,
-        }))
+    if (isEditing && existingQuery.data && !hydrated) {
+      const ch = existingQuery.data;
+      setCategorySlug(ch.categorySlug || 'software-systems');
+      setTitle(ch.title || '');
+      setSummary(ch.summary || '');
+      setProblemStatement(ch.problemStatement || '');
+      setDesiredOutcome(ch.desiredOutcome || '');
+      setConstraintsText(ch.constraintsText || '');
+      setExpectedDeliverables(ch.expectedDeliverables || '');
+      setDifficulty(ch.difficulty || 'INTERMEDIATE');
+      setParticipationMode(ch.participationMode || 'TEAM');
+      setMaxTeamSize(ch.maxTeamSize || 4);
+      setBlindEvaluation(Boolean(ch.blindEvaluation));
+      setAllowResubmission(Boolean(ch.allowResubmission));
+      setRewardDescription(ch.rewardDescription || '');
+      setRewardCurrency(ch.rewardCurrency || 'USD');
+      setRewardAmountMajor(
+        ch.rewardAmountMinor != null ? String(Math.round(ch.rewardAmountMinor / 100)) : ''
       );
+      setSelectedSkills((ch.requiredSkills || []).map((s) => s.slug));
+      if (ch.evaluationCriteria?.length) {
+        setCriteria(
+          ch.evaluationCriteria.map((c) => ({
+            name: c.name,
+            description: c.description || '',
+            maxScore: c.maxScore,
+            weightPercent: c.weightPercent,
+          }))
+        );
+      }
+      setHydrated(true);
     }
-    setSelectedSkillSlugs(
-      (ch.requiredSkills || []).map((s) => ({
-        skillSlug: s.slug,
-        name: s.name,
-        importance: s.importance,
-      }))
-    );
-    setTagsText((ch.tags || []).join(', '));
-  }, [existingQuery.data, orgQuery.data?.id, reset]);
+  }, [isEditing, existingQuery.data, hydrated]);
 
   const totalWeight = criteria.reduce((sum, c) => sum + Number(c.weightPercent || 0), 0);
 
-  const lifecycleMutation = useMutation({
-    mutationFn: ({ action, submitForReviewOnly = false }) =>
-      api.post(`/challenges/${challengeId}/${action}`, {
-        reason: `Updated via org console`,
-        submitForReviewOnly,
-      }),
-    onSuccess: (res) => {
-      toast({ title: `Challenge status: ${res.status}`, variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['challenges'] });
-      qc.invalidateQueries({ queryKey: ['organizations'] });
-    },
-    onError: (err) =>
-      toast({ title: 'Lifecycle update failed', description: err.message, variant: 'danger' }),
+  const buildPayload = () => ({
+    organizationId: orgQuery.data?.id,
+    categorySlug,
+    title: title.trim(),
+    summary: summary.trim(),
+    problemStatement: problemStatement.trim(),
+    desiredOutcome: desiredOutcome.trim(),
+    constraintsText: constraintsText.trim() || null,
+    expectedDeliverables: expectedDeliverables.trim(),
+    difficulty,
+    participationMode,
+    visibility: 'PUBLIC',
+    blindEvaluation,
+    allowResubmission,
+    maxTeamSize: Number(maxTeamSize) || 4,
+    rewardDescription: rewardDescription.trim() || null,
+    rewardCurrency: rewardAmountMajor ? rewardCurrency : null,
+    rewardAmountMinor: rewardAmountMajor ? Number(rewardAmountMajor) * 100 : null,
+    requiredSkills: selectedSkills.map((s) => ({ skillSlug: s, importance: 'REQUIRED' })),
+    evaluationCriteria: criteria.map((c) => ({
+      name: c.name.trim(),
+      description: c.description?.trim() || '',
+      maxScore: Number(c.maxScore) || 10,
+      weightPercent: Number(c.weightPercent) || 0,
+    })),
   });
 
-  const onSubmit = async (values) => {
-    if (totalWeight !== 100) {
-      toast({
-        title: 'Rubric must total 100%',
-        description: `Current total is ${totalWeight}%.`,
-        variant: 'danger',
+  const saveMutation = useMutation({
+    mutationFn: (payload) =>
+      isEditing
+        ? api.patch(`/challenges/${challengeId}`, payload)
+        : api.post('/challenges', payload),
+    onSuccess: (res) => {
+      notify({
+        title: isEditing ? 'Challenge brief updated' : 'Challenge draft created',
+        tone: 'success',
       });
-      return;
-    }
-
-    const amountNum = values.rewardAmount?.trim()
-      ? Math.round(Number(values.rewardAmount) * 100)
-      : null;
-    const payload = {
-      organizationId: values.organizationId,
-      categorySlug: values.categorySlug,
-      title: values.title,
-      summary: values.summary,
-      problemStatement: values.problemStatement,
-      backgroundContext: values.backgroundContext || null,
-      desiredOutcome: values.desiredOutcome,
-      constraintsText: values.constraintsText || null,
-      expectedDeliverables: values.expectedDeliverables,
-      eligibilityRequirements: values.eligibilityRequirements || null,
-      difficulty: values.difficulty,
-      participationMode: values.participationMode,
-      visibility: values.visibility,
-      blindEvaluation: values.blindEvaluation,
-      allowResubmission: values.allowResubmission,
-      maxTeamSize: Number(values.maxTeamSize),
-      maxParticipants: Number(values.maxParticipants),
-      rewardDescription: values.rewardDescription || null,
-      rewardCurrency: values.rewardDescription || amountNum ? values.rewardCurrency || 'USD' : null,
-      rewardAmountMinor: Number.isFinite(amountNum) ? amountNum : null,
-      rewardTerms:
-        values.rewardDescription || amountNum ? PLATFORM_DEFAULTS.paymentDisclaimer : null,
-      dueAt: values.dueAt ? new Date(`${values.dueAt}T23:59:59Z`).toISOString() : null,
-      tags: tagsText
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean),
-      requiredSkills: selectedSkillSlugs.map(({ skillSlug, importance }) => ({
-        skillSlug,
-        importance,
-      })),
-      evaluationCriteria: criteria.map((c) => ({
-        name: c.name,
-        description: c.description || '',
-        maxScore: Number(c.maxScore),
-        weightPercent: Number(c.weightPercent),
-      })),
-    };
-
-    try {
-      const saved = isEditing
-        ? await api.patch(`/challenges/${challengeId}`, payload)
-        : await api.post('/challenges', payload);
-      toast({
-        title: isEditing ? 'Challenge updated' : 'Challenge draft created',
-        variant: 'success',
-      });
-      qc.invalidateQueries({ queryKey: ['organizations'] });
-      qc.invalidateQueries({ queryKey: ['challenges'] });
+      queryClient.setQueryData(['challenge-edit', res.id], res);
+      queryClient.invalidateQueries({ queryKey: ['challenge-edit', res.id] });
+      queryClient.invalidateQueries({ queryKey: ['org-challenges'] });
       if (!isEditing) {
-        navigate(`/org/${slug}/challenges/${saved.id}/edit`, { replace: true });
+        navigate(`/org/${slug}/challenges/${res.id}/edit`);
       }
-    } catch (err) {
-      toast({ title: 'Save failed', description: err.message, variant: 'danger' });
-    }
-  };
+    },
+    onError: (err) => {
+      notify({ title: 'Could not save challenge', description: err.message, tone: 'danger' });
+    },
+  });
+
+  const lifecycleMutation = useMutation({
+    mutationFn: (action) =>
+      api.post(
+        `/challenges/${challengeId}/${action}`,
+        action === 'publish' ? { submitForReviewOnly: false } : {}
+      ),
+    onSuccess: (updated, action) => {
+      setLifecycleConfirm(null);
+      if (updated) {
+        queryClient.setQueryData(['challenge-edit', challengeId], updated);
+      }
+      notify({
+        title: action === 'publish' ? 'Challenge published live' : `Status updated (${action})`,
+        tone: 'success',
+      });
+      queryClient.invalidateQueries({ queryKey: ['challenge-edit', challengeId] });
+      queryClient.invalidateQueries({ queryKey: ['org-challenges'] });
+    },
+    onError: (err) => {
+      notify({ title: 'Status action failed', description: err.message, tone: 'danger' });
+    },
+  });
 
   if (orgQuery.isLoading || (isEditing && existingQuery.isLoading)) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-        <PageSkeleton cards={3} />
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={4} />
       </div>
     );
   }
 
   const ch = existingQuery.data;
-  const categories = categoriesQuery.data ?? [];
-  const skills = skillsQuery.data ?? [];
+  const categories = Array.isArray(categoriesQuery.data) ? categoriesQuery.data : [];
+  const skills = Array.isArray(skillsQuery.data) ? skillsQuery.data : [];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <Link
-            to={`/org/${slug}`}
-            className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)]"
-          >
-            <ArrowLeft className="h-4 w-4" /> Back to Organization Console
-          </Link>
-          <div className="mt-2 flex items-center gap-3">
-            <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
-              {isEditing ? 'Edit Challenge' : 'Create Challenge Draft'}
-            </h1>
-            {ch?.status && <Badge variant={statusToBadgeVariant(ch.status)}>{ch.status}</Badge>}
-          </div>
-        </div>
-
-        {isEditing && ch && (
-          <div className="flex flex-wrap gap-2">
-            {(ch.status === 'DRAFT' ||
-              ch.status === 'PAUSED' ||
-              ch.status === 'PENDING_REVIEW') && (
-              <Button size="sm" onClick={() => lifecycleMutation.mutate({ action: 'publish' })}>
-                Publish Live
-              </Button>
-            )}
-            {ch.status === 'DRAFT' && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  lifecycleMutation.mutate({ action: 'publish', submitForReviewOnly: true })
-                }
-              >
-                Submit for Mod Review
-              </Button>
-            )}
-            {ch.status === 'PUBLISHED' && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => lifecycleMutation.mutate({ action: 'pause' })}
-                >
-                  Pause
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => lifecycleMutation.mutate({ action: 'close' })}
-                >
-                  Close
-                </Button>
-              </>
-            )}
-            {ch.status === 'REJECTED' && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => lifecycleMutation.mutate({ action: 'reopen-draft' })}
-              >
-                Reopen Draft
-              </Button>
-            )}
-            {ch.status === 'CLOSED' && (
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => lifecycleMutation.mutate({ action: 'archive' })}
-              >
-                Archive
-              </Button>
-            )}
-          </div>
-        )}
+    <div className="synergia-container py-10 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+        <Link
+          to={`/org/${slug}`}
+          className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Back to {orgQuery.data?.name || slug}</span>
+        </Link>
+        {ch?.slug ? (
+          <Button asChild variant="outline" size="xs">
+            <Link to={`/challenges/${ch.slug}`}>
+              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+              View Public Brief
+            </Link>
+          </Button>
+        ) : null}
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Core Problem Brief</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div className="sm:col-span-2">
-                <Label htmlFor="ch-title">Challenge Title *</Label>
-                <Input
-                  id="ch-title"
-                  className="mt-1"
-                  error={errors.title?.message}
-                  {...register('title')}
-                />
-                {errors.title && (
-                  <p className="mt-1 text-xs text-[var(--danger)]">{errors.title.message}</p>
-                )}
-              </div>
-              <div>
-                <Label>Category *</Label>
-                <Select
-                  value={watch('categorySlug')}
-                  onValueChange={(v) => setValue('categorySlug', v)}
+      <header className="flex flex-col gap-3 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            {isEditing ? 'Edit Challenge' : 'Create Challenge'}
+          </h1>
+          {ch ? (
+            <p className="text-sm font-medium text-[var(--text-secondary)]">
+              Challenge status:{' '}
+              <span className="font-mono font-semibold text-[var(--text-primary)]">
+                {ch.status}
+              </span>
+            </p>
+          ) : (
+            <p className="text-sm text-[var(--text-secondary)]">
+              Author a scoped problem brief and lock a 100%-weighted rubric before publishing.
+            </p>
+          )}
+        </div>
+
+        {isEditing && ch ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {ch.status === 'DRAFT' || ch.status === 'PAUSED' ? (
+              <Button
+                type="button"
+                size="sm"
+                loading={lifecycleMutation.isPending}
+                onClick={() => lifecycleMutation.mutate('publish')}
+              >
+                Publish Live
+              </Button>
+            ) : null}
+            {ch.status === 'PUBLISHED' ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => lifecycleMutation.mutate('pause')}
                 >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
+                  Pause Applications
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setLifecycleConfirm({
+                      action: 'close',
+                      title: 'Close challenge to new applications?',
+                      desc: 'Existing accepted teams and workspaces continue working normally.',
+                    })
+                  }
+                >
+                  Close Challenge
+                </Button>
+              </>
+            ) : null}
+          </div>
+        ) : null}
+      </header>
+
+      <div className="grid gap-8 lg:grid-cols-12">
+        <form
+          className="lg:col-span-8 space-y-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (totalWeight !== 100) {
+              notify({
+                title: 'Rubric weights must sum to 100%',
+                description: `Current sum is ${totalWeight}%. Adjust criterion weights before saving.`,
+                tone: 'danger',
+              });
+              return;
+            }
+            saveMutation.mutate(buildPayload());
+          }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>Problem Specification</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div className="sm:col-span-2">
+                  <FormField label="Challenge Title" htmlFor="ch-title" required>
+                    <Input
+                      id="ch-title"
+                      required
+                      minLength={5}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      placeholder="Offline-First Shelter Roster Protocol"
+                    />
+                  </FormField>
+                </div>
+                <FormField label="Category" htmlFor="ch-cat">
+                  <SelectNative
+                    id="ch-cat"
+                    value={categorySlug}
+                    onChange={(e) => setCategorySlug(e.target.value)}
+                  >
                     {categories.map((c) => (
-                      <SelectItem key={c.slug} value={c.slug}>
+                      <option key={c.slug} value={c.slug}>
                         {c.name}
-                      </SelectItem>
+                      </option>
                     ))}
-                  </SelectContent>
-                </Select>
+                  </SelectNative>
+                </FormField>
               </div>
-            </div>
 
-            <div>
-              <Label htmlFor="ch-summary">One-Paragraph Summary *</Label>
-              <Textarea id="ch-summary" rows={2} className="mt-1" {...register('summary')} />
-              {errors.summary && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.summary.message}</p>
-              )}
-            </div>
-
-            <div>
-              <Label htmlFor="ch-problem">Detailed Problem Statement *</Label>
-              <Textarea
-                id="ch-problem"
-                rows={4}
-                className="mt-1"
-                {...register('problemStatement')}
-              />
-              {errors.problemStatement && (
-                <p className="mt-1 text-xs text-[var(--danger)]">
-                  {errors.problemStatement.message}
-                </p>
-              )}
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="ch-outcome">Desired Outcome *</Label>
+              <FormField label="One-Paragraph Summary" htmlFor="ch-summary" required>
                 <Textarea
-                  id="ch-outcome"
-                  rows={3}
-                  className="mt-1"
-                  {...register('desiredOutcome')}
+                  id="ch-summary"
+                  required
+                  minLength={10}
+                  className="min-h-[76px]"
+                  value={summary}
+                  onChange={(e) => setSummary(e.target.value)}
+                  placeholder="Concise overview displayed in the challenge discovery grid..."
                 />
-                {errors.desiredOutcome && (
-                  <p className="mt-1 text-xs text-[var(--danger)]">
-                    {errors.desiredOutcome.message}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="ch-deliv">Expected Deliverables *</Label>
-                <Textarea
-                  id="ch-deliv"
-                  rows={3}
-                  className="mt-1"
-                  {...register('expectedDeliverables')}
-                />
-                {errors.expectedDeliverables && (
-                  <p className="mt-1 text-xs text-[var(--danger)]">
-                    {errors.expectedDeliverables.message}
-                  </p>
-                )}
-              </div>
-            </div>
+              </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="ch-constraints">Technical &amp; Operational Constraints</Label>
+              <FormField label="Detailed Problem Statement" htmlFor="ch-problem" required>
+                <Textarea
+                  id="ch-problem"
+                  required
+                  minLength={20}
+                  value={problemStatement}
+                  onChange={(e) => setProblemStatement(e.target.value)}
+                  placeholder="Describe the field failure modes, environment limits, and user workflow..."
+                />
+              </FormField>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="Desired Outcome" htmlFor="ch-outcome" required>
+                  <Textarea
+                    id="ch-outcome"
+                    required
+                    minLength={10}
+                    value={desiredOutcome}
+                    onChange={(e) => setDesiredOutcome(e.target.value)}
+                    placeholder="What verified outcome solves this problem?"
+                  />
+                </FormField>
+                <FormField label="Expected Deliverables" htmlFor="ch-deliv" required>
+                  <Textarea
+                    id="ch-deliv"
+                    required
+                    minLength={10}
+                    value={expectedDeliverables}
+                    onChange={(e) => setExpectedDeliverables(e.target.value)}
+                    placeholder="Working prototype, benchmark report, test suite..."
+                  />
+                </FormField>
+              </div>
+
+              <FormField label="Constraints (optional)" htmlFor="ch-constraints">
                 <Textarea
                   id="ch-constraints"
-                  rows={2}
-                  className="mt-1"
-                  {...register('constraintsText')}
+                  className="min-h-[70px]"
+                  value={constraintsText}
+                  onChange={(e) => setConstraintsText(e.target.value)}
+                  placeholder="Hardware ceiling, battery life, regulatory or accessibility constraints..."
                 />
-              </div>
-              <div>
-                <Label htmlFor="ch-elig">Eligibility Notes</Label>
-                <Textarea
-                  id="ch-elig"
-                  rows={2}
-                  className="mt-1"
-                  {...register('eligibilityRequirements')}
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+              </FormField>
+            </CardContent>
+          </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Parameters &amp; Informational Grant Metadata</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div>
-                <Label>Difficulty</Label>
-                <Select
-                  value={watch('difficulty')}
-                  onValueChange={(v) => setValue('difficulty', v)}
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BEGINNER">Beginner</SelectItem>
-                    <SelectItem value="INTERMEDIATE">Intermediate</SelectItem>
-                    <SelectItem value="ADVANCED">Advanced</SelectItem>
-                    <SelectItem value="EXPERT">Expert</SelectItem>
-                  </SelectContent>
-                </Select>
+          <Card>
+            <CardHeader>
+              <CardTitle>Participation &amp; Off-Platform Award Metadata</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <FormField label="Difficulty" htmlFor="ch-diff">
+                  <SelectNative
+                    id="ch-diff"
+                    value={difficulty}
+                    onChange={(e) => setDifficulty(e.target.value)}
+                  >
+                    <option value="BEGINNER">Beginner</option>
+                    <option value="INTERMEDIATE">Intermediate</option>
+                    <option value="ADVANCED">Advanced</option>
+                    <option value="EXPERT">Expert</option>
+                  </SelectNative>
+                </FormField>
+                <FormField label="Participation Mode" htmlFor="ch-mode">
+                  <SelectNative
+                    id="ch-mode"
+                    value={participationMode}
+                    onChange={(e) => setParticipationMode(e.target.value)}
+                  >
+                    <option value="SOLO">Solo</option>
+                    <option value="TEAM">Team</option>
+                    <option value="EITHER">Solo or Team</option>
+                  </SelectNative>
+                </FormField>
+                <FormField label="Max Team Size" htmlFor="ch-team-size">
+                  <Input
+                    id="ch-team-size"
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={maxTeamSize}
+                    onChange={(e) => setMaxTeamSize(e.target.value)}
+                  />
+                </FormField>
               </div>
-              <div>
-                <Label>Participation</Label>
-                <Select
-                  value={watch('participationMode')}
-                  onValueChange={(v) => setValue('participationMode', v)}
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="SOLO">Solo</SelectItem>
-                    <SelectItem value="TEAM">Team</SelectItem>
-                    <SelectItem value="EITHER">Either</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="ch-team-size">Max Team Size</Label>
-                <Input
-                  id="ch-team-size"
-                  type="number"
-                  className="mt-1"
-                  {...register('maxTeamSize')}
-                />
-              </div>
-              <div>
-                <Label htmlFor="ch-due">Due Date</Label>
-                <Input id="ch-due" type="date" className="mt-1" {...register('dueAt')} />
-              </div>
-            </div>
 
-            <div className="flex flex-wrap gap-6 text-xs text-[var(--text-muted)]">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="accent-[var(--accent)]"
-                  {...register('blindEvaluation')}
-                />
-                <span>Enable Blind Evaluation (mask contributor identities while evaluating)</span>
-              </label>
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="accent-[var(--accent)]"
-                  {...register('allowResubmission')}
-                />
-                <span>Allow versioned resubmissions</span>
-              </label>
-            </div>
+              <div className="flex flex-wrap gap-6 pt-1 text-xs">
+                <label className="flex items-center gap-2 font-medium text-[var(--text-primary)] cursor-pointer">
+                  <Checkbox
+                    checked={blindEvaluation}
+                    onChange={(e) => setBlindEvaluation(e.target.checked)}
+                  />
+                  <span>Enable blind peer evaluation (hide team identity from evaluators)</span>
+                </label>
+                <label className="flex items-center gap-2 font-medium text-[var(--text-primary)] cursor-pointer">
+                  <Checkbox
+                    checked={allowResubmission}
+                    onChange={(e) => setAllowResubmission(e.target.checked)}
+                  />
+                  <span>Allow versioned revision resubmissions (v2+)</span>
+                </label>
+              </div>
 
-            <div className="grid gap-4 sm:grid-cols-3 border-t border-[var(--border)] pt-4">
-              <div>
-                <Label htmlFor="ch-rdesc">Grant / Prize Description (optional)</Label>
-                <Input
-                  id="ch-rdesc"
-                  className="mt-1"
-                  placeholder="e.g. Micro-grant for field pilot"
-                  {...register('rewardDescription')}
-                />
+              <div className="grid gap-4 sm:grid-cols-3 border-t border-[var(--border-hairline)] pt-4">
+                <FormField label="Grant / Award Note (off-platform)" htmlFor="ch-rew-desc">
+                  <Input
+                    id="ch-rew-desc"
+                    value={rewardDescription}
+                    onChange={(e) => setRewardDescription(e.target.value)}
+                    placeholder="Optional stipend or civic grant"
+                  />
+                </FormField>
+                <FormField label="Currency" htmlFor="ch-rew-cur">
+                  <Input
+                    id="ch-rew-cur"
+                    value={rewardCurrency}
+                    onChange={(e) => setRewardCurrency(e.target.value)}
+                    maxLength={8}
+                  />
+                </FormField>
+                <FormField label="Amount (major units)" htmlFor="ch-rew-amt">
+                  <Input
+                    id="ch-rew-amt"
+                    type="number"
+                    min={0}
+                    value={rewardAmountMajor}
+                    onChange={(e) => setRewardAmountMajor(e.target.value)}
+                    placeholder="e.g. 2500"
+                  />
+                </FormField>
               </div>
-              <div>
-                <Label htmlFor="ch-rcurr">Currency</Label>
-                <Input
-                  id="ch-rcurr"
-                  className="mt-1"
-                  placeholder="USD"
-                  {...register('rewardCurrency')}
-                />
-              </div>
-              <div>
-                <Label htmlFor="ch-ramt">Amount (major units)</Label>
-                <Input
-                  id="ch-ramt"
-                  className="mt-1"
-                  placeholder="2500"
-                  {...register('rewardAmount')}
-                />
-              </div>
-            </div>
-            <p className="text-xs text-[var(--text-muted)]">
-              {PLATFORM_DEFAULTS.paymentDisclaimer}
-            </p>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Skills &amp; Tags</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <div className="min-w-[200px] flex-1">
-                <Select value={skillToAdd} onValueChange={setSkillToAdd}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Add required skill…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {skills.map((s) => (
-                      <SelectItem key={s.slug} value={s.slug}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              {skills.length > 0 ? (
+                <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
+                  <p className="text-xs font-medium text-[var(--text-primary)]">
+                    Required Skills (used for deterministic builder matching)
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {skills.map((sk) => {
+                      const active = selectedSkills.includes(sk.slug);
+                      return (
+                        <button
+                          key={sk.slug}
+                          type="button"
+                          onClick={() =>
+                            setSelectedSkills((prev) =>
+                              active ? prev.filter((x) => x !== sk.slug) : [...prev, sk.slug]
+                            )
+                          }
+                          className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                            active
+                              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                              : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {sk.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div className="flex items-center gap-2">
+                <Scale className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <CardTitle>Weighted Evaluation Rubric (100% Sum)</CardTitle>
               </div>
               <Button
                 type="button"
                 variant="outline"
-                onClick={() => {
-                  const found = skills.find((s) => s.slug === skillToAdd);
-                  if (found && !selectedSkillSlugs.some((x) => x.skillSlug === found.slug)) {
-                    setSelectedSkillSlugs((prev) => [
-                      ...prev,
-                      { skillSlug: found.slug, name: found.name, importance: 'REQUIRED' },
-                    ]);
-                  }
-                  setSkillToAdd('');
-                }}
+                size="xs"
+                onClick={() =>
+                  setCriteria((prev) => [
+                    ...prev,
+                    {
+                      name: 'Additional Criterion',
+                      description: '',
+                      maxScore: 10,
+                      weightPercent: 0,
+                    },
+                  ])
+                }
               >
-                <Plus className="h-4 w-4" /> Add
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add Criterion
               </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {selectedSkillSlugs.map((s) => (
-                <Badge key={s.skillSlug} variant="accent" className="gap-1.5">
-                  {s.name || s.skillSlug}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${s.name || s.skillSlug}`}
-                    onClick={() =>
-                      setSelectedSkillSlugs((prev) =>
-                        prev.filter((x) => x.skillSlug !== s.skillSlug)
-                      )
-                    }
-                  >
-                    ×
-                  </button>
-                </Badge>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {criteria.map((c, idx) => (
+                <div
+                  key={idx}
+                  className="grid gap-3 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 p-3.5 sm:grid-cols-12 items-end"
+                >
+                  <div className="sm:col-span-5">
+                    <FormField label="Criterion Name" htmlFor={`crit-name-${idx}`} required>
+                      <Input
+                        id={`crit-name-${idx}`}
+                        required
+                        value={c.name}
+                        onChange={(e) => {
+                          const next = [...criteria];
+                          next[idx] = { ...c, name: e.target.value };
+                          setCriteria(next);
+                        }}
+                      />
+                    </FormField>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <FormField label="Weight %" htmlFor={`crit-weight-${idx}`} required>
+                      <Input
+                        id={`crit-weight-${idx}`}
+                        type="number"
+                        min={1}
+                        max={100}
+                        className="font-mono tnum"
+                        value={c.weightPercent}
+                        onChange={(e) => {
+                          const next = [...criteria];
+                          next[idx] = { ...c, weightPercent: Number(e.target.value) };
+                          setCriteria(next);
+                        }}
+                      />
+                    </FormField>
+                  </div>
+                  <div className="sm:col-span-3">
+                    <FormField label="Max Points" htmlFor={`crit-max-${idx}`} required>
+                      <Input
+                        id={`crit-max-${idx}`}
+                        type="number"
+                        min={1}
+                        max={100}
+                        className="font-mono tnum"
+                        value={c.maxScore}
+                        onChange={(e) => {
+                          const next = [...criteria];
+                          next[idx] = { ...c, maxScore: Number(e.target.value) };
+                          setCriteria(next);
+                        }}
+                      />
+                    </FormField>
+                  </div>
+                  <div className="sm:col-span-1 flex justify-end">
+                    {criteria.length > 1 ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove criterion ${c.name}`}
+                        onClick={() => setCriteria((prev) => prev.filter((_, i) => i !== idx))}
+                      >
+                        <Trash2 className="h-3.5 w-3.5 text-[var(--danger)]" aria-hidden="true" />
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
               ))}
-            </div>
-            <div>
-              <Label htmlFor="ch-tags">Tags (comma separated)</Label>
-              <Input
-                id="ch-tags"
-                className="mt-1"
-                value={tagsText}
-                onChange={(e) => setTagsText(e.target.value)}
-                placeholder="civic-tech, offline-first"
-              />
-            </div>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle>Evaluation Rubric Criteria</CardTitle>
-            <Badge variant={totalWeight === 100 ? 'success' : 'danger'}>
-              Weight Total: {totalWeight}% / 100%
-            </Badge>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {totalWeight !== 100 && (
-              <InlineAlert
-                tone="danger"
-                title="Rubric weights must equal 100%"
-                description="Adjust criterion weights before saving."
-              />
-            )}
-            {criteria.map((c, idx) => (
-              <div
-                key={idx}
-                className="grid gap-2 sm:grid-cols-12 items-end rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3"
-              >
-                <div className="sm:col-span-4">
-                  <Label>Criterion Name</Label>
-                  <Input
-                    className="mt-1"
-                    value={c.name}
-                    onChange={(e) =>
-                      setCriteria((prev) =>
-                        prev.map((x, i) => (i === idx ? { ...x, name: e.target.value } : x))
-                      )
-                    }
-                  />
-                </div>
-                <div className="sm:col-span-4">
-                  <Label>Description</Label>
-                  <Input
-                    className="mt-1"
-                    value={c.description}
-                    onChange={(e) =>
-                      setCriteria((prev) =>
-                        prev.map((x, i) => (i === idx ? { ...x, description: e.target.value } : x))
-                      )
-                    }
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <Label>Weight %</Label>
-                  <Input
-                    type="number"
-                    className="mt-1"
-                    value={c.weightPercent}
-                    onChange={(e) =>
-                      setCriteria((prev) =>
-                        prev.map((x, i) =>
-                          i === idx ? { ...x, weightPercent: Number(e.target.value) } : x
-                        )
-                      )
-                    }
-                  />
-                </div>
-                <div className="sm:col-span-1">
-                  <Label>Max</Label>
-                  <Input
-                    type="number"
-                    className="mt-1"
-                    value={c.maxScore}
-                    onChange={(e) =>
-                      setCriteria((prev) =>
-                        prev.map((x, i) =>
-                          i === idx ? { ...x, maxScore: Number(e.target.value) } : x
-                        )
-                      )
-                    }
-                  />
-                </div>
-                <div className="sm:col-span-1 flex justify-end">
-                  {criteria.length > 1 && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setCriteria((prev) => prev.filter((_, i) => i !== idx))}
-                    >
-                      <Trash2 className="h-4 w-4 text-[var(--danger)]" />
-                    </Button>
-                  )}
-                </div>
+              <div className="flex justify-end pt-2">
+                <Button type="submit" size="lg" loading={saveMutation.isPending}>
+                  {isEditing ? 'Save Challenge Changes' : 'Create Challenge Draft'}
+                </Button>
               </div>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setCriteria((prev) => [
-                  ...prev,
-                  { name: 'Impact Potential', description: '', maxScore: 10, weightPercent: 0 },
-                ])
-              }
-            >
-              <Plus className="h-3.5 w-3.5" /> Add Criterion
-            </Button>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </form>
 
-        <div className="flex justify-end gap-3">
-          <Button variant="outline" type="button" onClick={() => navigate(`/org/${slug}`)}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isSubmitting || totalWeight !== 100}>
-            {isSubmitting
-              ? 'Saving…'
-              : isEditing
-                ? 'Save Challenge Updates'
-                : 'Create Challenge Draft'}
-          </Button>
-        </div>
-      </form>
+        {/* Publishing Readiness Checklist */}
+        <aside className="lg:col-span-4 space-y-4 lg:sticky lg:top-20 h-fit">
+          <Card>
+            <CardHeader>
+              <CardTitle>Publishing Readiness</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[var(--text-secondary)]">Rubric weight invariant</span>
+                  <span
+                    className={`font-mono font-semibold tnum ${
+                      totalWeight === 100 ? 'text-[var(--success)]' : 'text-[var(--danger)]'
+                    }`}
+                  >
+                    {totalWeight}% / 100%
+                  </span>
+                </div>
+                <ProgressBar
+                  value={Math.min(100, totalWeight)}
+                  tone={totalWeight === 100 ? 'success' : 'warning'}
+                  label="Rubric total weight"
+                />
+              </div>
+
+              {ch ? (
+                <div className="flex items-center justify-between text-xs border-t border-[var(--border-hairline)] pt-3">
+                  <span className="text-[var(--text-muted)]">Lifecycle status</span>
+                  <Badge variant={statusToBadgeVariant(ch.status)}>
+                    {humanizeToken(ch.status)}
+                  </Badge>
+                </div>
+              ) : null}
+
+              <ul className="space-y-2 border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--text-secondary)]">
+                <li className="flex items-center gap-2">
+                  <CheckCircle2
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      title.trim().length >= 5
+                        ? 'text-[var(--success)]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Concise title &amp; clear scope</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      problemStatement.trim().length >= 20
+                        ? 'text-[var(--success)]'
+                        : 'text-[var(--text-muted)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Problem statement &gt;= 20 chars</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <CheckCircle2
+                    className={`h-3.5 w-3.5 shrink-0 ${
+                      totalWeight === 100 ? 'text-[var(--success)]' : 'text-[var(--text-muted)]'
+                    }`}
+                    aria-hidden="true"
+                  />
+                  <span>Rubric sums strictly to 100%</span>
+                </li>
+              </ul>
+
+              {totalWeight !== 100 ? (
+                <InlineAlert
+                  tone="warning"
+                  title="Rubric needs balancing"
+                  description="All criteria weights must total exactly 100% before saving."
+                />
+              ) : null}
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
+
+      <ConfirmDialog
+        open={Boolean(lifecycleConfirm)}
+        onOpenChange={(open) => {
+          if (!open) setLifecycleConfirm(null);
+        }}
+        title={lifecycleConfirm?.title}
+        description={lifecycleConfirm?.desc}
+        confirmLabel="Confirm Status Change"
+        variant="primary"
+        loading={lifecycleMutation.isPending}
+        onConfirm={() => {
+          if (lifecycleConfirm) lifecycleMutation.mutate(lifecycleConfirm.action);
+        }}
+      />
     </div>
   );
 }

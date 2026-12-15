@@ -217,7 +217,7 @@ public class ChallengeService {
         }
 
         String current = challenge.getStatus();
-        boolean submitOnly = req != null && req.submitForReviewOnly();
+        boolean submitOnly = req != null && Boolean.TRUE.equals(req.submitForReviewOnly());
 
         if (!Set.of("DRAFT", "PENDING_REVIEW", "PAUSED").contains(current)) {
             throw new InvalidStateTransitionException("Cannot publish challenge from state " + current);

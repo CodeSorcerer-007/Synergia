@@ -3,6 +3,7 @@ package com.synergia.platform.administration.service;
 import com.synergia.platform.application.api.ApplicationDtos.ApplicationResponse;
 import com.synergia.platform.application.repository.ChallengeApplicationRepository;
 import com.synergia.platform.application.service.ApplicationService;
+import com.synergia.platform.auth.repository.RefreshSessionRepository;
 import com.synergia.platform.challenge.api.ChallengeDtos.ChallengeCardResponse;
 import com.synergia.platform.challenge.domain.Challenge;
 import com.synergia.platform.challenge.repository.ChallengeRepository;
@@ -132,6 +133,7 @@ public class AdminAndDashboardService {
     private final NotificationService notificationService;
     private final MatchingService matchingService;
     private final UserService userService;
+    private final RefreshSessionRepository refreshSessionRepository;
     private final AuditService auditService;
 
     public AdminAndDashboardService(
@@ -155,6 +157,7 @@ public class AdminAndDashboardService {
         NotificationService notificationService,
         MatchingService matchingService,
         UserService userService,
+        RefreshSessionRepository refreshSessionRepository,
         AuditService auditService
     ) {
         this.userRepository = userRepository;
@@ -177,6 +180,7 @@ public class AdminAndDashboardService {
         this.notificationService = notificationService;
         this.matchingService = matchingService;
         this.userService = userService;
+        this.refreshSessionRepository = refreshSessionRepository;
         this.auditService = auditService;
     }
 
@@ -322,6 +326,9 @@ public class AdminAndDashboardService {
             user.setStatus(req.status());
         }
         userRepository.save(user);
+        if ("RESTRICTED".equals(user.getStatus()) || "DEACTIVATED".equals(user.getStatus())) {
+            refreshSessionRepository.revokeAllActiveForUser(userId);
+        }
         auditService.record("ADMIN_USER_UPDATED", "USER", userId,
             Map.of("platformRole", user.getPlatformRole(), "status", user.getStatus(), "adminId", admin.userId().toString()));
         UserProfile p = profileRepository.findById(userId).orElse(null);
@@ -336,8 +343,13 @@ public class AdminAndDashboardService {
         Page<Organization> orgs = organizationRepository.findAllByOrderByCreatedAtDesc(
             PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50))
         );
+        List<UUID> orgIds = orgs.getContent().stream().map(Organization::getId).toList();
+        Map<UUID, Long> countsByOrg = orgIds.isEmpty()
+            ? Map.of()
+            : organizationMemberRepository.findByOrganizationIdInAndStatus(orgIds, "ACTIVE").stream()
+                .collect(Collectors.groupingBy(m -> m.getOrganizationId(), Collectors.counting()));
         return PageResponse.from(orgs.map(o -> organizationService.toSummary(
-            o, null, organizationMemberRepository.findByOrganizationIdAndStatusOrderByJoinedAtAsc(o.getId(), "ACTIVE").size()
+            o, null, countsByOrg.getOrDefault(o.getId(), 0L)
         )));
     }
 

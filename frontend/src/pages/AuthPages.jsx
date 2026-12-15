@@ -1,54 +1,71 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Copy, Download, KeyRound, ShieldAlert } from 'lucide-react';
+import { Check, CheckCircle2, Copy, Download, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { api } from '@/lib/api/client';
 import { loginSchema, recoverSchema, registerSchema } from '@/lib/validation/schemas';
 import { SynergiaLogo } from '@/components/brand/SynergiaLogo';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
-import {
-  Badge,
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/primitives';
+import { Checkbox, FormField, Input, PasswordInput } from '@/components/ui/input';
+import { Badge, Card } from '@/components/ui/primitives';
 import { InlineAlert, useToast } from '@/components/feedback/Feedback';
 
-function sanitizeRedirectPath(raw) {
-  if (typeof raw !== 'string') return '/dashboard';
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.startsWith('/\\')) {
-    return '/dashboard';
-  }
-  return trimmed;
+function AuthSplitShell({ title, subtitle, sideTitle, sidePoints, children }) {
+  return (
+    <div className="synergia-container py-10 sm:py-16">
+      <div className="mx-auto grid max-w-5xl gap-8 lg:grid-cols-12 lg:items-start">
+        <div className="hidden lg:block lg:col-span-5 space-y-6 pt-4">
+          <SynergiaLogo lockup />
+          <div className="space-y-2">
+            <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+              {sideTitle}
+            </h2>
+            <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+              SYNERGIA isolates team workspaces, enforces 100%-weighted evaluation rubrics, and
+              keeps credential recovery strictly under your control.
+            </p>
+          </div>
+          <ul className="space-y-3 border-t border-[var(--border-hairline)] pt-5 text-sm text-[var(--text-secondary)]">
+            {sidePoints.map((pt) => (
+              <li key={pt} className="flex items-start gap-2.5">
+                <ShieldCheck
+                  className="h-4 w-4 mt-0.5 shrink-0 text-[var(--accent)]"
+                  aria-hidden="true"
+                />
+                <span>{pt}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="lg:col-span-7">
+          <div className="mb-6 flex justify-center lg:hidden">
+            <SynergiaLogo lockup />
+          </div>
+          <Card variant="elevated" className="p-6 sm:p-8 space-y-6">
+            <div className="space-y-1.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+                {title}
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)]">{subtitle}</p>
+            </div>
+            {children}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function LoginPage() {
-  const { login, capabilities } = useAuth();
+  const { login, demoAccounts } = useAuth();
   const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const redirectTo = sanitizeRedirectPath(searchParams.get('redirect'));
+  const { notify } = useToast();
   const [serverError, setServerError] = useState(null);
 
-  const demoQuery = useQuery({
-    queryKey: ['system', 'demo-accounts'],
-    queryFn: () => api.get('/system/demo-accounts', { skipAuthRefresh: true }),
-    enabled: Boolean(capabilities?.demoAccountsEnabled),
-    retry: false,
-  });
-
-  const {
-    register,
-    handleSubmit,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm({
+  const form = useForm({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
@@ -56,338 +73,366 @@ export function LoginPage() {
   const onSubmit = async (values) => {
     setServerError(null);
     try {
-      await login(values);
-      navigate(redirectTo, { replace: true });
+      await login({ email: values.email, password: values.password });
+      notify({ title: 'Signed in', description: 'Welcome back to SYNERGIA.', tone: 'success' });
+      navigate('/dashboard');
     } catch (err) {
-      setServerError(err.message || 'Unable to sign in. Please check your credentials.');
+      setServerError(err.message || 'Sign-in failed. Verify your email and password.');
     }
   };
 
-  const quickFill = (email) => {
-    setValue('email', email, { shouldValidate: true });
-    setValue('password', demoQuery.data?.password || '', { shouldValidate: true });
-  };
-
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div className="mb-6 flex justify-center">
-        <SynergiaLogo variant="lockup" height={30} />
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Sign in to SYNERGIA</CardTitle>
-          <CardDescription>
-            Access your builder workspaces, applications, and organizations.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {serverError && (
-            <div className="mb-4">
-              <InlineAlert tone="danger" title="Sign-in failed" description={serverError} />
-            </div>
-          )}
+    <AuthSplitShell
+      title="Sign in to SYNERGIA"
+      subtitle="Access your builder workspaces, applications, evaluations, and organizations."
+      sideTitle="Accountable sessions with rotating token protection"
+      sidePoints={[
+        'Access tokens remain strictly in memory with HttpOnly rotating refresh cookies.',
+        'Argon2id password verification with automatic rate-limit defense.',
+        'Instant single-use recovery code fallback if you lose your password.',
+      ]}
+    >
+      {serverError ? (
+        <InlineAlert tone="danger" title="Sign-in failed" description={serverError} />
+      ) : null}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            <div>
-              <Label htmlFor="login-email">Email address</Label>
-              <Input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                className="mt-1.5"
-                error={errors.email?.message}
-                {...register('email')}
-              />
-              {errors.email && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.email.message}</p>
-              )}
-            </div>
+      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+        <FormField
+          label="Email address"
+          htmlFor="login-email"
+          required
+          error={form.formState.errors.email?.message}
+        >
+          <Input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@organization.org"
+            error={form.formState.errors.email?.message}
+            {...form.register('email')}
+          />
+        </FormField>
 
-            <div>
-              <div className="flex items-center justify-between">
-                <Label htmlFor="login-password">Password</Label>
-                <Link
-                  to="/recover"
-                  className="text-xs font-medium text-[var(--accent)] hover:underline"
-                >
-                  Forgot password?
-                </Link>
-              </div>
-              <Input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                className="mt-1.5"
-                error={errors.password?.message}
-                {...register('password')}
-              />
-              {errors.password && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.password.message}</p>
-              )}
-            </div>
-
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in…' : 'Sign in'}
-            </Button>
-          </form>
-
-          {capabilities?.demoAccountsEnabled && demoQuery.data?.accounts?.length > 0 && (
-            <div className="mt-6 border-t border-[var(--border)] pt-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                  Dev Quick-Fill Accounts
-                </p>
-                <Badge variant="warning">Dev Only</Badge>
-              </div>
-              <div className="mt-2.5 grid gap-2">
-                {demoQuery.data.accounts.map((acc) => (
-                  <button
-                    key={acc.email}
-                    type="button"
-                    onClick={() => quickFill(acc.email)}
-                    className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left text-xs transition-colors hover:border-[var(--accent)]"
-                  >
-                    <div>
-                      <p className="font-semibold text-[var(--text)]">{acc.label}</p>
-                      <p className="text-[var(--text-muted)]">{acc.email}</p>
-                    </div>
-                    <Badge variant="outline">{acc.role}</Badge>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          <p className="mt-5 text-center text-sm text-[var(--text-muted)]">
-            New to SYNERGIA?{' '}
-            <Link to="/register" className="font-medium text-[var(--accent)] hover:underline">
-              Create an account
+        <FormField
+          label="Password"
+          htmlFor="login-password"
+          required
+          error={form.formState.errors.password?.message}
+          labelAside={
+            <Link
+              to="/recover"
+              className="text-xs font-medium text-[var(--accent)] hover:underline"
+            >
+              Forgot password?
             </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+          }
+        >
+          <PasswordInput
+            id="login-password"
+            autoComplete="current-password"
+            placeholder="Enter your password"
+            error={form.formState.errors.password?.message}
+            {...form.register('password')}
+          />
+        </FormField>
+
+        <Button type="submit" size="lg" className="w-full" loading={form.formState.isSubmitting}>
+          Sign in
+        </Button>
+      </form>
+
+      {demoAccounts?.length ? (
+        <div className="space-y-2.5 border-t border-[var(--border-hairline)] pt-5">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
+              Dev Quick-Fill Accounts
+            </p>
+            <Badge variant="warning">Dev Only</Badge>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {demoAccounts.map((acc) => (
+              <button
+                key={acc.email}
+                type="button"
+                onClick={() => {
+                  form.setValue('email', acc.email, { shouldValidate: true });
+                  form.setValue('password', acc.password, { shouldValidate: true });
+                  setServerError(null);
+                }}
+                className="flex items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 px-3 py-2 text-left text-xs transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+              >
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-[var(--text-primary)]">{acc.label}</p>
+                  <p className="truncate font-mono text-[11px] text-[var(--text-muted)]">
+                    {acc.email}
+                  </p>
+                </div>
+                <Badge variant="outline">{acc.role}</Badge>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      <p className="text-center text-xs text-[var(--text-muted)]">
+        New to SYNERGIA?{' '}
+        <Link to="/register" className="font-medium text-[var(--accent)] hover:underline">
+          Create an account
+        </Link>
+      </p>
+    </AuthSplitShell>
   );
 }
 
 export function RegisterPage() {
   const { register: registerAccount } = useAuth();
-  const { toast } = useToast();
   const navigate = useNavigate();
+  const { notify } = useToast();
   const [serverError, setServerError] = useState(null);
   const [recoveryCodes, setRecoveryCodes] = useState(null);
-  const [emailSent, setEmailSent] = useState(false);
+  const [copied, setCopied] = useState(false);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm({
+  const form = useForm({
     resolver: zodResolver(registerSchema),
-    defaultValues: { displayName: '', email: '', password: '', termsAccepted: false },
+    defaultValues: {
+      displayName: '',
+      email: '',
+      password: '',
+      termsAccepted: false,
+    },
   });
+
+  const watchedPassword = form.watch('password') || '';
 
   const onSubmit = async (values) => {
     setServerError(null);
     try {
       const res = await registerAccount(values);
-      if (res?.recoveryCodes?.length) {
-        setRecoveryCodes(res.recoveryCodes);
-        setEmailSent(Boolean(res.emailVerificationSent));
-      } else {
-        navigate('/dashboard', { replace: true });
-      }
+      notify({
+        title: 'Account created',
+        description: 'Save your 8 one-time recovery codes before proceeding.',
+        tone: 'success',
+      });
+      setRecoveryCodes(res.recoveryCodes || []);
     } catch (err) {
       setServerError(err.message || 'Registration failed.');
     }
   };
 
-  const copyCodes = async () => {
-    if (!recoveryCodes) return;
-    await navigator.clipboard.writeText(recoveryCodes.join('\n'));
-    toast({ title: 'Recovery codes copied', variant: 'success' });
-  };
-
-  const downloadCodes = () => {
-    if (!recoveryCodes) return;
-    const content = [
-      'SYNERGIA One-Time Account Recovery Codes',
-      'Store these codes in a secure location. Each code works once.',
-      '',
-      ...recoveryCodes,
-    ].join('\n');
-    const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'synergia-recovery-codes.txt';
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
   if (recoveryCodes) {
+    const codeText = recoveryCodes.join('\n');
     return (
-      <div className="mx-auto max-w-lg px-4 py-12 sm:px-6">
-        <Card className="border-[var(--accent)]">
-          <CardHeader>
-            <div className="flex items-center gap-2 text-[var(--accent)]">
+      <div className="synergia-container py-12 max-w-2xl">
+        <Card variant="elevated" className="p-6 sm:p-8 space-y-6">
+          <div className="flex items-start gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--success-soft)] text-[var(--success)]">
               <KeyRound className="h-5 w-5" aria-hidden="true" />
-              <CardTitle>Save Your 8 One-Time Recovery Codes</CardTitle>
             </div>
-            <CardDescription>
-              Zero-cost deployments work without paid email delivery. Save these codes now—they are
-              shown once and let you reset a forgotten password safely.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-2 gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-4 font-mono text-sm">
-              {recoveryCodes.map((code) => (
-                <div
-                  key={code}
-                  className="rounded bg-[var(--surface)] px-2.5 py-1.5 text-center text-[var(--text)] border border-[var(--border)]"
-                >
-                  {code}
-                </div>
-              ))}
+            <div className="space-y-1">
+              <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                Save Your 8 One-Time Recovery Codes
+              </h1>
+              <p className="text-sm text-[var(--text-secondary)]">
+                Store these codes in your password manager. Each code resets your password once
+                without requiring external email delivery.
+              </p>
             </div>
+          </div>
 
+          <div className="grid grid-cols-2 gap-2.5 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-4 font-mono text-sm">
+            {recoveryCodes.map((code) => (
+              <div
+                key={code}
+                className="rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-center font-medium text-[var(--text-primary)] select-all"
+              >
+                {code}
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
-              <Button variant="outline" size="sm" onClick={copyCodes}>
-                <Copy className="h-3.5 w-3.5" /> Copy all codes
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(codeText);
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 2000);
+                  } catch {
+                    notify({ title: 'Copy manually from the list above', tone: 'info' });
+                  }
+                }}
+              >
+                {copied ? (
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                <span>{copied ? 'Copied' : 'Copy all codes'}</span>
               </Button>
-              <Button variant="outline" size="sm" onClick={downloadCodes}>
-                <Download className="h-3.5 w-3.5" /> Download .txt
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const blob = new Blob([`SYNERGIA One-Time Recovery Codes\n\n${codeText}\n`], {
+                    type: 'text/plain',
+                  });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = 'synergia-recovery-codes.txt';
+                  link.click();
+                  URL.revokeObjectURL(url);
+                }}
+              >
+                <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Download .txt</span>
               </Button>
             </div>
 
-            {!emailSent && (
-              <InlineAlert
-                tone="info"
-                title="Local/no-email verification mode"
-                description="Email delivery is disabled in this environment, so keep your recovery codes safe for account recovery."
-              />
-            )}
-
-            <Button
-              className="w-full"
-              onClick={() => navigate('/settings/profile', { replace: true })}
-            >
-              I have saved my recovery codes — Continue to Profile Setup
+            <Button type="button" size="lg" onClick={() => navigate('/settings/profile')}>
+              Continue to Profile Setup
             </Button>
-          </CardContent>
+          </div>
         </Card>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <div className="mb-6 flex justify-center">
-        <SynergiaLogo variant="lockup" height={30} />
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Create a SYNERGIA account</CardTitle>
-          <CardDescription>
-            Join to build solutions or publish challenges with an organization.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {serverError && (
-            <div className="mb-4">
-              <InlineAlert tone="danger" title="Registration failed" description={serverError} />
-            </div>
-          )}
+    <AuthSplitShell
+      title="Join SYNERGIA"
+      subtitle="Create a builder or organization account to apply to challenges or publish problem briefs."
+      sideTitle="Built for serious collaborative execution"
+      sidePoints={[
+        'Zero credit card required. Off-platform award disclosures only.',
+        'Generate 8 offline single-use recovery codes on registration.',
+        'Customize visibility and opt out of matching anytime in Settings.',
+      ]}
+    >
+      {serverError ? (
+        <InlineAlert tone="danger" title="Registration error" description={serverError} />
+      ) : null}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            <div>
-              <Label htmlFor="reg-name">Display name</Label>
-              <Input
-                id="reg-name"
-                type="text"
-                autoComplete="name"
-                className="mt-1.5"
-                error={errors.displayName?.message}
-                {...register('displayName')}
-              />
-              {errors.displayName && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.displayName.message}</p>
-              )}
-            </div>
+      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+        <FormField
+          label="Display name"
+          htmlFor="reg-name"
+          required
+          error={form.formState.errors.displayName?.message}
+        >
+          <Input
+            id="reg-name"
+            placeholder="Maya Lin"
+            error={form.formState.errors.displayName?.message}
+            {...form.register('displayName')}
+          />
+        </FormField>
 
-            <div>
-              <Label htmlFor="reg-email">Email address</Label>
-              <Input
-                id="reg-email"
-                type="email"
-                autoComplete="email"
-                className="mt-1.5"
-                error={errors.email?.message}
-                {...register('email')}
-              />
-              {errors.email && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.email.message}</p>
-              )}
-            </div>
+        <FormField
+          label="Email address"
+          htmlFor="reg-email"
+          required
+          error={form.formState.errors.email?.message}
+        >
+          <Input
+            id="reg-email"
+            type="email"
+            autoComplete="email"
+            placeholder="maya@example.org"
+            error={form.formState.errors.email?.message}
+            {...form.register('email')}
+          />
+        </FormField>
 
-            <div>
-              <Label htmlFor="reg-password">Password (minimum 10 characters)</Label>
-              <Input
-                id="reg-password"
-                type="password"
-                autoComplete="new-password"
-                className="mt-1.5"
-                error={errors.password?.message}
-                {...register('password')}
-              />
-              {errors.password && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.password.message}</p>
-              )}
-            </div>
+        <FormField
+          label="Password"
+          htmlFor="reg-password"
+          required
+          error={form.formState.errors.password?.message}
+          hint="Minimum 10 characters recommended with mixed letters, numbers, or symbols."
+        >
+          <PasswordInput
+            id="reg-password"
+            autoComplete="new-password"
+            placeholder="At least 10 characters"
+            error={form.formState.errors.password?.message}
+            {...form.register('password')}
+          />
+        </FormField>
 
-            <label className="flex items-start gap-2.5 text-xs text-[var(--text-muted)] cursor-pointer">
-              <input
-                type="checkbox"
-                className="mt-0.5 h-4 w-4 rounded border-[var(--border)] accent-[var(--accent)]"
-                {...register('termsAccepted')}
-              />
-              <span>
-                I accept the SYNERGIA Trust &amp; Safety guidelines and understand challenge rewards
-                are handled off-platform.
-              </span>
-            </label>
-            {errors.termsAccepted && (
-              <p className="text-xs text-[var(--danger)]">{errors.termsAccepted.message}</p>
-            )}
+        <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-muted)]">
+          <span className={watchedPassword.length >= 10 ? 'text-[var(--success)] font-medium' : ''}>
+            {watchedPassword.length >= 10 ? '✓' : '·'} 10+ characters ({watchedPassword.length})
+          </span>
+          <span
+            className={/[0-9]/.test(watchedPassword) ? 'text-[var(--success)] font-medium' : ''}
+          >
+            {/[0-9]/.test(watchedPassword) ? '✓' : '·'} Includes a number
+          </span>
+          <span
+            className={
+              /[^A-Za-z0-9]/.test(watchedPassword) ? 'text-[var(--success)] font-medium' : ''
+            }
+          >
+            {/[^A-Za-z0-9]/.test(watchedPassword) ? '✓' : '·'} Includes a symbol
+          </span>
+        </div>
 
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Creating account…' : 'Create account'}
-            </Button>
-          </form>
+        <div className="space-y-1.5 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 p-3">
+          <label
+            htmlFor="reg-terms"
+            className="flex items-start gap-2.5 text-xs leading-relaxed text-[var(--text-secondary)] cursor-pointer"
+          >
+            <Checkbox id="reg-terms" className="mt-0.5" {...form.register('termsAccepted')} />
+            <span>
+              I agree to SYNERGIA&apos;s{' '}
+              <Link to="/terms" className="font-medium text-[var(--accent)] hover:underline">
+                Terms of Participation
+              </Link>{' '}
+              and{' '}
+              <Link
+                to="/trust-and-safety"
+                className="font-medium text-[var(--accent)] hover:underline"
+              >
+                Verification Policy
+              </Link>
+              .
+            </span>
+          </label>
+          {form.formState.errors.termsAccepted ? (
+            <p role="alert" className="text-xs text-[var(--danger)]">
+              {form.formState.errors.termsAccepted.message}
+            </p>
+          ) : null}
+        </div>
 
-          <p className="mt-5 text-center text-sm text-[var(--text-muted)]">
-            Already have an account?{' '}
-            <Link to="/login" className="font-medium text-[var(--accent)] hover:underline">
-              Sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+        <Button type="submit" size="lg" className="w-full" loading={form.formState.isSubmitting}>
+          Create account
+        </Button>
+      </form>
+
+      <p className="text-center text-xs text-[var(--text-muted)]">
+        Already have an account?{' '}
+        <Link to="/login" className="font-medium text-[var(--accent)] hover:underline">
+          Sign in
+        </Link>
+      </p>
+    </AuthSplitShell>
   );
 }
 
 export function RecoverPage() {
   const { recover } = useAuth();
-  const { toast } = useToast();
   const navigate = useNavigate();
+  const { notify } = useToast();
   const [serverError, setServerError] = useState(null);
 
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isSubmitting },
-  } = useForm({
+  const form = useForm({
     resolver: zodResolver(recoverSchema),
     defaultValues: { email: '', recoveryCode: '', newPassword: '' },
   });
@@ -396,154 +441,185 @@ export function RecoverPage() {
     setServerError(null);
     try {
       await recover(values);
-      toast({
-        title: 'Password reset succeeded',
-        description: 'You are now signed in.',
-        variant: 'success',
+      notify({
+        title: 'Password reset',
+        description: 'Your single-use recovery code was consumed and your session is active.',
+        tone: 'success',
       });
-      navigate('/dashboard', { replace: true });
+      navigate('/dashboard');
     } catch (err) {
-      setServerError(err.message || 'Recovery failed. Verify your email and unused recovery code.');
+      setServerError(err.message || 'Could not reset password.');
     }
   };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Recover Account with Recovery Code</CardTitle>
-          <CardDescription>
-            Enter your email address and one of your 8 single-use recovery codes to set a new
-            password.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {serverError && (
-            <div className="mb-4">
-              <InlineAlert tone="danger" title="Recovery failed" description={serverError} />
-            </div>
-          )}
+    <AuthSplitShell
+      title="Recover Your Account"
+      subtitle="Enter your email address and one of the 8 single-use recovery codes saved during signup."
+      sideTitle="Zero external email lock-in"
+      sidePoints={[
+        'Recovery codes verify offline via cryptographic SHA-256 hash comparison.',
+        'Each code is invalidated permanently upon use.',
+        'Previous active refresh sessions are rotated immediately after reset.',
+      ]}
+    >
+      {serverError ? (
+        <InlineAlert tone="danger" title="Recovery failed" description={serverError} />
+      ) : null}
 
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
-            <div>
-              <Label htmlFor="rec-email">Email address</Label>
-              <Input
-                id="rec-email"
-                type="email"
-                className="mt-1.5"
-                error={errors.email?.message}
-                {...register('email')}
-              />
-              {errors.email && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.email.message}</p>
-              )}
-            </div>
+      <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+        <FormField
+          label="Email address"
+          htmlFor="rec-email"
+          required
+          error={form.formState.errors.email?.message}
+        >
+          <Input
+            id="rec-email"
+            type="email"
+            placeholder="you@example.org"
+            error={form.formState.errors.email?.message}
+            {...form.register('email')}
+          />
+        </FormField>
 
-            <div>
-              <Label htmlFor="rec-code">Single-use recovery code</Label>
-              <Input
-                id="rec-code"
-                type="text"
-                placeholder="ABCDE-FGHJK"
-                className="mt-1.5 font-mono"
-                error={errors.recoveryCode?.message}
-                {...register('recoveryCode')}
-              />
-              {errors.recoveryCode && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.recoveryCode.message}</p>
-              )}
-            </div>
+        <FormField
+          label="Single-use recovery code"
+          htmlFor="rec-code"
+          required
+          error={form.formState.errors.recoveryCode?.message}
+        >
+          <Input
+            id="rec-code"
+            className="font-mono uppercase"
+            placeholder="ABCDE-FGHJK"
+            error={form.formState.errors.recoveryCode?.message}
+            {...form.register('recoveryCode')}
+          />
+        </FormField>
 
-            <div>
-              <Label htmlFor="rec-pw">New password (min 10 characters)</Label>
-              <Input
-                id="rec-pw"
-                type="password"
-                className="mt-1.5"
-                error={errors.newPassword?.message}
-                {...register('newPassword')}
-              />
-              {errors.newPassword && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.newPassword.message}</p>
-              )}
-            </div>
+        <FormField
+          label="New password"
+          htmlFor="rec-password"
+          required
+          error={form.formState.errors.newPassword?.message}
+        >
+          <PasswordInput
+            id="rec-password"
+            autoComplete="new-password"
+            placeholder="Minimum 10 characters"
+            error={form.formState.errors.newPassword?.message}
+            {...form.register('newPassword')}
+          />
+        </FormField>
 
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Recovering…' : 'Reset password & sign in'}
-            </Button>
-          </form>
+        <Button type="submit" size="lg" className="w-full" loading={form.formState.isSubmitting}>
+          <Lock className="h-4 w-4" aria-hidden="true" />
+          Reset password
+        </Button>
+      </form>
 
-          <p className="mt-4 text-center text-xs text-[var(--text-muted)]">
-            Remembered your password?{' '}
-            <Link to="/login" className="font-medium text-[var(--accent)] hover:underline">
-              Back to sign in
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+      <p className="text-center text-xs text-[var(--text-muted)]">
+        Remembered your password?{' '}
+        <Link to="/login" className="font-medium text-[var(--accent)] hover:underline">
+          Back to sign in
+        </Link>
+      </p>
+    </AuthSplitShell>
   );
 }
 
 export function VerifyEmailPage() {
-  const [searchParams] = useSearchParams();
-  const { refreshUser } = useAuth();
-  const token = searchParams.get('token');
-  const [status, setStatus] = useState(token ? 'verifying' : 'missing');
+  const [params] = useSearchParams();
+  const [token, setToken] = useState(params.get('token') || '');
+  const [status, setStatus] = useState('idle');
   const [message, setMessage] = useState('');
+  const { isAuthenticated } = useAuth();
+  const { notify } = useToast();
 
-  useEffect(() => {
-    if (!token) return;
-    let active = true;
-    (async () => {
-      try {
-        await api.post('/auth/verify-email', { token });
-        await refreshUser();
-        if (active) setStatus('verified');
-      } catch (err) {
-        if (active) {
-          setStatus('error');
-          setMessage(err.message || 'Verification token invalid or expired.');
-        }
-      }
-    })();
-    return () => {
-      active = false;
-    };
-  }, [token, refreshUser]);
+  const handleVerify = async (e) => {
+    e.preventDefault();
+    if (!token.trim()) return;
+    setStatus('submitting');
+    try {
+      await api.post('/auth/verify-email', { token: token.trim() });
+      setStatus('success');
+      setMessage('Email address verified successfully.');
+      notify({ title: 'Email verified', tone: 'success' });
+    } catch (err) {
+      setStatus('error');
+      setMessage(err.message || 'Verification failed or token expired.');
+    }
+  };
 
   return (
-    <div className="mx-auto max-w-md px-4 py-12 sm:px-6">
-      <Card>
-        <CardContent className="pt-6 text-center space-y-4">
-          {status === 'verifying' && (
-            <p className="text-sm text-[var(--text-muted)]">Verifying your email address…</p>
-          )}
-          {status === 'verified' && (
-            <>
-              <CheckCircle2 className="mx-auto h-10 w-10 text-[var(--success)]" />
-              <h1 className="text-lg font-semibold">Email verified</h1>
-              <p className="text-sm text-[var(--text-muted)]">
-                Your email address is now confirmed.
-              </p>
-              <Button asChild>
-                <Link to="/dashboard">Go to Dashboard</Link>
+    <div className="synergia-container py-14 max-w-lg">
+      <Card variant="elevated" className="p-6 sm:p-8 space-y-5">
+        <div className="space-y-1.5">
+          <h1 className="text-xl font-semibold text-[var(--text-primary)]">Verify Email Address</h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Confirm ownership of your email address using the verification token sent to your inbox.
+          </p>
+        </div>
+
+        {status === 'success' ? (
+          <InlineAlert
+            tone="success"
+            title="Verified"
+            description={message}
+            action={
+              <Button asChild size="sm">
+                <Link to="/dashboard">Open Dashboard</Link>
               </Button>
-            </>
-          )}
-          {(status === 'error' || status === 'missing') && (
-            <>
-              <ShieldAlert className="mx-auto h-10 w-10 text-[var(--danger)]" />
-              <h1 className="text-lg font-semibold">Verification incomplete</h1>
-              <p className="text-sm text-[var(--text-muted)]">
-                {message || 'No verification token was provided.'}
-              </p>
-              <Button variant="outline" asChild>
-                <Link to="/dashboard">Return to Dashboard</Link>
+            }
+          />
+        ) : null}
+
+        {status === 'error' ? (
+          <InlineAlert tone="danger" title="Verification error" description={message} />
+        ) : null}
+
+        <form className="space-y-4" onSubmit={handleVerify}>
+          <FormField label="Verification Token" htmlFor="verify-token" required>
+            <Input
+              id="verify-token"
+              className="font-mono"
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder="Paste verification token"
+            />
+          </FormField>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {isAuthenticated ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  try {
+                    await api.post('/auth/resend-verification');
+                    notify({
+                      title: 'Verification requested',
+                      description:
+                        'If transactional email is configured, a new link has been queued.',
+                      tone: 'info',
+                    });
+                  } catch (err) {
+                    notify({ title: 'Request failed', description: err.message, tone: 'danger' });
+                  }
+                }}
+              >
+                Resend email
               </Button>
-            </>
-          )}
-        </CardContent>
+            ) : (
+              <span />
+            )}
+            <Button type="submit" loading={status === 'submitting'}>
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              Verify Email
+            </Button>
+          </div>
+        </form>
       </Card>
     </div>
   );

@@ -1,39 +1,94 @@
+import { useId, useState } from 'react';
+import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-/**
- * Styled text input matching the SYNERGIA hairline border token system.
- * @param {import('react').InputHTMLAttributes<HTMLInputElement> & { ref?: import('react').Ref<HTMLInputElement> }} props
- */
+const fieldBaseClass =
+  'flex w-full rounded-[var(--radius-md)] border border-[var(--border-strong)] bg-[var(--bg-surface)] text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] shadow-[var(--shadow-xs)] transition-colors duration-150 focus-visible:outline-none focus-visible:border-[var(--accent)] focus-visible:ring-2 focus-visible:ring-[var(--accent)]/20 disabled:cursor-not-allowed disabled:opacity-50 aria-[invalid=true]:border-[var(--danger)] aria-[invalid=true]:focus-visible:ring-[var(--danger)]/20';
+
+export function Label({ className, ...props }) {
+  return (
+    <label
+      className={cn(
+        'block text-xs font-medium tracking-[0.01em] text-[var(--text-primary)]',
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 export function Input({ className, type = 'text', error, ref, ...props }) {
-  const hasError = Boolean(error);
   return (
     <input
       ref={ref}
       type={type}
-      aria-invalid={hasError ? 'true' : props['aria-invalid']}
-      className={cn(
-        'flex h-9 w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
-        hasError && 'border-[var(--danger)] focus:border-[var(--danger)]',
-        className
-      )}
+      aria-invalid={error ? 'true' : props['aria-invalid']}
+      className={cn(fieldBaseClass, 'h-9 px-3 py-1.5', className)}
       {...props}
     />
   );
 }
 
-/**
- * Styled multi-line textarea.
- * @param {import('react').TextareaHTMLAttributes<HTMLTextAreaElement> & { error?: string | boolean; ref?: import('react').Ref<HTMLTextAreaElement> }} props
- */
+export function PasswordInput({ className, error, ref, ...props }) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="relative">
+      <input
+        ref={ref}
+        type={visible ? 'text' : 'password'}
+        aria-invalid={error ? 'true' : props['aria-invalid']}
+        className={cn(fieldBaseClass, 'h-9 pl-3 pr-10 py-1.5', className)}
+        {...props}
+      />
+      <button
+        type="button"
+        onClick={() => setVisible((prev) => !prev)}
+        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center rounded-r-[var(--radius-md)] text-[var(--text-muted)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] cursor-pointer"
+        aria-label={visible ? 'Hide characters' : 'Reveal characters'}
+        aria-pressed={visible}
+      >
+        {visible ? (
+          <EyeOff className="h-4 w-4" aria-hidden="true" />
+        ) : (
+          <Eye className="h-4 w-4" aria-hidden="true" />
+        )}
+      </button>
+    </div>
+  );
+}
+
 export function Textarea({ className, error, ref, ...props }) {
-  const hasError = Boolean(error);
   return (
     <textarea
       ref={ref}
-      aria-invalid={hasError ? 'true' : props['aria-invalid']}
+      aria-invalid={error ? 'true' : props['aria-invalid']}
+      className={cn(fieldBaseClass, 'min-h-[96px] px-3 py-2 leading-relaxed', className)}
+      {...props}
+    />
+  );
+}
+
+export function SelectNative({ className, children, error, ref, ...props }) {
+  return (
+    <select
+      ref={ref}
+      aria-invalid={error ? 'true' : props['aria-invalid']}
+      className={cn(fieldBaseClass, 'h-9 px-3 py-1.5 cursor-pointer', className)}
+      {...props}
+    >
+      {children}
+    </select>
+  );
+}
+
+export function Checkbox({ className, ref, ...props }) {
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
       className={cn(
-        'flex min-h-[88px] w-full rounded-md border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] transition-colors focus:border-[var(--accent)] focus:outline-none disabled:cursor-not-allowed disabled:opacity-50',
-        hasError && 'border-[var(--danger)] focus:border-[var(--danger)]',
+        'h-4 w-4 shrink-0 rounded-[var(--radius-xs)] border border-[var(--border-strong)] bg-[var(--bg-surface)] accent-[var(--accent)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1',
         className
       )}
       {...props}
@@ -41,15 +96,38 @@ export function Textarea({ className, error, ref, ...props }) {
   );
 }
 
-/**
- * Accessible form label.
- * @param {import('react').LabelHTMLAttributes<HTMLLabelElement>} props
- */
-export function Label({ className, ...props }) {
+export function FormField({ label, htmlFor, error, hint, required = false, labelAside, children }) {
+  const generatedId = useId();
+  const errorId = `${htmlFor || generatedId}-error`;
+
   return (
-    <label
-      className={cn('text-sm font-medium leading-none text-[var(--text-primary)]', className)}
-      {...props}
-    />
+    <div className="space-y-1.5">
+      {label ? (
+        <div className="flex items-center justify-between gap-2">
+          <Label htmlFor={htmlFor}>
+            {label}
+            {required ? (
+              <span className="ml-0.5 text-[var(--danger)]" aria-hidden="true">
+                *
+              </span>
+            ) : null}
+          </Label>
+          {labelAside}
+        </div>
+      ) : null}
+      {children}
+      {error ? (
+        <p
+          id={errorId}
+          role="alert"
+          className="flex items-center gap-1.5 text-xs text-[var(--danger)]"
+        >
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </p>
+      ) : hint ? (
+        <p className="text-xs text-[var(--text-muted)]">{hint}</p>
+      ) : null}
+    </div>
   );
 }

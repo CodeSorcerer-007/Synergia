@@ -1,74 +1,79 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, Info, RefreshCw, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { Card } from '@/components/ui/primitives';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-const ToastContext = createContext({ toast: () => {} });
+const ToastContext = createContext({ notify: () => {} });
 
-/**
- * Lightweight accessible toast notifications. Important data must always also appear inline in UI.
- * @param {{ children: import('react').ReactNode }} props
- */
 export function ToastProvider({ children }) {
-  const [items, setItems] = useState([]);
+  const [toasts, setToasts] = useState([]);
 
   const dismiss = useCallback((id) => {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    setToasts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  const toast = useCallback(
-    ({ title, description, variant = 'info', duration = 4500 }) => {
-      const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-      setItems((prev) => [...prev.slice(-3), { id, title, description, variant }]);
-      if (duration > 0) {
-        window.setTimeout(() => dismiss(id), duration);
-      }
-    },
-    [dismiss]
-  );
+  const notify = useCallback(({ title, description, tone = 'info', duration = 4200 }) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev.slice(-3), { id, title, description, tone }]);
+    if (duration > 0) {
+      window.setTimeout(() => {
+        setToasts((prev) => prev.filter((item) => item.id !== id));
+      }, duration);
+    }
+  }, []);
 
-  const value = useMemo(() => ({ toast }), [toast]);
+  const value = useMemo(() => ({ notify }), [notify]);
+
+  const toneIcon = {
+    success: (
+      <CheckCircle2 className="h-4 w-4 text-[var(--success)] shrink-0 mt-0.5" aria-hidden="true" />
+    ),
+    danger: (
+      <AlertTriangle className="h-4 w-4 text-[var(--danger)] shrink-0 mt-0.5" aria-hidden="true" />
+    ),
+    info: <Info className="h-4 w-4 text-[var(--accent)] shrink-0 mt-0.5" aria-hidden="true" />,
+  };
+
+  const toneBorder = {
+    success: 'border-[var(--success-border)]',
+    danger: 'border-[var(--danger-border)]',
+    info: 'border-[var(--border-strong)]',
+  };
 
   return (
     <ToastContext.Provider value={value}>
       {children}
       <div
+        className="fixed bottom-4 right-4 z-[var(--z-toast)] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2 pointer-events-none"
         aria-live="polite"
-        className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[calc(100vw-2rem)] max-w-sm flex-col gap-2"
+        aria-atomic="false"
       >
-        {items.map((item) => (
+        {toasts.map((t) => (
           <div
-            key={item.id}
-            role="status"
+            key={t.id}
+            role={t.tone === 'danger' ? 'alert' : 'status'}
             className={cn(
-              'pointer-events-auto flex items-start gap-3 rounded-lg border bg-[var(--bg-surface)] p-3.5 shadow-lg',
-              item.variant === 'danger'
-                ? 'border-[var(--danger)]/40'
-                : item.variant === 'success'
-                  ? 'border-[var(--success)]/40'
-                  : 'border-[var(--border-hairline)]'
+              'pointer-events-auto flex items-start gap-2.5 rounded-[var(--radius-lg)] border bg-[var(--bg-elevated)] p-3.5 text-sm shadow-[var(--shadow-lg)] animate-synergia-toast',
+              toneBorder[t.tone] || toneBorder.info
             )}
           >
-            {item.variant === 'success' ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--success)]" />
-            ) : item.variant === 'danger' ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--danger)]" />
-            ) : (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-[var(--accent)]" />
-            )}
+            {toneIcon[t.tone] || toneIcon.info}
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium text-[var(--text-primary)]">{item.title}</p>
-              {item.description ? (
-                <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{item.description}</p>
+              <p className="font-medium text-[var(--text-primary)]">{t.title}</p>
+              {t.description ? (
+                <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                  {t.description}
+                </p>
               ) : null}
             </div>
             <button
               type="button"
-              onClick={() => dismiss(item.id)}
+              onClick={() => dismiss(t.id)}
               aria-label="Dismiss notification"
-              className="rounded p-0.5 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-xs)] text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
             >
-              <X className="h-3.5 w-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         ))}
@@ -81,20 +86,20 @@ export function useToast() {
   return useContext(ToastContext);
 }
 
-export function PageSkeleton({ rows = 4, cards }) {
-  const count = cards ?? rows;
+export function PageSkeleton({ rows = 4 }) {
   return (
-    <div className="space-y-4 py-4" aria-busy="true" aria-label="Loading content">
-      <div className="h-7 w-56 animate-pulse rounded bg-[var(--bg-subtle)]" />
+    <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading content">
+      <div className="h-8 w-64 rounded-[var(--radius-md)] bg-[var(--bg-subtle)]" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: count }).map((_, i) => (
+        {Array.from({ length: rows }).map((_, i) => (
           <div
             key={i}
-            className="h-40 animate-pulse rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+            className="h-44 rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
           >
-            <div className="h-4 w-24 rounded bg-[var(--bg-subtle)]" />
-            <div className="mt-3 h-5 w-3/4 rounded bg-[var(--bg-subtle)]" />
-            <div className="mt-2 h-4 w-full rounded bg-[var(--bg-subtle)]" />
+            <div className="h-3 w-24 rounded bg-[var(--bg-subtle)]" />
+            <div className="mt-4 h-5 w-3/4 rounded bg-[var(--bg-subtle)]" />
+            <div className="mt-3 h-3 w-full rounded bg-[var(--bg-subtle)]" />
+            <div className="mt-2 h-3 w-2/3 rounded bg-[var(--bg-subtle)]" />
           </div>
         ))}
       </div>
@@ -102,86 +107,103 @@ export function PageSkeleton({ rows = 4, cards }) {
   );
 }
 
-export function EmptyState({ icon: Icon, title, description, action }) {
+export function CardGridSkeleton({ count = 6, columns = 'sm:grid-cols-2 lg:grid-cols-3' }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-6 py-12 text-center">
-      {Icon ? (
-        <div className="mb-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-2.5 text-[var(--text-secondary)]">
-          <Icon className="h-5 w-5" />
+    <div
+      className={cn('grid gap-4 animate-pulse', columns)}
+      aria-busy="true"
+      aria-label="Loading list"
+    >
+      {Array.from({ length: count }).map((_, i) => (
+        <div
+          key={i}
+          className="flex h-52 flex-col justify-between rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+        >
+          <div className="space-y-3">
+            <div className="flex justify-between">
+              <div className="h-4 w-20 rounded bg-[var(--bg-subtle)]" />
+              <div className="h-4 w-24 rounded bg-[var(--bg-subtle)]" />
+            </div>
+            <div className="h-5 w-4/5 rounded bg-[var(--bg-subtle)]" />
+            <div className="h-3 w-full rounded bg-[var(--bg-subtle)]" />
+            <div className="h-3 w-2/3 rounded bg-[var(--bg-subtle)]" />
+          </div>
+          <div className="flex justify-between border-t border-[var(--border-hairline)] pt-3">
+            <div className="h-3 w-20 rounded bg-[var(--bg-subtle)]" />
+            <div className="h-3 w-12 rounded bg-[var(--bg-subtle)]" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+export function EmptyState({ icon, title, description, action, className }) {
+  return (
+    <Card className={cn('px-6 py-10 text-center', className)}>
+      {icon ? (
+        <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+          {icon}
         </div>
       ) : null}
       <h3 className="text-base font-semibold text-[var(--text-primary)]">{title}</h3>
       {description ? (
-        <p className="mt-1.5 max-w-md text-sm text-[var(--text-secondary)]">{description}</p>
+        <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
+          {description}
+        </p>
       ) : null}
-      {action ? <div className="mt-5">{action}</div> : null}
-    </div>
+      {action ? <div className="mt-5 flex justify-center">{action}</div> : null}
+    </Card>
   );
 }
 
-export function ErrorState({
-  title = 'Unable to load data',
-  error,
-  message: explicitMessage,
-  onRetry,
-}) {
-  const message =
-    explicitMessage ||
-    error?.detail ||
-    error?.message ||
-    'An unexpected communication error occurred.';
+export function ErrorState({ title = 'Unable to load section', message, onRetry }) {
   return (
-    <div
-      role="alert"
-      className="flex flex-col items-start justify-between gap-4 rounded-lg border border-[var(--danger)]/30 bg-[var(--danger-soft)] p-5 sm:flex-row sm:items-center"
-    >
-      <div className="flex items-start gap-3">
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[var(--danger)]" />
-        <div>
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
-          <p className="mt-0.5 text-sm text-[var(--text-secondary)]">{message}</p>
-          {error?.traceId ? (
-            <p className="mt-1 font-mono text-xs text-[var(--text-muted)]">
-              Trace: {error.traceId}
+    <Card className="border-[var(--danger-border)] bg-[var(--danger-soft)] p-6" role="alert">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="flex items-start gap-3">
+          <AlertTriangle
+            className="mt-0.5 h-5 w-5 shrink-0 text-[var(--danger)]"
+            aria-hidden="true"
+          />
+          <div>
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">{title}</h3>
+            <p className="mt-1 text-sm text-[var(--text-secondary)]">
+              {message || 'An unexpected error occurred while contacting SYNERGIA.'}
             </p>
-          ) : null}
+          </div>
         </div>
+        {onRetry ? (
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            Retry
+          </Button>
+        ) : null}
       </div>
-      {onRetry ? (
-        <Button variant="outline" size="sm" onClick={onRetry}>
-          <RefreshCw className="h-3.5 w-3.5" />
-          Retry
-        </Button>
-      ) : null}
-    </div>
+    </Card>
   );
 }
 
-export function InlineAlert({ variant, tone, title, description, action, children, className }) {
-  const effectiveVariant = variant || tone || 'info';
-  const styles =
-    effectiveVariant === 'danger'
-      ? 'border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--text-primary)]'
-      : effectiveVariant === 'warning'
-        ? 'border-[var(--warning)]/35 bg-[var(--warning-soft)] text-[var(--text-primary)]'
-        : effectiveVariant === 'success'
-          ? 'border-[var(--success)]/30 bg-[var(--success-soft)] text-[var(--text-primary)]'
-          : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)]';
+export function InlineAlert({ tone = 'info', title, description, action, className }) {
+  const styles = {
+    info: 'border-[var(--info-border)] bg-[var(--info-soft)]',
+    warning: 'border-[var(--warning-border)] bg-[var(--warning-soft)]',
+    danger: 'border-[var(--danger-border)] bg-[var(--danger-soft)]',
+    success: 'border-[var(--success-border)] bg-[var(--success-soft)]',
+  };
 
-  const body = description ?? children;
   return (
     <div
-      role={effectiveVariant === 'danger' ? 'alert' : 'note'}
+      role={tone === 'danger' ? 'alert' : 'status'}
       className={cn(
-        'flex flex-col gap-3 rounded-md border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between',
-        styles,
+        'flex flex-col gap-2 rounded-[var(--radius-md)] border px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between',
+        styles[tone] || styles.info,
         className
       )}
     >
-      <div className="min-w-0 flex-1">
-        {title ? <p className="font-medium">{title}</p> : null}
-        {body ? (
-          <div className={cn(title ? 'mt-1' : '', 'text-[var(--text-secondary)]')}>{body}</div>
+      <div className="min-w-0">
+        {title ? <p className="font-medium text-[var(--text-primary)]">{title}</p> : null}
+        {description ? (
+          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{description}</p>
         ) : null}
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

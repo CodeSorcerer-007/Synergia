@@ -1,419 +1,650 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, Search, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/app/providers/AuthProvider';
-import { formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
-import { Badge, Card, CardContent, statusToBadgeVariant } from '@/components/ui/primitives';
+import { FormField, Input, SelectNative, Textarea } from '@/components/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Badge,
+  Card,
+  CardContent,
+  VerificationBadge,
+  statusToBadgeVariant,
+} from '@/components/ui/primitives';
+import {
+  ConfirmDialog,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from '@/components/ui/overlay';
-import { ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { formatDateTime, humanizeToken } from '@/lib/formatters';
 
 export function AdminPage() {
   const { user } = useAuth();
-  const { toast } = useToast();
-  const qc = useQueryClient();
-  const isAdmin = user?.platformRole === 'PLATFORM_ADMIN';
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const isPlatformAdmin = user?.platformRole === 'PLATFORM_ADMIN';
 
-  const [reportAction, setReportAction] = useState('HIDE_CONTENT');
-  const [reportNotes, setReportNotes] = useState(
-    'Reviewed against SYNERGIA community safety guidelines.'
-  );
+  const [reportFilter, setReportFilter] = useState('');
+  const [auditActionFilter, setAuditActionFilter] = useState('');
+  const [userSearch, setUserSearch] = useState('');
+
+  const [resolveTarget, setResolveTarget] = useState(null);
+  const [resolveAction, setResolveAction] = useState('REQUEST_CHANGES');
+  const [resolveNotes, setResolveNotes] = useState('');
+
+  const [confirmDecision, setConfirmDecision] = useState(null);
 
   const overviewQuery = useQuery({
     queryKey: ['admin', 'overview'],
     queryFn: () => api.get('/admin/overview'),
   });
 
-  const pendingChallengesQuery = useQuery({
+  const pendingQuery = useQuery({
     queryKey: ['admin', 'pending-challenges'],
     queryFn: () => api.get('/admin/challenges/pending?size=25'),
   });
 
   const reportsQuery = useQuery({
-    queryKey: ['admin', 'reports'],
-    queryFn: () => api.get('/admin/moderation/reports?size=30'),
+    queryKey: ['admin', 'reports', reportFilter],
+    queryFn: () =>
+      api.get(`/admin/moderation/reports?size=25${reportFilter ? `&status=${reportFilter}` : ''}`),
   });
 
-  const auditLogsQuery = useQuery({
-    queryKey: ['admin', 'audit-logs'],
-    queryFn: () => api.get('/admin/audit-logs?size=40'),
+  const auditQuery = useQuery({
+    queryKey: ['admin', 'audit-logs', auditActionFilter],
+    queryFn: () =>
+      api.get(
+        `/admin/audit-logs?size=30${
+          auditActionFilter.trim() ? `&action=${encodeURIComponent(auditActionFilter.trim())}` : ''
+        }`
+      ),
   });
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users'],
     queryFn: () => api.get('/admin/users?size=50'),
-    enabled: isAdmin,
+    enabled: isPlatformAdmin,
   });
 
   const orgsQuery = useQuery({
     queryKey: ['admin', 'organizations'],
     queryFn: () => api.get('/admin/organizations?size=50'),
-    enabled: isAdmin,
+    enabled: isPlatformAdmin,
   });
 
-  const decideChallengeMutation = useMutation({
-    mutationFn: ({ id, decision }) =>
-      api.post(`/admin/challenges/${id}/decide`, {
-        decision,
-        note: `Moderation decision: ${decision}`,
-      }),
+  const refreshAll = () => {
+    queryClient.invalidateQueries({ queryKey: ['admin'] });
+  };
+
+  const challengeDecisionMutation = useMutation({
+    mutationFn: ({ challengeId, action, reason }) =>
+      api.post(`/admin/challenges/${challengeId}/decide`, { action, reason }),
     onSuccess: () => {
-      toast({ title: 'Challenge moderation updated', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['admin'] });
+      setConfirmDecision(null);
+      notify({ title: 'Challenge moderation recorded', tone: 'success' });
+      refreshAll();
     },
     onError: (err) =>
-      toast({ title: 'Decision failed', description: err.message, variant: 'danger' }),
+      notify({ title: 'Decision failed', description: err.message, tone: 'danger' }),
   });
 
   const resolveReportMutation = useMutation({
-    mutationFn: (id) =>
-      api.post(`/admin/moderation/reports/${id}/resolve`, {
-        action: reportAction,
-        resolutionNotes: reportNotes,
-      }),
+    mutationFn: ({ reportId, action, resolutionNotes }) =>
+      api.post(`/admin/moderation/reports/${reportId}/resolve`, { action, resolutionNotes }),
     onSuccess: () => {
-      toast({ title: 'Report resolved', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['admin'] });
+      setResolveTarget(null);
+      setResolveNotes('');
+      notify({ title: 'Moderation report resolved', tone: 'success' });
+      refreshAll();
     },
     onError: (err) =>
-      toast({ title: 'Resolve failed', description: err.message, variant: 'danger' }),
+      notify({ title: 'Resolution failed', description: err.message, tone: 'danger' }),
+  });
+
+  const verifyOrgMutation = useMutation({
+    mutationFn: ({ orgId, verificationStatus }) =>
+      api.patch(`/admin/organizations/${orgId}/verification`, { verificationStatus }),
+    onSuccess: () => {
+      notify({ title: 'Organization verification updated', tone: 'success' });
+      refreshAll();
+    },
+    onError: (err) =>
+      notify({ title: 'Verification update failed', description: err.message, tone: 'danger' }),
   });
 
   const updateUserMutation = useMutation({
     mutationFn: ({ userId, payload }) => api.patch(`/admin/users/${userId}`, payload),
     onSuccess: () => {
-      toast({ title: 'User record updated', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['admin', 'users'] });
+      setConfirmDecision(null);
+      notify({ title: 'User status/role updated', tone: 'success' });
+      refreshAll();
     },
     onError: (err) =>
-      toast({ title: 'Update failed', description: err.message, variant: 'danger' }),
-  });
-
-  const verifyOrgMutation = useMutation({
-    mutationFn: ({ id, verificationStatus }) =>
-      api.patch(`/admin/organizations/${id}/verification`, { verificationStatus }),
-    onSuccess: () => {
-      toast({ title: 'Organization verification updated', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['admin', 'organizations'] });
-    },
-    onError: (err) =>
-      toast({ title: 'Update failed', description: err.message, variant: 'danger' }),
+      notify({ title: 'User update failed', description: err.message, tone: 'danger' }),
   });
 
   if (overviewQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <PageSkeleton cards={4} />
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={4} />
       </div>
     );
   }
 
   if (overviewQuery.isError) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-        <ErrorState message={overviewQuery.error?.message || 'Moderation access required.'} />
+      <div className="synergia-container py-10">
+        <ErrorState
+          title="Moderation console access denied or unavailable"
+          message={overviewQuery.error?.message}
+        />
       </div>
     );
   }
 
   const ov = overviewQuery.data;
-  const pending = pendingChallengesQuery.data?.content ?? [];
-  const reports = reportsQuery.data?.content ?? [];
-  const logs = auditLogsQuery.data?.content ?? [];
-  const usersList = usersQuery.data?.content ?? [];
-  const orgsList = orgsQuery.data?.content ?? [];
+  const pendingChallenges = pendingQuery.data?.content || [];
+  const reports = reportsQuery.data?.content || [];
+  const auditLogs = auditQuery.data?.content || [];
+  const allUsers = usersQuery.data?.content || [];
+  const filteredUsers = userSearch.trim()
+    ? allUsers.filter((u) =>
+        `${u.displayName} ${u.email} ${u.username}`
+          .toLowerCase()
+          .includes(userSearch.trim().toLowerCase())
+      )
+    : allUsers;
+  const orgs = orgsQuery.data?.content || [];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-      <div>
-        <div className="flex items-center gap-2">
-          <Badge variant="accent">{user?.platformRole}</Badge>
+    <div className="synergia-container py-10 space-y-8">
+      <header className="space-y-1.5 border-b border-[var(--border-hairline)] pb-6">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
+          <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+          <span>{humanizeToken(user?.platformRole)}</span>
         </div>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--text)]">
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
           Moderation &amp; Platform Console
         </h1>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Review pending challenges, triage safety reports, inspect audit logs, and manage
-          governance roles.
+        <p className="text-sm text-[var(--text-secondary)]">
+          Audited challenge review, confidential report triage, organization verification, and role
+          governance.
         </p>
-      </div>
+      </header>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs text-[var(--text-muted)]">Pending Review Challenges</p>
-            <p className="mt-1 text-2xl font-bold text-[var(--warning)]">
-              {ov.pendingReviewChallenges}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs text-[var(--text-muted)]">Open Reports</p>
-            <p className="mt-1 text-2xl font-bold text-[var(--danger)]">{ov.openReports}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs text-[var(--text-muted)]">Published Challenges</p>
-            <p className="mt-1 text-2xl font-bold">{ov.publishedChallenges}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs text-[var(--text-muted)]">Verified Solutions</p>
-            <p className="mt-1 text-2xl font-bold text-[var(--success)]">{ov.totalSolutions}</p>
-          </CardContent>
-        </Card>
-      </div>
+      {ov ? (
+        <div className="grid gap-3 grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 tnum">
+          {[
+            { label: 'Users', val: ov.totalUsers },
+            { label: 'Organizations', val: ov.totalOrganizations },
+            { label: 'Challenges', val: ov.totalChallenges },
+            { label: 'Published', val: ov.publishedChallenges },
+            { label: 'Pending Review', val: ov.pendingReviewChallenges },
+            { label: 'Open Reports', val: ov.openReports },
+            { label: 'Escalated', val: ov.escalatedReports },
+            { label: 'Solutions', val: ov.totalSolutions },
+          ].map((m) => (
+            <Card key={m.label} className="p-3.5">
+              <p className="text-[11px] text-[var(--text-muted)] truncate">{m.label}</p>
+              <p className="mt-1 font-mono text-xl font-semibold text-[var(--text-primary)]">
+                {m.val}
+              </p>
+            </Card>
+          ))}
+        </div>
+      ) : null}
 
-      <Tabs defaultValue="pending">
+      <Tabs defaultValue="challenges">
         <TabsList>
-          <TabsTrigger value="pending">Pending Challenges ({pending.length})</TabsTrigger>
-          <TabsTrigger value="reports">Safety Reports ({reports.length})</TabsTrigger>
-          {isAdmin && <TabsTrigger value="orgs">Organizations ({orgsList.length})</TabsTrigger>}
-          {isAdmin && <TabsTrigger value="users">Users ({usersList.length})</TabsTrigger>}
+          <TabsTrigger value="challenges">
+            Pending Review Challenges ({pendingChallenges.length})
+          </TabsTrigger>
+          <TabsTrigger value="reports">Moderation Reports ({reports.length})</TabsTrigger>
           <TabsTrigger value="audit">Audit Logs</TabsTrigger>
+          {isPlatformAdmin ? (
+            <TabsTrigger value="orgs">Organizations Verification</TabsTrigger>
+          ) : null}
+          {isPlatformAdmin ? <TabsTrigger value="users">Users Governance</TabsTrigger> : null}
         </TabsList>
 
-        <TabsContent value="pending" className="space-y-3">
-          {pending.length === 0 ? (
-            <p className="text-sm text-[var(--text-muted)]">
-              No challenges currently waiting in the moderation queue.
-            </p>
+        <TabsContent value="challenges" className="space-y-4">
+          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+            Pending Review Challenges
+          </h2>
+          {pendingChallenges.length === 0 ? (
+            <EmptyState
+              title="Review queue is clear"
+              description="Unverified organizations submitting first challenges appear here for approval."
+            />
           ) : (
-            pending.map((ch) => (
-              <Card key={ch.id}>
-                <CardContent className="pt-5 flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <Badge variant="warning">PENDING REVIEW</Badge>
-                    <h2 className="mt-1.5 font-semibold text-[var(--text)]">
-                      <Link to={`/challenges/${ch.slug}`} className="hover:text-[var(--accent)]">
-                        {ch.title}
-                      </Link>
-                    </h2>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {ch.publisher?.organizationName} · {ch.categoryName}
-                    </p>
-                    <p className="mt-1 text-sm text-[var(--text-muted)]">{ch.summary}</p>
+            <div className="space-y-3">
+              {pendingChallenges.map((ch) => (
+                <Card
+                  key={ch.id}
+                  className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={statusToBadgeVariant(ch.status)}>
+                        {humanizeToken(ch.status)}
+                      </Badge>
+                      <span className="text-xs text-[var(--text-muted)]">
+                        {ch.publisher?.organizationName || ch.publisher?.creatorDisplayName}
+                      </span>
+                    </div>
+                    <Link
+                      to={`/challenges/${ch.slug}`}
+                      className="block text-base font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
+                    >
+                      {ch.title}
+                    </Link>
+                    <p className="text-xs text-[var(--text-secondary)]">{ch.summary}</p>
                   </div>
-                  <div className="flex gap-2">
+
+                  <div className="flex flex-wrap gap-2 shrink-0">
                     <Button
+                      type="button"
                       size="sm"
+                      loading={challengeDecisionMutation.isPending}
                       onClick={() =>
-                        decideChallengeMutation.mutate({ id: ch.id, decision: 'APPROVE' })
+                        challengeDecisionMutation.mutate({
+                          challengeId: ch.id,
+                          action: 'APPROVE',
+                          reason: 'Approved by moderator.',
+                        })
                       }
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" /> Approve &amp; Publish
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      Approve
                     </Button>
                     <Button
+                      type="button"
                       size="sm"
-                      variant="destructive"
+                      variant="danger"
                       onClick={() =>
-                        decideChallengeMutation.mutate({ id: ch.id, decision: 'REJECT' })
+                        setConfirmDecision({
+                          kind: 'challenge-reject',
+                          challengeId: ch.id,
+                          title: `Reject "${ch.title}"?`,
+                          desc: 'The organization will receive a formal rejection notification and the challenge will remain hidden.',
+                        })
                       }
                     >
-                      <XCircle className="h-3.5 w-3.5" /> Reject
+                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Reject
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            ))
+                </Card>
+              ))}
+            </div>
           )}
         </TabsContent>
 
         <TabsContent value="reports" className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] p-4">
-            <div>
-              <Label>Resolution Action</Label>
-              <Select value={reportAction} onValueChange={setReportAction}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="DISMISS">Dismiss</SelectItem>
-                  <SelectItem value="REQUEST_CHANGES">Request Changes</SelectItem>
-                  <SelectItem value="HIDE_CONTENT">Hide Content</SelectItem>
-                  <SelectItem value="RESTRICT_ACCOUNT">Restrict Account</SelectItem>
-                  <SelectItem value="ESCALATE">Escalate</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="mod-note">Resolution Note</Label>
-              <Input
-                id="mod-note"
-                className="mt-1"
-                value={reportNotes}
-                onChange={(e) => setReportNotes(e.target.value)}
-              />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              Safety &amp; Policy Reports
+            </h2>
+            <div className="flex flex-wrap gap-1.5">
+              {['', 'OPEN', 'APPEALED', 'ESCALATED', 'RESOLVED'].map((st) => (
+                <button
+                  key={st || 'ALL'}
+                  type="button"
+                  onClick={() => setReportFilter(st)}
+                  className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                    reportFilter === st
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                  }`}
+                >
+                  {st || 'ALL'}
+                </button>
+              ))}
             </div>
           </div>
 
-          {reports.map((r) => (
-            <Card key={r.id}>
-              <CardContent className="pt-5 flex flex-wrap items-start justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Badge variant={statusToBadgeVariant(r.status)}>{r.status}</Badge>
-                    <Badge variant="outline">{r.targetType}</Badge>
-                    <span className="text-xs text-[var(--text-muted)]">
-                      {formatDate(r.createdAt, { includeTime: true })}
-                    </span>
-                  </div>
-                  <p className="font-semibold text-sm text-[var(--text)] flex items-center gap-1.5">
-                    <ShieldAlert className="h-4 w-4 text-[var(--danger)]" /> {r.reason}
-                  </p>
-                  {r.details && <p className="text-sm text-[var(--text-muted)]">{r.details}</p>}
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Target UUID: <span className="font-mono">{r.targetId}</span>
-                  </p>
-                  {r.resolutionNotes && (
-                    <p className="text-xs text-[var(--success)]">
-                      Resolution: {r.resolutionAction} — {r.resolutionNotes}
-                    </p>
-                  )}
-                </div>
-
-                {['OPEN', 'ESCALATED', 'APPEALED'].includes(r.status) && (
-                  <Button
-                    size="sm"
-                    disabled={resolveReportMutation.isPending}
-                    onClick={() => resolveReportMutation.mutate(r.id)}
-                  >
-                    Apply Action
-                  </Button>
-                )}
-              </CardContent>
-            </Card>
-          ))}
-        </TabsContent>
-
-        {isAdmin && (
-          <TabsContent value="orgs" className="space-y-3">
-            {orgsList.map((o) => (
-              <Card key={o.id}>
-                <CardContent className="pt-4 flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <Link
-                      to={`/organizations/${o.slug}`}
-                      className="font-semibold text-sm text-[var(--text)] hover:text-[var(--accent)]"
-                    >
-                      {o.name}
-                    </Link>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      {o.orgType} · {o.memberCount} members
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Badge variant={o.verificationStatus === 'VERIFIED' ? 'success' : 'outline'}>
-                      <ShieldCheck className="mr-1 h-3 w-3" /> {o.verificationStatus}
-                    </Badge>
+          {reports.length === 0 ? (
+            <EmptyState
+              title="No matching moderation reports"
+              description="Reports filed by users or appealed by content owners appear here."
+            />
+          ) : (
+            <div className="space-y-3">
+              {reports.map((rep) => (
+                <Card key={rep.id} className="p-5 space-y-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={statusToBadgeVariant(rep.status)}>{rep.status}</Badge>
+                        <Badge variant="outline">{rep.targetType}</Badge>
+                        <span className="font-mono text-xs text-[var(--text-muted)]">
+                          {rep.targetId}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                        {rep.reason}
+                      </h3>
+                    </div>
                     <Button
+                      type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() =>
-                        verifyOrgMutation.mutate({
-                          id: o.id,
-                          verificationStatus:
-                            o.verificationStatus === 'VERIFIED' ? 'UNVERIFIED' : 'VERIFIED',
-                        })
-                      }
+                      onClick={() => {
+                        setResolveTarget(rep);
+                        setResolveAction('REQUEST_CHANGES');
+                        setResolveNotes(rep.resolutionNotes || '');
+                      }}
                     >
-                      {o.verificationStatus === 'VERIFIED'
-                        ? 'Revoke Verification'
-                        : 'Mark Verified'}
+                      Resolve / Update
                     </Button>
                   </div>
-                </CardContent>
-              </Card>
-            ))}
-          </TabsContent>
-        )}
 
-        {isAdmin && (
-          <TabsContent value="users" className="space-y-2.5">
-            {usersList.map((u) => (
-              <Card key={u.userId}>
-                <CardContent className="pt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
-                  <div>
-                    <p className="font-semibold text-[var(--text)]">
-                      {u.displayName}{' '}
-                      <span className="text-xs text-[var(--text-muted)]">({u.email})</span>
+                  {rep.details ? (
+                    <p className="text-sm text-[var(--text-secondary)]">{rep.details}</p>
+                  ) : null}
+
+                  {rep.appealNote ? (
+                    <div className="rounded-[var(--radius-sm)] border border-[var(--warning-border)] bg-[var(--warning-soft)] p-3 text-xs">
+                      <strong className="text-[var(--text-primary)]">Owner Appeal Note: </strong>
+                      <span className="text-[var(--text-secondary)]">{rep.appealNote}</span>
+                    </div>
+                  ) : null}
+
+                  {rep.resolutionNotes ? (
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Resolution ({rep.resolutionAction}): {rep.resolutionNotes}
                     </p>
-                    <p className="text-xs text-[var(--text-muted)]">@{u.username}</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Select
-                      value={u.platformRole}
-                      onValueChange={(platformRole) =>
-                        updateUserMutation.mutate({ userId: u.userId, payload: { platformRole } })
-                      }
-                    >
-                      <SelectTrigger className="h-8 w-40 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="USER">USER</SelectItem>
-                        <SelectItem value="MODERATOR">MODERATOR</SelectItem>
-                        <SelectItem value="PLATFORM_ADMIN">PLATFORM_ADMIN</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <Select
-                      value={u.status}
-                      onValueChange={(status) =>
-                        updateUserMutation.mutate({ userId: u.userId, payload: { status } })
-                      }
-                    >
-                      <SelectTrigger className="h-8 w-36 text-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-                        <SelectItem value="RESTRICTED">RESTRICTED</SelectItem>
-                        <SelectItem value="DEACTIVATED">DEACTIVATED</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </TabsContent>
-        )}
-
-        <TabsContent value="audit" className="space-y-2">
-          {logs.map((l) => (
-            <div
-              key={l.id}
-              className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"
-            >
-              <div>
-                <Badge variant="outline">{l.action}</Badge>
-                <span className="ml-2 text-[var(--text)]">{l.resourceType}</span>
-                {l.actorEmail && (
-                  <span className="ml-2 text-[var(--text-muted)]">by {l.actorEmail}</span>
-                )}
-              </div>
-              <span className="text-[var(--text-muted)]">
-                {formatDate(l.createdAt, { includeTime: true })}
-              </span>
+                  ) : null}
+                </Card>
+              ))}
             </div>
-          ))}
+          )}
         </TabsContent>
+
+        <TabsContent value="audit" className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              Immutable Audit Trail
+            </h2>
+            <Input
+              value={auditActionFilter}
+              onChange={(e) => setAuditActionFilter(e.target.value)}
+              placeholder="Filter by action code..."
+              aria-label="Filter audit logs"
+              className="w-60 font-mono text-xs"
+            />
+          </div>
+
+          <Card>
+            <div className="divide-y divide-[var(--border-hairline)]">
+              {auditLogs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge variant="outline" className="font-mono">
+                      {log.action}
+                    </Badge>
+                    <span className="font-medium text-[var(--text-primary)]">
+                      {log.actorEmail || 'system'}
+                    </span>
+                    {log.resourceType ? (
+                      <span className="text-[var(--text-muted)]">{log.resourceType}</span>
+                    ) : null}
+                  </div>
+                  <span className="font-mono text-[var(--text-muted)] tnum">
+                    {formatDateTime(log.createdAt)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </TabsContent>
+
+        {isPlatformAdmin ? (
+          <TabsContent value="orgs" className="space-y-4">
+            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+              Organization Verification Controls
+            </h2>
+            <Card>
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {orgs.map((o) => (
+                  <div
+                    key={o.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        <Link
+                          to={`/organizations/${o.slug}`}
+                          className="text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
+                        >
+                          {o.name}
+                        </Link>
+                        <VerificationBadge status={o.verificationStatus || 'UNVERIFIED'} />
+                      </div>
+                      <p className="text-xs text-[var(--text-muted)]">
+                        {humanizeToken(o.orgType)} · {o.memberCount} member(s)
+                      </p>
+                    </div>
+
+                    <SelectNative
+                      aria-label={`Verification status for ${o.name}`}
+                      value={o.verificationStatus}
+                      onChange={(e) =>
+                        verifyOrgMutation.mutate({
+                          orgId: o.id,
+                          verificationStatus: e.target.value,
+                        })
+                      }
+                      className="h-8 w-40 text-xs py-0"
+                    >
+                      <option value="UNVERIFIED">Unverified</option>
+                      <option value="PENDING">Pending Review</option>
+                      <option value="VERIFIED">Verified</option>
+                    </SelectNative>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </TabsContent>
+        ) : null}
+
+        {isPlatformAdmin ? (
+          <TabsContent value="users" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+                Platform User Accounts
+              </h2>
+              <div className="relative">
+                <Search
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]"
+                  aria-hidden="true"
+                />
+                <Input
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  placeholder="Search name or email..."
+                  aria-label="Search platform users"
+                  className="pl-8 w-64"
+                />
+              </div>
+            </div>
+
+            <Card>
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {filteredUsers.map((u) => (
+                  <div
+                    key={u.userId}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-medium text-[var(--text-primary)]">
+                        {u.displayName}{' '}
+                        <span className="font-mono text-xs text-[var(--text-muted)]">
+                          @{u.username}
+                        </span>
+                      </p>
+                      <p className="text-xs text-[var(--text-muted)]">{u.email}</p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant={statusToBadgeVariant(u.status)}>{u.status}</Badge>
+                      <SelectNative
+                        aria-label={`Platform role for ${u.username}`}
+                        value={u.platformRole}
+                        onChange={(e) =>
+                          updateUserMutation.mutate({
+                            userId: u.userId,
+                            payload: { platformRole: e.target.value, status: u.status },
+                          })
+                        }
+                        className="h-7 w-auto text-xs py-0 px-2"
+                      >
+                        <option value="USER">USER</option>
+                        <option value="MODERATOR">MODERATOR</option>
+                        <option value="PLATFORM_ADMIN">PLATFORM_ADMIN</option>
+                      </SelectNative>
+
+                      <SelectNative
+                        aria-label={`Account status for ${u.username}`}
+                        value={u.status}
+                        onChange={(e) => {
+                          const nextStatus = e.target.value;
+                          if (nextStatus === 'RESTRICTED' || nextStatus === 'DEACTIVATED') {
+                            setConfirmDecision({
+                              kind: 'user-status',
+                              userId: u.userId,
+                              platformRole: u.platformRole,
+                              nextStatus,
+                              title: `Set @${u.username} to ${nextStatus}?`,
+                              desc: 'Restricting or deactivating revokes active refresh sessions immediately.',
+                            });
+                          } else {
+                            updateUserMutation.mutate({
+                              userId: u.userId,
+                              payload: { platformRole: u.platformRole, status: nextStatus },
+                            });
+                          }
+                        }}
+                        className="h-7 w-auto text-xs py-0 px-2"
+                      >
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="RESTRICTED">RESTRICTED</option>
+                        <option value="DEACTIVATED">DEACTIVATED</option>
+                      </SelectNative>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          </TabsContent>
+        ) : null}
       </Tabs>
+
+      {/* Moderation Report Resolution Dialog */}
+      <Dialog open={Boolean(resolveTarget)} onOpenChange={(o) => !o && setResolveTarget(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Resolve Moderation Report</DialogTitle>
+            <DialogDescription>
+              Select an audited outcome for report #{resolveTarget?.id?.slice(0, 8)}.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!resolveTarget || resolveNotes.trim().length < 5) return;
+              resolveReportMutation.mutate({
+                reportId: resolveTarget.id,
+                action: resolveAction,
+                resolutionNotes: resolveNotes.trim(),
+              });
+            }}
+          >
+            <FormField label="Moderation Action" htmlFor="rep-action">
+              <SelectNative
+                id="rep-action"
+                value={resolveAction}
+                onChange={(e) => setResolveAction(e.target.value)}
+              >
+                <option value="DISMISS">Dismiss Report</option>
+                <option value="REQUEST_CHANGES">Request Changes</option>
+                <option value="HIDE_CONTENT">Hide Reported Content</option>
+                <option value="RESTRICT_ACCOUNT">Restrict Account (Revokes Sessions)</option>
+                <option value="ESCALATE">Escalate to Platform Admin</option>
+              </SelectNative>
+            </FormField>
+            <FormField label="Audit Resolution Notes" htmlFor="rep-notes" required>
+              <Textarea
+                id="rep-notes"
+                required
+                minLength={5}
+                value={resolveNotes}
+                onChange={(e) => setResolveNotes(e.target.value)}
+                placeholder="Document specific policy findings and follow-up obligations..."
+              />
+            </FormField>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setResolveTarget(null)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant={
+                  resolveAction === 'HIDE_CONTENT' || resolveAction === 'RESTRICT_ACCOUNT'
+                    ? 'danger'
+                    : 'primary'
+                }
+                loading={resolveReportMutation.isPending}
+              >
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                Execute Action
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Destructive Guardrail Confirm Dialog */}
+      <ConfirmDialog
+        open={Boolean(confirmDecision)}
+        onOpenChange={(o) => !o && setConfirmDecision(null)}
+        title={confirmDecision?.title}
+        description={confirmDecision?.desc}
+        confirmLabel="Confirm Action"
+        loading={challengeDecisionMutation.isPending || updateUserMutation.isPending}
+        onConfirm={() => {
+          if (!confirmDecision) return;
+          if (confirmDecision.kind === 'challenge-reject') {
+            challengeDecisionMutation.mutate({
+              challengeId: confirmDecision.challengeId,
+              action: 'REJECT',
+              reason: 'Rejected during moderation review.',
+            });
+          } else if (confirmDecision.kind === 'user-status') {
+            updateUserMutation.mutate({
+              userId: confirmDecision.userId,
+              payload: {
+                platformRole: confirmDecision.platformRole,
+                status: confirmDecision.nextStatus,
+              },
+            });
+          }
+        }}
+      />
     </div>
   );
 }

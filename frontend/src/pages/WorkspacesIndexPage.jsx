@@ -1,346 +1,287 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, FolderKanban, KeyRound, Plus, Users } from 'lucide-react';
+import { ArrowRight, Building2, FolderKanban, KeyRound, MailCheck } from 'lucide-react';
 import { api } from '@/lib/api/client';
-import { formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import {
   Badge,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  ProgressBar,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/overlay';
 import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { formatDate, humanizeToken } from '@/lib/formatters';
 
 export function WorkspacesIndexPage() {
-  const { toast } = useToast();
-  const qc = useQueryClient();
-
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
   const [inviteCode, setInviteCode] = useState('');
-  const [createTeamOpen, setCreateTeamOpen] = useState(false);
-  const [newTeamChallengeId, setNewTeamChallengeId] = useState('');
-  const [newTeamName, setNewTeamName] = useState('');
-  const [newTeamDesc, setNewTeamDesc] = useState('');
 
   const workspacesQuery = useQuery({
-    queryKey: ['users', 'me', 'workspaces'],
+    queryKey: ['workspaces', 'mine'],
     queryFn: () => api.get('/users/me/workspaces'),
   });
 
   const teamInvitesQuery = useQuery({
-    queryKey: ['users', 'me', 'team-invitations'],
+    queryKey: ['invitations', 'team'],
     queryFn: () => api.get('/users/me/team-invitations'),
   });
 
   const orgInvitesQuery = useQuery({
-    queryKey: ['users', 'me', 'org-invitations'],
+    queryKey: ['invitations', 'organization'],
     queryFn: () => api.get('/users/me/organization-invitations'),
   });
 
-  const appsQuery = useQuery({
-    queryKey: ['users', 'me', 'applications'],
-    queryFn: () => api.get('/users/me/applications'),
-  });
-
   const joinByCodeMutation = useMutation({
-    mutationFn: () => api.post(`/teams/join-by-code?code=${encodeURIComponent(inviteCode.trim())}`),
-    onSuccess: (team) => {
-      toast({ title: `Joined team ${team.name}`, variant: 'success' });
+    mutationFn: (code) => api.post(`/teams/join-by-code?code=${encodeURIComponent(code.trim())}`),
+    onSuccess: () => {
+      notify({ title: 'Joined team workspace', tone: 'success' });
       setInviteCode('');
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'workspaces'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['workspaces', 'mine'] });
     },
-    onError: (err) =>
-      toast({ title: 'Could not join team', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Invalid invite code', description: err.message, tone: 'danger' });
+    },
   });
 
   const acceptTeamInviteMutation = useMutation({
     mutationFn: ({ teamId, invitationId }) =>
       api.post(`/teams/${teamId}/invitations/${invitationId}/accept`),
     onSuccess: () => {
-      toast({ title: 'Joined team', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'team-invitations'] });
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'workspaces'] });
+      notify({ title: 'Team invitation accepted', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['invitations', 'team'] });
+      queryClient.invalidateQueries({ queryKey: ['workspaces', 'mine'] });
     },
-    onError: (err) =>
-      toast({ title: 'Accept failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Could not accept invitation', description: err.message, tone: 'danger' });
+    },
   });
 
-  const respondOrgInviteMutation = useMutation({
-    mutationFn: ({ invitationId, accept }) =>
-      api.post(`/organization-invitations/${invitationId}/${accept ? 'accept' : 'decline'}`),
-    onSuccess: () => {
-      toast({ title: 'Organization invitation updated', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'org-invitations'] });
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'organizations'] });
+  const orgInviteActionMutation = useMutation({
+    mutationFn: ({ invitationId, action }) =>
+      api.post(`/organization-invitations/${invitationId}/${action}`),
+    onSuccess: (_, vars) => {
+      notify({
+        title: vars.action === 'accept' ? 'Organization membership active' : 'Invitation declined',
+        tone: 'info',
+      });
+      queryClient.invalidateQueries({ queryKey: ['invitations', 'organization'] });
+      queryClient.invalidateQueries({ queryKey: ['organizations', 'mine'] });
     },
-    onError: (err) =>
-      toast({ title: 'Invitation failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Action failed', description: err.message, tone: 'danger' });
+    },
   });
 
-  const createTeamMutation = useMutation({
-    mutationFn: () =>
-      api.post('/teams', {
-        challengeId: newTeamChallengeId,
-        name: newTeamName,
-        description: newTeamDesc,
-      }),
-    onSuccess: () => {
-      toast({ title: 'Team & workspace created', variant: 'success' });
-      setCreateTeamOpen(false);
-      setNewTeamName('');
-      setNewTeamDesc('');
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'workspaces'] });
-    },
-    onError: (err) =>
-      toast({ title: 'Could not create team', description: err.message, variant: 'danger' }),
-  });
+  if (workspacesQuery.isLoading) {
+    return (
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={3} />
+      </div>
+    );
+  }
 
-  const acceptedChallenges = (appsQuery.data ?? []).filter((a) => a.status === 'ACCEPTED');
-  const workspaces = workspacesQuery.data ?? [];
-  const teamInvites = teamInvitesQuery.data ?? [];
-  const orgInvites = orgInvitesQuery.data ?? [];
+  if (workspacesQuery.isError) {
+    return (
+      <div className="synergia-container py-10">
+        <ErrorState
+          message={workspacesQuery.error?.message || 'Unable to load workspaces.'}
+          onRetry={() => workspacesQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  const workspaces = workspacesQuery.data || [];
+  const teamInvites = teamInvitesQuery.data || [];
+  const orgInvites = orgInvitesQuery.data || [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <div className="synergia-container py-10 space-y-8">
+      <header className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
             Team Workspaces &amp; Invitations
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Coordinate inside your private challenge workspaces, join teams by code, or accept
+          <p className="text-sm text-[var(--text-secondary)]">
+            Enter private execution workspaces, join an existing team by invite code, or respond to
             invitations.
           </p>
         </div>
 
-        <Dialog open={createTeamOpen} onOpenChange={setCreateTeamOpen}>
-          <DialogTrigger asChild>
-            <Button disabled={acceptedChallenges.length === 0}>
-              <Plus className="h-4 w-4" /> Create Team
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Form a Challenge Team</DialogTitle>
-            </DialogHeader>
-            <div className="mt-3 space-y-4">
-              <div>
-                <Label>Accepted Challenge</Label>
-                <Select value={newTeamChallengeId} onValueChange={setNewTeamChallengeId}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue placeholder="Choose accepted challenge" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {acceptedChallenges.map((a) => (
-                      <SelectItem key={a.challengeId} value={a.challengeId}>
-                        {a.challengeTitle}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="new-team-name">Team Name</Label>
-                <Input
-                  id="new-team-name"
-                  className="mt-1"
-                  value={newTeamName}
-                  onChange={(e) => setNewTeamName(e.target.value)}
-                />
-              </div>
-              <div>
-                <Label htmlFor="new-team-desc">Team Focus</Label>
-                <Textarea
-                  id="new-team-desc"
-                  rows={3}
-                  className="mt-1"
-                  value={newTeamDesc}
-                  onChange={(e) => setNewTeamDesc(e.target.value)}
-                />
-              </div>
-              <Button
-                className="w-full"
-                disabled={
-                  !newTeamChallengeId ||
-                  newTeamName.trim().length < 2 ||
-                  createTeamMutation.isPending
-                }
-                onClick={() => createTeamMutation.mutate()}
-              >
-                Create Team &amp; Workspace
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-      </div>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <KeyRound className="h-4 w-4 text-[var(--accent)]" /> Join a Team with Invite Code
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form
-            className="flex flex-wrap gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (inviteCode.trim()) joinByCodeMutation.mutate();
-            }}
-          >
+        <form
+          className="flex items-center gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!inviteCode.trim()) return;
+            joinByCodeMutation.mutate(inviteCode);
+          }}
+        >
+          <div className="relative">
+            <KeyRound
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]"
+              aria-hidden="true"
+            />
             <Input
-              aria-label="Team invite code"
-              placeholder="Paste invite code (e.g. SYN-CIVIC01)"
-              className="max-w-xs font-mono"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value)}
+              placeholder="Team code (e.g. SYN-...)"
+              aria-label="Team invite code"
+              className="pl-8 font-mono uppercase w-48 sm:w-56"
             />
-            <Button type="submit" disabled={!inviteCode.trim() || joinByCodeMutation.isPending}>
-              {joinByCodeMutation.isPending ? 'Joining…' : 'Join Team'}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+          </div>
+          <Button type="submit" size="sm" loading={joinByCodeMutation.isPending}>
+            Join Team
+          </Button>
+        </form>
+      </header>
 
-      {(teamInvites.length > 0 || orgInvites.length > 0) && (
-        <div className="grid gap-4 md:grid-cols-2">
+      {teamInvites.length > 0 || orgInvites.length > 0 ? (
+        <section className="grid gap-4 md:grid-cols-2">
           {teamInvites.map((inv) => (
-            <Card key={inv.invitationId} className="border-[var(--accent)]/50">
-              <CardContent className="pt-5 flex items-center justify-between gap-3">
-                <div>
-                  <Badge variant="accent">Team Invitation</Badge>
-                  <p className="mt-1.5 font-semibold text-sm text-[var(--text)]">{inv.teamName}</p>
-                  <p className="text-xs text-[var(--text-muted)]">
-                    {inv.challengeTitle} · Role: {inv.intendedRole} · Invited by{' '}
-                    {inv.inviterDisplayName}
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    acceptTeamInviteMutation.mutate({
-                      teamId: inv.teamId,
-                      invitationId: inv.invitationId,
-                    })
-                  }
-                >
-                  Accept
-                </Button>
-              </CardContent>
+            <Card key={inv.invitationId} className="p-5 space-y-3 border-[var(--accent-border)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
+                  <MailCheck className="h-4 w-4" aria-hidden="true" />
+                  Team Invitation
+                </span>
+                <Badge variant="outline">{humanizeToken(inv.intendedRole)}</Badge>
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                  {inv.teamName}
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {inv.challengeTitle} · Invited by {inv.inviterDisplayName}
+                </p>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                loading={acceptTeamInviteMutation.isPending}
+                onClick={() =>
+                  acceptTeamInviteMutation.mutate({
+                    teamId: inv.teamId,
+                    invitationId: inv.invitationId,
+                  })
+                }
+              >
+                Accept &amp; Enter Team
+              </Button>
             </Card>
           ))}
 
           {orgInvites.map((inv) => (
-            <Card key={inv.invitationId} className="border-[var(--accent)]/50">
-              <CardContent className="pt-5 flex items-center justify-between gap-3">
-                <div>
-                  <Badge variant="accent">Organization Invitation</Badge>
-                  <p className="mt-1.5 font-semibold text-sm text-[var(--text)]">
-                    {inv.resourceName}
-                  </p>
-                  <p className="text-xs text-[var(--text-muted)]">Role: {inv.intendedRole}</p>
-                </div>
-                <div className="flex gap-2">
-                  <Button
-                    size="sm"
-                    onClick={() =>
-                      respondOrgInviteMutation.mutate({
-                        invitationId: inv.invitationId,
-                        accept: true,
-                      })
-                    }
-                  >
-                    Accept
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() =>
-                      respondOrgInviteMutation.mutate({
-                        invitationId: inv.invitationId,
-                        accept: false,
-                      })
-                    }
-                  >
-                    Decline
-                  </Button>
-                </div>
-              </CardContent>
+            <Card key={inv.invitationId} className="p-5 space-y-3 border-[var(--accent-border)]">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)]">
+                  <Building2 className="h-4 w-4" aria-hidden="true" />
+                  Organization Invitation
+                </span>
+                <Badge variant="outline">{humanizeToken(inv.intendedRole)}</Badge>
+              </div>
+              <div>
+                <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                  {inv.resourceName}
+                </h2>
+                <p className="text-xs text-[var(--text-muted)]">
+                  Invited by {inv.inviterDisplayName} · Expires {formatDate(inv.expiresAt)}
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() =>
+                    orgInviteActionMutation.mutate({
+                      invitationId: inv.invitationId,
+                      action: 'accept',
+                    })
+                  }
+                >
+                  Accept Role
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    orgInviteActionMutation.mutate({
+                      invitationId: inv.invitationId,
+                      action: 'decline',
+                    })
+                  }
+                >
+                  Decline
+                </Button>
+              </div>
             </Card>
           ))}
-        </div>
-      )}
+        </section>
+      ) : null}
 
-      {workspacesQuery.isLoading ? (
-        <PageSkeleton cards={3} />
-      ) : workspacesQuery.isError ? (
-        <ErrorState message={workspacesQuery.error?.message || 'Unable to load workspaces.'} />
-      ) : workspaces.length === 0 ? (
+      {workspaces.length === 0 ? (
         <EmptyState
-          title="No active workspaces"
-          description="When an organization accepts your application or you join a team, your workspace appears here."
+          icon={<FolderKanban className="h-5 w-5" aria-hidden="true" />}
+          title="No workspaces yet"
+          description="Apply to an open challenge or enter a team invite code above to collaborate in a private workspace."
           action={
             <Button asChild>
-              <Link to="/challenges">Explore Challenges</Link>
+              <Link to="/challenges">Browse Open Challenges</Link>
             </Button>
           }
         />
       ) : (
-        <div className="grid gap-5 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {workspaces.map((ws) => (
-            <Card key={ws.workspaceId} className="flex flex-col justify-between">
-              <CardContent className="pt-5 space-y-3">
+            <Card
+              key={ws.workspaceId}
+              variant="interactive"
+              className="flex flex-col justify-between"
+            >
+              <CardHeader>
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant={statusToBadgeVariant(ws.status)}>{ws.status}</Badge>
-                  <span className="text-xs font-semibold text-[var(--accent)]">
-                    {ws.overallProgressPercent}% complete
-                  </span>
+                  <Badge variant="outline">{humanizeToken(ws.myRole)}</Badge>
                 </div>
-                <div>
-                  <h2 className="text-lg font-semibold text-[var(--text)] flex items-center gap-2">
-                    <FolderKanban className="h-4 w-4 text-[var(--accent)] shrink-0" />
-                    <Link
-                      to={`/workspaces/${ws.workspaceId}`}
-                      className="hover:text-[var(--accent)]"
-                    >
-                      {ws.title}
-                    </Link>
-                  </h2>
-                  <p className="mt-1 text-xs text-[var(--text-muted)]">{ws.challengeTitle}</p>
+                <CardTitle className="pt-2">{ws.title}</CardTitle>
+                <p className="text-xs text-[var(--text-muted)]">
+                  {ws.teamName} ·{' '}
+                  <Link
+                    to={`/challenges/${ws.challengeSlug}`}
+                    className="hover:text-[var(--accent)] hover:underline"
+                  >
+                    {ws.challengeTitle}
+                  </Link>
+                </p>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="space-y-1.5">
+                  <div className="flex justify-between text-xs text-[var(--text-muted)] tnum">
+                    <span>
+                      {ws.openTaskCount} open task{ws.openTaskCount === 1 ? '' : 's'}
+                    </span>
+                    <span>{ws.overallProgressPercent}% complete</span>
+                  </div>
+                  <ProgressBar value={ws.overallProgressPercent} label={`${ws.title} progress`} />
                 </div>
-                <div className="h-2 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
-                  <div
-                    className="h-full bg-[var(--accent)] transition-all"
-                    style={{ width: `${Math.min(100, ws.overallProgressPercent || 0)}%` }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-xs text-[var(--text-muted)] pt-1">
-                  <span className="inline-flex items-center gap-1">
-                    <Users className="h-3.5 w-3.5" /> {ws.teamName} (
-                    {ws.myRole?.replaceAll('_', ' ')})
-                  </span>
-                  <span>Updated {formatDate(ws.updatedAt)}</span>
-                </div>
-                <Button className="w-full" size="sm" asChild>
+
+                {ws.nextMilestoneTitle ? (
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Next milestone: <strong className="font-medium">{ws.nextMilestoneTitle}</strong>
+                    {ws.nextMilestoneDueAt ? ` (${formatDate(ws.nextMilestoneDueAt)})` : ''}
+                  </p>
+                ) : null}
+
+                <Button asChild size="sm" className="w-full">
                   <Link to={`/workspaces/${ws.workspaceId}`}>
-                    Open Workspace <ArrowRight className="h-3.5 w-3.5" />
+                    Open Workspace
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
                 </Button>
               </CardContent>

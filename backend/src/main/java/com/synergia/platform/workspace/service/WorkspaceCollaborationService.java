@@ -149,16 +149,23 @@ public class WorkspaceCollaborationService {
             workspaces.stream().map(Workspace::getTeamId).distinct().toList()
         ).stream().collect(Collectors.toMap(Team::getId, Function.identity()));
 
+        List<UUID> workspaceIds = workspaces.stream().map(Workspace::getId).toList();
+        Map<UUID, List<Task>> tasksByWs = taskRepository.findByWorkspaceIdInOrderByDueAtAsc(workspaceIds)
+            .stream().collect(Collectors.groupingBy(Task::getWorkspaceId));
+        Map<UUID, List<Milestone>> milestonesByWs = milestoneRepository
+            .findByWorkspaceIdInOrderBySortOrderAscCreatedAtAsc(workspaceIds)
+            .stream().collect(Collectors.groupingBy(Milestone::getWorkspaceId));
+
         List<MyWorkspaceSummaryResponse> out = new ArrayList<>();
         for (Workspace w : workspaces) {
             Challenge c = challenges.get(w.getChallengeId());
             Team t = teams.get(w.getTeamId());
-            List<Task> tasks = taskRepository.findByWorkspaceIdOrderByCreatedAtDesc(w.getId());
+            List<Task> tasks = tasksByWs.getOrDefault(w.getId(), List.of());
             long activeTasks = tasks.stream().filter(tk -> !"CANCELLED".equals(tk.getStatus())).count();
             long doneTasks = tasks.stream().filter(tk -> "DONE".equals(tk.getStatus())).count();
             long openTasks = tasks.stream().filter(tk -> !Set.of("DONE", "CANCELLED").contains(tk.getStatus())).count();
             int pct = activeTasks == 0 ? 0 : (int) Math.round((doneTasks * 100.0) / activeTasks);
-            Milestone nextMs = milestoneRepository.findByWorkspaceIdOrderBySortOrderAscCreatedAtAsc(w.getId()).stream()
+            Milestone nextMs = milestonesByWs.getOrDefault(w.getId(), List.of()).stream()
                 .filter(m -> !"COMPLETED".equals(m.getStatus()) && !"ARCHIVED".equals(m.getStatus()))
                 .findFirst().orElse(null);
 

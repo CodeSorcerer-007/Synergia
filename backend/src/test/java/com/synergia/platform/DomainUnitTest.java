@@ -16,6 +16,9 @@ import com.synergia.platform.common.security.RateLimiterService;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.common.security.TokenHashUtil;
 import com.synergia.platform.common.validation.UrlValidator;
+import com.synergia.platform.notification.domain.Notification;
+import com.synergia.platform.notification.repository.NotificationRepository;
+import com.synergia.platform.notification.service.NotificationService;
 import com.synergia.platform.organization.repository.OrganizationRepository;
 import com.synergia.platform.organization.service.OrganizationService;
 import com.synergia.platform.user.domain.Skill;
@@ -23,9 +26,12 @@ import com.synergia.platform.user.repository.SkillRepository;
 import com.synergia.platform.user.repository.UserProfileRepository;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
 
 class DomainUnitTest {
 
@@ -136,5 +142,28 @@ class DomainUnitTest {
         assertThrows(InvalidStateTransitionException.class, () ->
             service.close(challengeId, admin, new ChallengeStatusActionRequest("Close", false))
         );
+    }
+
+    @Test
+    void notificationServiceRoutesUnreadOnlyQueryCorrectly() {
+        NotificationRepository repo = mock();
+        UUID userId = UUID.randomUUID();
+        Notification n = new Notification(
+            UUID.randomUUID(), userId, "SYSTEM", "Unread item", "Body text", "/dashboard", Map.of()
+        );
+        when(repo.findByRecipientIdAndReadAtIsNullOrderByCreatedAtDesc(eq(userId), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(n)));
+        when(repo.findByRecipientIdOrderByCreatedAtDesc(eq(userId), any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(n)));
+        when(repo.countByRecipientIdAndReadAtIsNull(userId)).thenReturn(1L);
+
+        NotificationService service = new NotificationService(repo, mock(), mock(), mock(), mock());
+        var unreadFeed = service.listForUser(userId, true, 0, 10);
+        assertEquals(1, unreadFeed.unreadCount());
+        assertEquals(1, unreadFeed.notifications().content().size());
+        verify(repo).findByRecipientIdAndReadAtIsNullOrderByCreatedAtDesc(eq(userId), any(Pageable.class));
+
+        service.listForUser(userId, false, 0, 10);
+        verify(repo).findByRecipientIdOrderByCreatedAtDesc(eq(userId), any(Pageable.class));
     }
 }

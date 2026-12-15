@@ -378,7 +378,8 @@ public class SubmissionAndEvaluationService {
         auditService.record("SUBMISSION_EVALUATED", "SUBMISSION", submissionId,
             Map.of("evaluationId", evalId.toString(), "weightedScore", weightedTotal.toString()));
 
-        return mapEvaluation(evaluation, criterionMap, scoreEntities);
+        return mapEvaluation(evaluation, criterionMap, scoreEntities,
+            Map.of(actor.userId(), profileRepository.findById(actor.userId()).orElse(null)));
     }
 
     @Transactional
@@ -497,22 +498,20 @@ public class SubmissionAndEvaluationService {
             .toList();
 
         List<Evaluation> allEvals = evaluationRepository.findBySubmissionIdOrderByCreatedAtDesc(s.getId());
+        boolean isTeamNonEvaluator = ch.isBlindEvaluation() && workspaceRepository.findById(s.getWorkspaceId())
+            .map(ws -> teamMemberRepository
+                .findByTeamIdAndUserIdAndStatus(ws.getTeamId(), viewer.userId(), "ACTIVE")
+                .map(tm -> !"EVALUATOR".equals(tm.getRole()))
+                .orElse(false))
+            .orElse(false);
+
         List<Evaluation> visibleEvals = allEvals.stream()
             .filter(e -> {
                 if (isOrgManager || viewer.isAdmin() || e.getEvaluatorId().equals(viewer.userId())) {
                     return true;
                 }
                 if (ch.isBlindEvaluation()) {
-                    // In blind mode, other evaluators cannot see peers; team sees only when feedback is released
-                    boolean isTeamContributor = teamMemberRepository
-                        .findByTeamIdAndUserIdAndStatus(
-                            workspaceRepository.findById(s.getWorkspaceId()).map(Workspace::getTeamId).orElse(UUID.randomUUID()),
-                            viewer.userId(),
-                            "ACTIVE"
-                        )
-                        .map(tm -> !"EVALUATOR".equals(tm.getRole()))
-                        .orElse(false);
-                    return isTeamContributor && e.isFeedbackReleased();
+                    return isTeamNonEvaluator && e.isFeedbackReleased();
                 }
                 return e.isFeedbackReleased() || "FINALIZED".equals(s.getStatus());
             })
@@ -523,9 +522,13 @@ public class SubmissionAndEvaluationService {
         Map<UUID, List<EvaluationScore>> scoresByEval = visibleEvals.isEmpty() ? Map.of() :
             scoreRepository.findByEvaluationIdIn(visibleEvals.stream().map(Evaluation::getId).toList())
                 .stream().collect(Collectors.groupingBy(EvaluationScore::getEvaluationId));
+        List<UUID> evaluatorIds = visibleEvals.stream().map(Evaluation::getEvaluatorId).distinct().toList();
+        Map<UUID, UserProfile> evaluatorProfiles = evaluatorIds.isEmpty() ? Map.of() :
+            profileRepository.findByUserIdIn(evaluatorIds).stream()
+                .collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
 
         List<EvaluationDto> evalDtos = visibleEvals.stream()
-            .map(e -> mapEvaluation(e, criterionMap, scoresByEval.getOrDefault(e.getId(), List.of())))
+            .map(e -> mapEvaluation(e, criterionMap, scoresByEval.getOrDefault(e.getId(), List.of()), evaluatorProfiles))
             .toList();
 
         BigDecimal avgScore = null;
@@ -561,9 +564,10 @@ public class SubmissionAndEvaluationService {
     private EvaluationDto mapEvaluation(
         Evaluation e,
         Map<UUID, EvaluationCriterion> criterionMap,
-        List<EvaluationScore> scores
+        List<EvaluationScore> scores,
+        Map<UUID, UserProfile> evaluatorProfiles
     ) {
-        UserProfile p = profileRepository.findById(e.getEvaluatorId()).orElse(null);
+        UserProfile p = evaluatorProfiles.get(e.getEvaluatorId());
         List<CriterionScoreDto> scoreDtos = scores.stream().map(sc -> {
             EvaluationCriterion c = criterionMap.get(sc.getCriterionId());
             return new CriterionScoreDto(

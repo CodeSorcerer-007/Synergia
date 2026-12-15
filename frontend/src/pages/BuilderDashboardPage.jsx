@@ -1,20 +1,32 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, CheckCircle2, ClipboardList, FolderKanban, Sparkles } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  Bell,
+  Building2,
+  CheckCircle2,
+  ClipboardList,
+  FolderKanban,
+  MessageSquare,
+  Sparkles,
+} from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/app/providers/AuthProvider';
-import { formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Label, Textarea } from '@/components/ui/input';
+import { Input } from '@/components/ui/input';
 import {
+  Avatar,
   Badge,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  ProgressBar,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
+import { ConfirmDialog } from '@/components/ui/overlay';
 import {
   EmptyState,
   ErrorState,
@@ -22,334 +34,497 @@ import {
   PageSkeleton,
   useToast,
 } from '@/components/feedback/Feedback';
+import { formatDate, humanizeToken } from '@/lib/formatters';
 
 export function BuilderDashboardPage() {
   const { user } = useAuth();
-  const dashQuery = useQuery({
-    queryKey: ['dashboard', 'builder'],
+  const dashboardQuery = useQuery({
+    queryKey: ['builder', 'dashboard'],
     queryFn: () => api.get('/users/me/dashboard'),
   });
 
-  if (dashQuery.isLoading) {
+  const myOrgsQuery = useQuery({
+    queryKey: ['organizations', 'mine'],
+    queryFn: () => api.get('/users/me/organizations'),
+  });
+
+  if (dashboardQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <PageSkeleton cards={4} />
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={4} />
       </div>
     );
   }
 
-  if (dashQuery.isError) {
+  if (dashboardQuery.isError || !dashboardQuery.data) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="synergia-container py-10">
         <ErrorState
-          message={dashQuery.error?.message || 'Unable to load dashboard.'}
-          onRetry={() => dashQuery.refetch()}
+          message={dashboardQuery.error?.message || 'Unable to load dashboard.'}
+          onRetry={() => dashboardQuery.refetch()}
         />
       </div>
     );
   }
 
-  const d = dashQuery.data;
-  const completion = d.profile?.profileCompletion?.completionPercent ?? 0;
+  const d = dashboardQuery.data;
+  const profile = d.profile;
+  const completionPct = profile?.profileCompletion?.completionPercent || 0;
+  const orgs = myOrgsQuery.data || [];
+  const clarifyingApps = (d.applications || []).filter(
+    (a) => a.status === 'CLARIFICATION_REQUESTED'
+  );
+  const blockedOrUrgentTasks = (d.assignedTasks || []).filter(
+    (t) => t.status === 'BLOCKED' || t.priority === 'URGENT' || t.priority === 'HIGH'
+  );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
-            Welcome back, {user?.displayName || d.profile?.displayName}
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Track assigned workspace tasks, active challenge applications, and deterministic skill
-            matches.
-          </p>
+    <div className="synergia-container py-10 space-y-8">
+      {/* Header Bar */}
+      <header className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          <Avatar
+            size="lg"
+            src={profile?.avatarUrl}
+            name={profile?.displayName || user?.displayName}
+          />
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+                {profile?.displayName || user?.displayName}
+              </h1>
+              {profile?.availability ? (
+                <Badge variant={statusToBadgeVariant(profile.availability)}>
+                  {humanizeToken(profile.availability)}
+                </Badge>
+              ) : null}
+            </div>
+            <p className="text-sm text-[var(--text-secondary)]">
+              {profile?.headline ||
+                'Complete your builder headline and skills to unlock deterministic challenge matching.'}
+            </p>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/challenges">Browse Challenges</Link>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm">
+            <Link to="/settings/profile">Profile Settings</Link>
           </Button>
-          <Button size="sm" asChild>
-            <Link to="/organizations/new">Create Organization</Link>
+          <Button asChild size="sm">
+            <Link to="/challenges">Explore Challenges</Link>
           </Button>
         </div>
-      </div>
+      </header>
 
-      {completion < 100 && (
-        <InlineAlert
-          tone="info"
-          title={`Profile completion: ${completion}%`}
-          description="Complete your skills, weekly availability, and headline to unlock accurate deterministic challenge matching."
-          action={
-            <Button size="sm" variant="outline" asChild>
-              <Link to="/settings/profile">Complete Profile</Link>
-            </Button>
-          }
-        />
-      )}
+      {/* Priority Attention Queue */}
+      {clarifyingApps.length > 0 ||
+      blockedOrUrgentTasks.length > 0 ||
+      d.unreadNotifications > 0 ||
+      completionPct < 100 ? (
+        <section aria-label="Needs your attention" className="grid gap-3 md:grid-cols-2">
+          {clarifyingApps.map((app) => (
+            <InlineAlert
+              key={app.id}
+              tone="warning"
+              title={`Clarification requested on "${app.challengeTitle}"`}
+              description={app.clarificationPrompt}
+              action={
+                <Button asChild size="xs">
+                  <Link to="/applications">Reply</Link>
+                </Button>
+              }
+            />
+          ))}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium text-[var(--text-muted)]">Active Workspaces</p>
-            <p className="mt-1 text-2xl font-bold text-[var(--text)]">
-              {d.workspaces?.length ?? 0}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium text-[var(--text-muted)]">Open Assigned Tasks</p>
-            <p className="mt-1 text-2xl font-bold text-[var(--text)]">
-              {d.assignedTasks?.length ?? 0}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium text-[var(--text-muted)]">Applications Submitted</p>
-            <p className="mt-1 text-2xl font-bold text-[var(--text)]">
-              {d.applications?.length ?? 0}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-5">
-            <p className="text-xs font-medium text-[var(--text-muted)]">Unread Notifications</p>
-            <p className="mt-1 text-2xl font-bold text-[var(--accent)]">
-              {d.unreadNotifications ?? 0}
-            </p>
-          </CardContent>
-        </Card>
-      </div>
+          {d.unreadNotifications > 0 ? (
+            <InlineAlert
+              tone="info"
+              title={`${d.unreadNotifications} unread notification${d.unreadNotifications === 1 ? '' : 's'}`}
+              description="Workspace updates, clarification requests, and review activity."
+              action={
+                <Button asChild size="xs" variant="outline">
+                  <Link to="/notifications">
+                    <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+                    Open Inbox
+                  </Link>
+                </Button>
+              }
+            />
+          ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <FolderKanban className="h-4 w-4 text-[var(--accent)]" /> Your Workspaces
-            </CardTitle>
-            <Link
-              to="/workspaces"
-              className="text-xs font-medium text-[var(--accent)] hover:underline"
-            >
-              All workspaces
-            </Link>
-          </CardHeader>
-          <CardContent>
-            {!d.workspaces?.length ? (
+          {completionPct < 100 ? (
+            <Card className="p-4 flex flex-col justify-between gap-2 md:col-span-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[var(--text-primary)]">
+                  Builder profile completion
+                </span>
+                <span className="font-mono font-semibold text-[var(--accent)] tnum">
+                  {completionPct}%
+                </span>
+              </div>
+              <ProgressBar value={completionPct} label="Profile completion" />
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                <span>
+                  Adding verified skills and weekly hours improves challenge matching accuracy.
+                </span>
+                <Link
+                  to="/settings/profile"
+                  className="font-medium text-[var(--accent)] hover:underline"
+                >
+                  Finish setup
+                </Link>
+              </div>
+            </Card>
+          ) : null}
+        </section>
+      ) : null}
+
+      {/* Main Layout */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Active Workspaces + Assigned Tasks */}
+        <div className="lg:col-span-7 space-y-6">
+          <section className="space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <FolderKanban className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <h2 className="text-lg font-semibold text-[var(--text-primary)]">
+                  Active Workspaces
+                </h2>
+              </div>
+              <Link
+                to="/workspaces"
+                className="text-xs font-medium text-[var(--accent)] hover:underline"
+              >
+                View all ({d.workspaces?.length || 0})
+              </Link>
+            </div>
+
+            {d.workspaces?.length ? (
+              <div className="space-y-3">
+                {d.workspaces.map((ws) => (
+                  <Card key={ws.workspaceId} variant="interactive" className="p-4 space-y-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <Badge variant={statusToBadgeVariant(ws.status)}>{ws.status}</Badge>
+                          <Badge variant="outline">{humanizeToken(ws.myRole)}</Badge>
+                        </div>
+                        <h3 className="text-base font-semibold text-[var(--text-primary)] pt-1">
+                          {ws.title}
+                        </h3>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          {ws.teamName} · {ws.challengeTitle}
+                        </p>
+                      </div>
+                      <Button asChild size="sm">
+                        <Link to={`/workspaces/${ws.workspaceId}`}>Open Workspace</Link>
+                      </Button>
+                    </div>
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-xs text-[var(--text-muted)] tnum">
+                        <span>
+                          {ws.openTaskCount} open task{ws.openTaskCount === 1 ? '' : 's'}
+                        </span>
+                        <span>{ws.overallProgressPercent}% milestone progress</span>
+                      </div>
+                      <ProgressBar value={ws.overallProgressPercent} label={ws.title} />
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            ) : (
               <EmptyState
-                title="No workspaces yet"
-                description="Apply to an open challenge or join an accepted team via invite code."
+                title="No active workspaces yet"
+                description="Once an organization accepts your application or you join a team via invite code, your workspace appears here."
                 action={
-                  <Button size="sm" asChild>
-                    <Link to="/workspaces">Manage Teams &amp; Invites</Link>
+                  <Button asChild size="sm" variant="outline">
+                    <Link to="/challenges">Discover Challenges</Link>
                   </Button>
                 }
               />
-            ) : (
-              <div className="space-y-3">
-                {d.workspaces.map((ws) => (
-                  <Link
-                    key={ws.workspaceId}
-                    to={`/workspaces/${ws.workspaceId}`}
-                    className="block rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3.5 transition-colors hover:border-[var(--accent)]"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-sm text-[var(--text)]">{ws.title}</span>
-                      <Badge variant="accent">{ws.overallProgressPercent}%</Badge>
-                    </div>
-                    <p className="mt-1 text-xs text-[var(--text-muted)]">{ws.challengeTitle}</p>
-                    <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-muted)]">
-                      <span>Role: {ws.myRole?.replaceAll('_', ' ')}</span>
-                      <span>{ws.openTaskCount} open tasks</span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
             )}
-          </CardContent>
-        </Card>
+          </section>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <ClipboardList className="h-4 w-4 text-[var(--accent)]" /> Assigned Tasks
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {!d.assignedTasks?.length ? (
-              <p className="text-sm text-[var(--text-muted)]">
-                No tasks currently assigned to you.
-              </p>
+          {/* Assigned Tasks */}
+          <section className="space-y-3">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+              <h2 className="text-lg font-semibold text-[var(--text-primary)]">Assigned Tasks</h2>
+            </div>
+
+            {d.assignedTasks?.length ? (
+              <Card>
+                <div className="divide-y divide-[var(--border-hairline)]">
+                  {d.assignedTasks.slice(0, 6).map((t) => (
+                    <div
+                      key={t.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <Link
+                          to={`/workspaces/${t.workspaceId}?tab=plan`}
+                          className="font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                        >
+                          {t.title}
+                        </Link>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          {t.milestoneTitle || 'Unassigned milestone'}
+                          {t.dueAt ? ` · Due ${formatDate(t.dueAt)}` : ''}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Badge variant={statusToBadgeVariant(t.priority)}>{t.priority}</Badge>
+                        <Badge variant={statusToBadgeVariant(t.status)}>
+                          {humanizeToken(t.status)}
+                        </Badge>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
             ) : (
-              <div className="space-y-2.5">
-                {d.assignedTasks.slice(0, 6).map((t) => (
-                  <Link
-                    key={t.id}
-                    to={`/workspaces/${t.workspaceId}?tab=plan`}
-                    className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3 hover:border-[var(--border-strong)]"
+              <p className="text-sm text-[var(--text-muted)]">
+                No open tasks currently assigned to you.
+              </p>
+            )}
+          </section>
+        </div>
+
+        {/* Right Rail: Applications, Organizations, Recommendations */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* Applications Summary */}
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <div className="flex items-center gap-2">
+                <ClipboardList className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <CardTitle>Recent Applications</CardTitle>
+              </div>
+              <Link
+                to="/applications"
+                className="text-xs font-medium text-[var(--accent)] hover:underline"
+              >
+                Manage ({d.applications?.length || 0})
+              </Link>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {d.applications?.length ? (
+                d.applications.slice(0, 4).map((app) => (
+                  <div
+                    key={app.id}
+                    className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-2.5 last:border-b-0 last:pb-0 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-medium text-[var(--text)]">{t.title}</p>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {t.priority} · {t.milestoneTitle || 'Unassigned milestone'}
-                      </p>
+                      <Link
+                        to={`/challenges/${app.challengeSlug}`}
+                        className="block truncate font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                      >
+                        {app.challengeTitle}
+                      </Link>
+                      <span className="text-[var(--text-muted)]">{formatDate(app.createdAt)}</span>
                     </div>
-                    <Badge variant={statusToBadgeVariant(t.status)}>
-                      {t.status?.replaceAll('_', ' ')}
+                    <Badge variant={statusToBadgeVariant(app.status)}>
+                      {humanizeToken(app.status)}
                     </Badge>
+                  </div>
+                ))
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">
+                  No challenge applications submitted yet.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Organizations Console Shortcuts */}
+          {orgs.length > 0 ? (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                  <CardTitle>Your Organizations</CardTitle>
+                </div>
+                <Link
+                  to="/organizations/new"
+                  className="text-xs font-medium text-[var(--accent)] hover:underline"
+                >
+                  New Org
+                </Link>
+              </CardHeader>
+              <CardContent className="space-y-2">
+                {orgs.map((o) => (
+                  <Link
+                    key={o.organizationId}
+                    to={`/org/${o.slug}`}
+                    className="flex items-center justify-between rounded-[var(--radius-md)] border border-[var(--border-hairline)] px-3 py-2 text-xs hover:bg-[var(--bg-subtle)]"
+                  >
+                    <span className="font-medium text-[var(--text-primary)]">{o.name}</span>
+                    <Badge variant="outline">{humanizeToken(o.myRole)}</Badge>
                   </Link>
                 ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+              </CardContent>
+            </Card>
+          ) : null}
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Sparkles className="h-4 w-4 text-[var(--accent)]" /> Recommended Challenges for Your
-              Profile
-            </CardTitle>
-            <p className="mt-0.5 text-xs text-[var(--text-muted)]">
-              Transparent deterministic match scores computed from skill overlap, domain interests,
-              availability, and experience level.
-            </p>
-          </div>
-          <Link
-            to="/applications"
-            className="text-xs font-medium text-[var(--accent)] hover:underline"
-          >
-            View My Applications
-          </Link>
-        </CardHeader>
-        <CardContent>
-          {!d.recommendations?.length ? (
-            <p className="text-sm text-[var(--text-muted)]">
-              {d.profile?.matchingOptOut
-                ? 'Recommendations paused because matching opt-out is enabled in your profile settings.'
-                : 'Add skills in Profile Settings to see ranked challenge recommendations.'}
-            </p>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-3">
-              {d.recommendations.map((rec) => (
-                <div
-                  key={rec.challengeId}
-                  className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-4 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <Badge variant="accent">{rec.matchScore}% match</Badge>
-                      <span className="text-xs text-[var(--text-muted)]">{rec.categoryName}</span>
-                    </div>
-                    <h3 className="mt-2 font-semibold text-sm text-[var(--text)]">
-                      <Link to={`/challenges/${rec.slug}`} className="hover:text-[var(--accent)]">
+          {/* Deterministic Challenge Recommendations */}
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <CardTitle>Deterministic Matches</CardTitle>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {profile?.matchingOptOut ? (
+                <p className="text-xs text-[var(--text-muted)]">
+                  Challenge matching is paused per your privacy preferences. Enable it in{' '}
+                  <Link to="/settings/profile" className="text-[var(--accent)] hover:underline">
+                    Profile Settings
+                  </Link>
+                  .
+                </p>
+              ) : d.recommendations?.length ? (
+                d.recommendations.slice(0, 4).map((rec) => (
+                  <div
+                    key={rec.challengeId}
+                    className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-3 space-y-1.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        to={`/challenges/${rec.slug}`}
+                        className="text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                      >
                         {rec.title}
                       </Link>
-                    </h3>
-                    <ul className="mt-2 space-y-1 text-xs text-[var(--text-muted)]">
-                      {rec.reasons?.map((reason, idx) => (
-                        <li key={idx} className="flex items-start gap-1">
-                          <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-[var(--success)]" />
-                          <span>{reason}</span>
-                        </li>
-                      ))}
-                    </ul>
+                      <Badge variant="accent" className="tnum">
+                        {rec.matchScore} pts
+                      </Badge>
+                    </div>
+                    {rec.reasons?.length ? (
+                      <p className="text-[11px] text-[var(--text-secondary)]">
+                        {rec.reasons.slice(0, 2).join(' · ')}
+                      </p>
+                    ) : null}
                   </div>
-                  <Link
-                    to={`/challenges/${rec.slug}`}
-                    className="mt-3 inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
-                  >
-                    Inspect challenge <ArrowRight className="h-3 w-3" />
-                  </Link>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+                ))
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">
+                  Add skills to your builder profile to see deterministic recommendations.
+                </p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
 
-export function MyApplicationsPage() {
-  const { toast } = useToast();
-  const qc = useQueryClient();
-  const [replyText, setReplyText] = useState({});
+export function ApplicationsPage() {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const [responses, setResponses] = useState({});
+  const [withdrawTarget, setWithdrawTarget] = useState(null);
 
   const appsQuery = useQuery({
-    queryKey: ['users', 'me', 'applications'],
+    queryKey: ['applications', 'mine'],
     queryFn: () => api.get('/users/me/applications'),
-  });
-
-  const withdrawMutation = useMutation({
-    mutationFn: (id) => api.post(`/applications/${id}/withdraw`),
-    onSuccess: () => {
-      toast({ title: 'Application withdrawn', variant: 'info' });
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'applications'] });
-    },
-    onError: (err) =>
-      toast({ title: 'Withdraw failed', description: err.message, variant: 'danger' }),
   });
 
   const respondMutation = useMutation({
     mutationFn: ({ id, response }) =>
       api.post(`/applications/${id}/respond-clarification`, { response }),
-    onSuccess: (_, vars) => {
-      toast({ title: 'Clarification response sent', variant: 'success' });
-      setReplyText((prev) => ({ ...prev, [vars.id]: '' }));
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'applications'] });
+    onSuccess: () => {
+      notify({ title: 'Clarification sent', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['applications', 'mine'] });
+      queryClient.invalidateQueries({ queryKey: ['builder', 'dashboard'] });
     },
-    onError: (err) =>
-      toast({ title: 'Response failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Could not send response', description: err.message, tone: 'danger' });
+    },
   });
 
-  const apps = appsQuery.data ?? [];
+  const withdrawMutation = useMutation({
+    mutationFn: (id) => api.post(`/applications/${id}/withdraw`),
+    onSuccess: () => {
+      notify({ title: 'Application withdrawn', tone: 'info' });
+      setWithdrawTarget(null);
+      queryClient.invalidateQueries({ queryKey: ['applications', 'mine'] });
+    },
+    onError: (err) => {
+      notify({ title: 'Withdrawal failed', description: err.message, tone: 'danger' });
+    },
+  });
+
+  if (appsQuery.isLoading) {
+    return (
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={3} />
+      </div>
+    );
+  }
+
+  if (appsQuery.isError) {
+    return (
+      <div className="synergia-container py-10">
+        <ErrorState
+          message={appsQuery.error?.message || 'Unable to load applications.'}
+          onRetry={() => appsQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  const apps = appsQuery.data || [];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
-          My Challenge Applications
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-muted)]">
-          Follow reviewer updates, answer clarification questions, or jump directly into accepted
-          workspaces.
-        </p>
-      </div>
+    <div className="synergia-container py-10 space-y-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[var(--border-hairline)] pb-6">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            My Challenge Applications
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Track status progression, respond to organization clarification prompts, and enter
+            assigned workspaces.
+          </p>
+        </div>
+        <Button asChild size="sm" variant="outline">
+          <Link to="/challenges">Discover Challenges</Link>
+        </Button>
+      </header>
 
-      {appsQuery.isLoading ? (
-        <PageSkeleton cards={3} />
-      ) : appsQuery.isError ? (
-        <ErrorState message={appsQuery.error?.message || 'Unable to load applications.'} />
-      ) : apps.length === 0 ? (
+      {apps.length === 0 ? (
         <EmptyState
           title="No applications submitted yet"
-          description="Find an active challenge that fits your skills and submit a clear proposal."
+          description="Browse open challenges to submit your motivation, proposed engineering contribution, and availability."
           action={
             <Button asChild>
-              <Link to="/challenges">Explore Challenges</Link>
+              <Link to="/challenges">Browse Challenges</Link>
             </Button>
           }
         />
       ) : (
         <div className="space-y-4">
-          {apps.map((app) => (
-            <Card key={app.id}>
-              <CardContent className="pt-5 space-y-3">
+          {apps.map((app) => {
+            const canWithdraw = [
+              'SUBMITTED',
+              'UNDER_REVIEW',
+              'SHORTLISTED',
+              'CLARIFICATION_REQUESTED',
+            ].includes(app.status);
+            return (
+              <Card key={app.id} className="p-5 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
+                  <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={statusToBadgeVariant(app.status)}>
-                        {app.status?.replaceAll('_', ' ')}
+                        {humanizeToken(app.status)}
                       </Badge>
                       <span className="text-xs text-[var(--text-muted)]">
-                        Applied {formatDate(app.createdAt)}
+                        Submitted {formatDate(app.createdAt)}
                       </span>
                     </div>
-                    <h2 className="mt-2 text-lg font-semibold text-[var(--text)]">
+                    <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                       <Link
                         to={`/challenges/${app.challengeSlug}`}
                         className="hover:text-[var(--accent)]"
@@ -359,82 +534,124 @@ export function MyApplicationsPage() {
                     </h2>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    {app.assignedWorkspaceId && (
-                      <Button size="sm" asChild>
-                        <Link to={`/workspaces/${app.assignedWorkspaceId}`}>Open Workspace</Link>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {app.assignedWorkspaceId ? (
+                      <Button asChild size="sm">
+                        <Link to={`/workspaces/${app.assignedWorkspaceId}`}>
+                          Open Workspace
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
                       </Button>
-                    )}
-                    {[
-                      'SUBMITTED',
-                      'UNDER_REVIEW',
-                      'SHORTLISTED',
-                      'CLARIFICATION_REQUESTED',
-                    ].includes(app.status) && (
+                    ) : null}
+                    {canWithdraw ? (
                       <Button
+                        type="button"
+                        variant="ghost"
                         size="sm"
-                        variant="outline"
-                        disabled={withdrawMutation.isPending}
-                        onClick={() => withdrawMutation.mutate(app.id)}
+                        onClick={() => setWithdrawTarget(app)}
                       >
                         Withdraw
                       </Button>
-                    )}
+                    ) : null}
                   </div>
                 </div>
 
-                <p className="text-sm text-[var(--text-muted)]">{app.proposedContribution}</p>
-
-                {app.clarificationPrompt && (
-                  <div className="rounded-[var(--radius-sm)] border border-[var(--warning)]/40 bg-[var(--surface-muted)] p-3.5 space-y-2">
-                    <p className="text-xs font-semibold text-[var(--text)]">
-                      Reviewer Clarification Question:
+                <div className="grid gap-4 md:grid-cols-2 text-xs text-[var(--text-secondary)]">
+                  <div>
+                    <p className="font-semibold text-[var(--text-primary)] mb-1">Motivation</p>
+                    <p className="leading-relaxed">{app.motivation}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold text-[var(--text-primary)] mb-1">
+                      Proposed Contribution
                     </p>
-                    <p className="text-sm text-[var(--text)]">{app.clarificationPrompt}</p>
+                    <p className="leading-relaxed">{app.proposedContribution}</p>
+                  </div>
+                </div>
+
+                {app.clarificationPrompt ? (
+                  <div className="rounded-[var(--radius-md)] border border-[var(--warning-border)] bg-[var(--warning-soft)] p-4 space-y-3">
+                    <div className="flex items-start gap-2">
+                      <MessageSquare
+                        className="h-4 w-4 mt-0.5 text-[var(--warning)] shrink-0"
+                        aria-hidden="true"
+                      />
+                      <div className="space-y-1 text-xs">
+                        <p className="font-semibold text-[var(--text-primary)]">
+                          Clarification Prompt from Reviewer
+                        </p>
+                        <p className="text-[var(--text-secondary)]">{app.clarificationPrompt}</p>
+                      </div>
+                    </div>
+
                     {app.clarificationResponse ? (
-                      <p className="text-xs text-[var(--success)]">
-                        Your response: {app.clarificationResponse}
-                      </p>
+                      <div className="rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 text-xs">
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          Your reply:{' '}
+                        </span>
+                        <span className="text-[var(--text-secondary)]">
+                          {app.clarificationResponse}
+                        </span>
+                      </div>
                     ) : (
-                      <div className="space-y-2 pt-1">
-                        <Label htmlFor={`clar-${app.id}`} className="sr-only">
-                          Your clarification response
-                        </Label>
-                        <Textarea
-                          id={`clar-${app.id}`}
-                          rows={2}
-                          placeholder="Write your clarification response (min 5 characters)…"
-                          value={replyText[app.id] || ''}
+                      <form
+                        className="flex flex-col gap-2 sm:flex-row"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const val = (responses[app.id] || '').trim();
+                          if (val.length < 5) return;
+                          respondMutation.mutate({ id: app.id, response: val });
+                        }}
+                      >
+                        <Input
+                          value={responses[app.id] || ''}
                           onChange={(e) =>
-                            setReplyText((prev) => ({ ...prev, [app.id]: e.target.value }))
+                            setResponses((prev) => ({ ...prev, [app.id]: e.target.value }))
                           }
+                          placeholder="Enter clarification response..."
+                          aria-label="Clarification response"
+                          minLength={5}
+                          required
                         />
-                        <Button
-                          size="sm"
-                          disabled={
-                            (replyText[app.id] || '').trim().length < 5 || respondMutation.isPending
-                          }
-                          onClick={() =>
-                            respondMutation.mutate({ id: app.id, response: replyText[app.id] })
-                          }
-                        >
+                        <Button type="submit" size="sm" loading={respondMutation.isPending}>
                           Send Clarification Response
                         </Button>
-                      </div>
+                      </form>
                     )}
                   </div>
-                )}
+                ) : null}
 
-                {app.reviewNote && (
-                  <p className="text-xs text-[var(--text-muted)]">
-                    Reviewer note: <strong className="text-[var(--text)]">{app.reviewNote}</strong>
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          ))}
+                {app.reviewNote ? (
+                  <div className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 text-xs">
+                    <AlertCircle
+                      className="h-3.5 w-3.5 mt-0.5 text-[var(--text-muted)] shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="text-[var(--text-secondary)]">
+                      <strong className="text-[var(--text-primary)]">Reviewer note:</strong>{' '}
+                      {app.reviewNote}
+                    </span>
+                  </div>
+                ) : null}
+              </Card>
+            );
+          })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(withdrawTarget)}
+        onOpenChange={(open) => {
+          if (!open) setWithdrawTarget(null);
+        }}
+        title="Withdraw application?"
+        description={`Withdraw your application for "${withdrawTarget?.challengeTitle}"? Reviewers will see your application was withdrawn.`}
+        confirmLabel="Confirm Withdrawal"
+        loading={withdrawMutation.isPending}
+        onConfirm={() => {
+          if (withdrawTarget) withdrawMutation.mutate(withdrawTarget.id);
+        }}
+      />
     </div>
   );
 }

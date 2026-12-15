@@ -2,17 +2,42 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, refreshSessionToken, setAccessToken, setSlowWakeupListener } from '@/lib/api/client';
 
+const SESSION_HINT_KEY = 'synergia_has_session';
+
+function readSessionHint() {
+  try {
+    return window.localStorage.getItem(SESSION_HINT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeSessionHint(active) {
+  try {
+    if (active) {
+      window.localStorage.setItem(SESSION_HINT_KEY, '1');
+    } else {
+      window.localStorage.removeItem(SESSION_HINT_KEY);
+    }
+  } catch {
+    // Ignore storage restriction errors in sandboxed contexts
+  }
+}
+
 const AuthContext = createContext({
   user: null,
   isLoading: true,
   isAuthenticated: false,
   isSlowWakeup: false,
   capabilities: null,
+  demoAccounts: [],
   login: async () => {},
   register: async () => {},
   recover: async () => {},
+  setSessionFromResponse: () => {},
   logout: async () => {},
   refreshUser: async () => {},
+  refreshMe: async () => {},
 });
 
 /**
@@ -32,6 +57,21 @@ export function AuthProvider({ children }) {
     staleTime: 5 * 60_000,
   });
 
+  const { data: demoAccountsData } = useQuery({
+    queryKey: ['system', 'demo-accounts'],
+    queryFn: ({ signal }) => api.get('/system/demo-accounts', { signal, skipAuthRefresh: true }),
+    enabled: Boolean(capabilities?.demoAccountsEnabled),
+    staleTime: 10 * 60_000,
+  });
+
+  const demoAccounts = useMemo(() => {
+    if (!demoAccountsData?.accounts?.length) return [];
+    return demoAccountsData.accounts.map((acc) => ({
+      ...acc,
+      password: demoAccountsData.password,
+    }));
+  }, [demoAccountsData]);
+
   useEffect(() => {
     setSlowWakeupListener(setIsSlowWakeup);
     return () => setSlowWakeupListener(null);
@@ -40,13 +80,19 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     let active = true;
     (async () => {
-      const session = await refreshSessionToken();
-      if (!active) return;
-      if (session?.user) {
-        setAccessToken(session.accessToken);
-        setUser(session.user);
+      if (readSessionHint()) {
+        const session = await refreshSessionToken();
+        if (!active) return;
+        if (session?.user) {
+          setAccessToken(session.accessToken);
+          setUser(session.user);
+        } else {
+          writeSessionHint(false);
+        }
       }
-      setIsLoading(false);
+      if (active) {
+        setIsLoading(false);
+      }
     })();
     return () => {
       active = false;
@@ -84,6 +130,7 @@ export function AuthProvider({ children }) {
 
   const applyAuthSession = useCallback(
     (authRes) => {
+      writeSessionHint(true);
       setAccessToken(authRes.accessToken);
       setUser(authRes.user);
       qc.invalidateQueries();
@@ -93,7 +140,11 @@ export function AuthProvider({ children }) {
   );
 
   const login = useCallback(
-    async (payload) => {
+    async (payloadOrEmail, maybePassword) => {
+      const payload =
+        typeof payloadOrEmail === 'string'
+          ? { email: payloadOrEmail, password: maybePassword }
+          : payloadOrEmail;
       const res = await api.post('/auth/login', payload, { skipAuthRefresh: true });
       return applyAuthSession(res);
     },
@@ -120,6 +171,7 @@ export function AuthProvider({ children }) {
     try {
       await api.post('/auth/logout', undefined, { skipAuthRefresh: true });
     } finally {
+      writeSessionHint(false);
       setAccessToken(null);
       setUser(null);
       qc.clear();
@@ -148,13 +200,28 @@ export function AuthProvider({ children }) {
       isAuthenticated: Boolean(user?.userId),
       isSlowWakeup,
       capabilities: capabilities || null,
+      demoAccounts,
       login,
       register,
       recover,
+      setSessionFromResponse: applyAuthSession,
       logout,
       refreshUser,
+      refreshMe: refreshUser,
     }),
-    [user, isLoading, isSlowWakeup, capabilities, login, register, recover, logout, refreshUser]
+    [
+      user,
+      isLoading,
+      isSlowWakeup,
+      capabilities,
+      demoAccounts,
+      login,
+      register,
+      recover,
+      applyAuthSession,
+      logout,
+      refreshUser,
+    ]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

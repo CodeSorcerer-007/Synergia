@@ -1,255 +1,346 @@
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Search, SlidersHorizontal } from 'lucide-react';
+import { Compass, RotateCcw, Search, SlidersHorizontal, X } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { ChallengeCard } from '@/components/challenges/ChallengeCard';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/overlay';
-import { EmptyState, ErrorState, PageSkeleton } from '@/components/feedback/Feedback';
+import { Input, SelectNative } from '@/components/ui/input';
+import { Badge, Card, Pagination } from '@/components/ui/primitives';
+import { CardGridSkeleton, EmptyState, ErrorState } from '@/components/feedback/Feedback';
+import { cn } from '@/lib/utils';
+import { humanizeToken } from '@/lib/formatters';
 
 export function ChallengesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const qParam = searchParams.get('q') || '';
+  const [searchText, setSearchText] = useState(qParam);
 
-  const q = searchParams.get('q') || '';
-  const category = searchParams.get('category') || 'ALL';
-  const difficulty = searchParams.get('difficulty') || 'ALL';
-  const mode = searchParams.get('mode') || 'ALL';
+  const category = searchParams.get('category') || '';
+  const skill = searchParams.get('skill') || '';
+  const difficulty = searchParams.get('difficulty') || '';
+  const participationMode = searchParams.get('participationMode') || '';
+  const hasReward = searchParams.get('hasReward') || '';
   const status = searchParams.get('status') || 'PUBLISHED';
   const sort = searchParams.get('sort') || 'newest';
   const page = Number(searchParams.get('page') || 0);
 
-  const updateFilter = (key, value) => {
-    const next = new URLSearchParams(searchParams);
-    if (!value || value === 'ALL') {
-      next.delete(key);
-    } else {
-      next.set(key, value);
-    }
-    if (key !== 'page') next.delete('page');
-    setSearchParams(next, { replace: true });
-  };
+  useEffect(() => {
+    setSearchText(qParam);
+  }, [qParam]);
 
-  const resetFilters = () => {
-    setSearchParams({}, { replace: true });
-  };
+  useEffect(() => {
+    if (searchText === qParam) return undefined;
+    const handle = window.setTimeout(() => {
+      const next = new URLSearchParams(searchParams);
+      if (searchText.trim()) {
+        next.set('q', searchText.trim());
+      } else {
+        next.delete('q');
+      }
+      next.delete('page');
+      setSearchParams(next, { replace: true });
+    }, 180);
+    return () => window.clearTimeout(handle);
+  }, [searchText, qParam, searchParams, setSearchParams]);
 
   const categoriesQuery = useQuery({
     queryKey: ['taxonomy', 'categories'],
-    queryFn: () => api.get('/taxonomy/categories', { skipAuthRefresh: true }),
+    queryFn: () => api.get('/taxonomy/categories'),
     staleTime: 10 * 60_000,
   });
 
-  const challengesQuery = useQuery({
-    queryKey: ['challenges', { q, category, difficulty, mode, status, sort, page }],
-    queryFn: () => {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set('q', q.trim());
-      if (category !== 'ALL') params.set('category', category);
-      if (difficulty !== 'ALL') params.set('difficulty', difficulty);
-      if (mode !== 'ALL') params.set('mode', mode);
-      if (status) params.set('status', status);
-      params.set('sort', sort);
-      params.set('page', String(page));
-      params.set('size', '12');
-      return api.get(`/challenges?${params.toString()}`);
-    },
+  const skillsQuery = useQuery({
+    queryKey: ['taxonomy', 'skills'],
+    queryFn: () => api.get('/taxonomy/skills'),
+    staleTime: 10 * 60_000,
   });
 
-  const categories = categoriesQuery.data ?? [];
+  const queryString = (() => {
+    const p = new URLSearchParams();
+    if (qParam) p.set('q', qParam);
+    if (category) p.set('category', category);
+    if (skill) p.set('skill', skill);
+    if (difficulty) p.set('difficulty', difficulty);
+    if (participationMode) p.set('participationMode', participationMode);
+    if (hasReward === 'true') p.set('hasReward', 'true');
+    if (status) p.set('status', status);
+    p.set('sort', sort);
+    p.set('page', String(page));
+    p.set('size', '12');
+    return p.toString();
+  })();
+
+  const challengesQuery = useQuery({
+    queryKey: ['challenges', 'list', queryString],
+    queryFn: () => api.get(`/challenges?${queryString}`),
+    placeholderData: (prev) => prev,
+  });
+
+  const updateParam = (key, value) => {
+    const next = new URLSearchParams(searchParams);
+    if (value) {
+      next.set(key, value);
+    } else {
+      next.delete(key);
+    }
+    if (key !== 'page') next.delete('page');
+    setSearchParams(next);
+  };
+
+  const clearAllFilters = () => {
+    setSearchText('');
+    setSearchParams({});
+  };
+
+  const activeChips = [];
+  if (qParam) activeChips.push({ key: 'q', label: `Search: "${qParam}"` });
+  if (category)
+    activeChips.push({ key: 'category', label: `Category: ${humanizeToken(category)}` });
+  if (skill) activeChips.push({ key: 'skill', label: `Skill: ${humanizeToken(skill)}` });
+  if (difficulty)
+    activeChips.push({ key: 'difficulty', label: `Level: ${humanizeToken(difficulty)}` });
+  if (participationMode) {
+    activeChips.push({
+      key: 'participationMode',
+      label: `Mode: ${humanizeToken(participationMode)}`,
+    });
+  }
+  if (hasReward === 'true')
+    activeChips.push({ key: 'hasReward', label: 'Off-platform grant listed' });
+  if (status && status !== 'PUBLISHED') {
+    activeChips.push({ key: 'status', label: `Status: ${humanizeToken(status)}` });
+  }
+
+  const categories = Array.isArray(categoriesQuery.data) ? categoriesQuery.data : [];
+  const skillsList = Array.isArray(skillsQuery.data) ? skillsQuery.data : [];
   const data = challengesQuery.data;
-  const items = data?.content ?? [];
-  const totalPages = data?.totalPages ?? 0;
+  const items = data?.content || [];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
+    <div className="synergia-container py-10 space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[var(--border-hairline)] pb-6">
+        <div className="space-y-1">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            Discovery
+          </p>
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
             Challenge Directory
           </h1>
-          <p className="mt-1.5 text-sm text-[var(--text-muted)]">
-            Discover real engineering, civic, climate, and education problems seeking structured
-            execution teams.
+          <p className="text-sm text-[var(--text-secondary)]">
+            Discover scoped engineering, civic, climate, healthcare, and education problems seeking
+            collaborative teams.
           </p>
         </div>
-        {data && (
-          <p className="text-sm text-[var(--text-muted)]">
-            Showing <strong className="text-[var(--text)]">{data.totalElements}</strong> challenges
-          </p>
-        )}
+        {data ? (
+          <Badge variant="outline" className="self-start sm:self-auto tnum">
+            Showing {items.length} of {data.totalElements} challenges
+          </Badge>
+        ) : null}
       </div>
 
-      <div className="mt-6 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-4">
-        <div className="grid gap-3 md:grid-cols-12">
-          <div className="md:col-span-4 relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[var(--text-muted)]" />
-            <Input
-              aria-label="Search challenges"
-              placeholder="Search challenges, skills, keywords…"
-              className="pl-9"
-              value={q}
-              onChange={(e) => updateFilter('q', e.target.value)}
+      <Card className="p-4 space-y-3">
+        <form
+          className="grid gap-3 md:grid-cols-12"
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateParam('q', searchText.trim());
+          }}
+        >
+          <div className="relative md:col-span-4">
+            <Search
+              className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[var(--text-muted)]"
+              aria-hidden="true"
             />
+            <Input
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Search challenges, skills, keywords..."
+              aria-label="Search challenges"
+              className="pl-9 pr-8"
+            />
+            {searchText ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchText('');
+                  updateParam('q', '');
+                }}
+                aria-label="Clear search query"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            ) : null}
           </div>
 
           <div className="md:col-span-2">
-            <Select value={category} onValueChange={(v) => updateFilter('category', v)}>
-              <SelectTrigger aria-label="Filter by category">
-                <SelectValue placeholder="Category" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All categories</SelectItem>
-                {categories.map((cat) => (
-                  <SelectItem key={cat.slug} value={cat.slug}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelectNative
+              aria-label="Filter by category"
+              value={category}
+              onChange={(e) => updateParam('category', e.target.value)}
+            >
+              <option value="">All categories</option>
+              {categories.map((c) => (
+                <option key={c.slug} value={c.slug}>
+                  {c.name}
+                </option>
+              ))}
+            </SelectNative>
           </div>
 
           <div className="md:col-span-2">
-            <Select value={difficulty} onValueChange={(v) => updateFilter('difficulty', v)}>
-              <SelectTrigger aria-label="Filter by difficulty">
-                <SelectValue placeholder="Difficulty" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">All levels</SelectItem>
-                <SelectItem value="BEGINNER">Beginner</SelectItem>
-                <SelectItem value="INTERMEDIATE">Intermediate</SelectItem>
-                <SelectItem value="ADVANCED">Advanced</SelectItem>
-                <SelectItem value="EXPERT">Expert</SelectItem>
-              </SelectContent>
-            </Select>
+            <SelectNative
+              aria-label="Filter by required skill"
+              value={skill}
+              onChange={(e) => updateParam('skill', e.target.value)}
+            >
+              <option value="">All skills</option>
+              {skillsList.map((s) => (
+                <option key={s.slug} value={s.slug}>
+                  {s.name}
+                </option>
+              ))}
+            </SelectNative>
           </div>
 
           <div className="md:col-span-2">
-            <Select value={mode} onValueChange={(v) => updateFilter('mode', v)}>
-              <SelectTrigger aria-label="Filter by participation mode">
-                <SelectValue placeholder="Participation" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="ALL">Solo &amp; Team</SelectItem>
-                <SelectItem value="SOLO">Solo only</SelectItem>
-                <SelectItem value="TEAM">Team only</SelectItem>
-                <SelectItem value="EITHER">Either</SelectItem>
-              </SelectContent>
-            </Select>
+            <SelectNative
+              aria-label="Filter by difficulty"
+              value={difficulty}
+              onChange={(e) => updateParam('difficulty', e.target.value)}
+            >
+              <option value="">All levels</option>
+              <option value="BEGINNER">Beginner</option>
+              <option value="INTERMEDIATE">Intermediate</option>
+              <option value="ADVANCED">Advanced</option>
+              <option value="EXPERT">Expert</option>
+            </SelectNative>
           </div>
 
           <div className="md:col-span-2">
-            <Select value={sort} onValueChange={(v) => updateFilter('sort', v)}>
-              <SelectTrigger aria-label="Sort challenges">
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="newest">Newest</SelectItem>
-                <SelectItem value="popular">Most Popular</SelectItem>
-                <SelectItem value="deadline">Closing Soonest</SelectItem>
-              </SelectContent>
-            </Select>
+            <SelectNative
+              aria-label="Sort challenges"
+              value={sort}
+              onChange={(e) => updateParam('sort', e.target.value)}
+            >
+              <option value="newest">Newest</option>
+              <option value="popularity">Most popular</option>
+              <option value="deadline">Earliest deadline</option>
+            </SelectNative>
           </div>
-        </div>
+        </form>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-3 text-xs">
-          <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-3.5 w-3.5 text-[var(--text-muted)]" />
-            <span className="text-[var(--text-muted)]">Lifecycle:</span>
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1 font-medium text-[var(--text-muted)]">
+              <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Lifecycle:</span>
+            </span>
             {['PUBLISHED', 'CLOSED'].map((st) => (
               <button
                 key={st}
                 type="button"
-                onClick={() => updateFilter('status', st)}
-                className={`rounded-full px-2.5 py-0.5 font-medium transition-colors ${
+                onClick={() => updateParam('status', st)}
+                className={cn(
+                  'rounded-[var(--radius-sm)] border px-2.5 py-1 font-medium transition-colors cursor-pointer',
                   status === st
-                    ? 'bg-[var(--accent)] text-white'
-                    : 'bg-[var(--surface-muted)] text-[var(--text-muted)] hover:text-[var(--text)]'
-                }`}
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                )}
               >
-                {st}
+                {humanizeToken(st)}
+              </button>
+            ))}
+
+            <span className="mx-1 h-4 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
+
+            <SelectNative
+              aria-label="Filter by participation mode"
+              value={participationMode}
+              onChange={(e) => updateParam('participationMode', e.target.value)}
+              className="h-7 w-auto min-w-[130px] text-xs py-0.5"
+            >
+              <option value="">Solo &amp; Team</option>
+              <option value="SOLO">Solo only</option>
+              <option value="TEAM">Team only</option>
+              <option value="EITHER">Solo or Team</option>
+            </SelectNative>
+
+            <button
+              type="button"
+              onClick={() => updateParam('hasReward', hasReward === 'true' ? '' : 'true')}
+              className={cn(
+                'rounded-[var(--radius-sm)] border px-2.5 py-1 font-medium transition-colors cursor-pointer',
+                hasReward === 'true'
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]'
+              )}
+            >
+              Off-platform award only
+            </button>
+          </div>
+
+          {activeChips.length > 0 ? (
+            <Button type="button" variant="ghost" size="xs" onClick={clearAllFilters}>
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
+              Reset filters
+            </Button>
+          ) : null}
+        </div>
+
+        {activeChips.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5 border-t border-[var(--border-hairline)] pt-3">
+            {activeChips.map((chip) => (
+              <button
+                key={chip.key}
+                type="button"
+                onClick={() => {
+                  if (chip.key === 'q') setSearchText('');
+                  updateParam(chip.key, '');
+                }}
+                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent)] hover:brightness-95 cursor-pointer"
+              >
+                <span>{chip.label}</span>
+                <X className="h-3 w-3" aria-hidden="true" />
               </button>
             ))}
           </div>
-
-          {(q ||
-            category !== 'ALL' ||
-            difficulty !== 'ALL' ||
-            mode !== 'ALL' ||
-            status !== 'PUBLISHED') && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="font-medium text-[var(--accent)] hover:underline"
-            >
-              Reset all filters
-            </button>
-          )}
-        </div>
-      </div>
+        ) : null}
+      </Card>
 
       {challengesQuery.isLoading ? (
-        <div className="mt-8">
-          <PageSkeleton cards={6} />
-        </div>
+        <CardGridSkeleton count={6} />
       ) : challengesQuery.isError ? (
-        <div className="mt-8">
-          <ErrorState
-            message={challengesQuery.error?.message || 'Unable to load challenges.'}
-            onRetry={() => challengesQuery.refetch()}
-          />
-        </div>
+        <ErrorState
+          message={challengesQuery.error?.message || 'Unable to load challenge directory.'}
+          onRetry={() => challengesQuery.refetch()}
+        />
       ) : items.length === 0 ? (
-        <div className="mt-8">
-          <EmptyState
-            title="No challenges match these filters"
-            description="Try clearing search keywords or switching category and difficulty filters."
-            action={
-              <Button variant="outline" onClick={resetFilters}>
-                Reset filters
-              </Button>
-            }
-          />
-        </div>
+        <EmptyState
+          icon={<Compass className="h-5 w-5" aria-hidden="true" />}
+          title="No challenges match your active filters"
+          description="Try broadening your keyword search, switching skill or difficulty filters, or viewing closed challenges."
+          action={
+            <Button type="button" variant="outline" onClick={clearAllFilters}>
+              Clear all filters
+            </Button>
+          }
+        />
       ) : (
         <>
-          <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-            {items.map((c) => (
-              <ChallengeCard key={c.id} challenge={c} />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {items.map((ch) => (
+              <ChallengeCard key={ch.id} challenge={ch} />
             ))}
           </div>
 
-          {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-between border-t border-[var(--border)] pt-5 text-sm">
-              <span className="text-[var(--text-muted)]">
-                Page {page + 1} of {totalPages}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page <= 0}
-                  onClick={() => updateFilter('page', String(page - 1))}
-                >
-                  Previous
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={page + 1 >= totalPages}
-                  onClick={() => updateFilter('page', String(page + 1))}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          )}
+          <Pagination
+            page={data.page}
+            totalPages={data.totalPages}
+            totalElements={data.totalElements}
+            onPageChange={(nextPage) => updateParam('page', String(nextPage))}
+          />
         </>
       )}
     </div>

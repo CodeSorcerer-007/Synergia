@@ -1,367 +1,445 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, CheckCircle2, HelpCircle, Star, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  MessageSquare,
+  ShieldAlert,
+  UserCheck,
+} from 'lucide-react';
 import { api } from '@/lib/api/client';
-import { formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Textarea } from '@/components/ui/input';
-import { Badge, Card, CardContent, statusToBadgeVariant } from '@/components/ui/primitives';
+import { FormField, Input, Textarea } from '@/components/ui/input';
+import { Badge, Card, statusToBadgeVariant } from '@/components/ui/primitives';
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
 } from '@/components/ui/overlay';
 import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { formatDateTime, humanizeToken } from '@/lib/formatters';
 
 export function ApplicationReviewPage() {
   const { slug, challengeId } = useParams();
-  const { toast } = useToast();
-  const qc = useQueryClient();
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
 
-  const [clarifyTarget, setClarifyTarget] = useState(null);
-  const [clarifyPrompt, setClarifyPrompt] = useState('');
-  const [acceptTarget, setAcceptTarget] = useState(null);
-  const [acceptTeamId, setAcceptTeamId] = useState('NEW');
-  const [newTeamName, setNewTeamName] = useState('');
-  const [decisionNote, setDecisionNote] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [clarifyApp, setClarifyApp] = useState(null);
+  const [question, setQuestion] = useState('');
+  const [acceptApp, setAcceptApp] = useState(null);
+  const [teamName, setTeamName] = useState('');
+  const [acceptNote, setAcceptNote] = useState('');
+  const [rejectApp, setRejectApp] = useState(null);
+  const [rejectNote, setRejectNote] = useState('');
 
   const challengeQuery = useQuery({
-    queryKey: ['challenges', 'id', challengeId],
+    queryKey: ['challenge-review-header', challengeId],
     queryFn: () => api.get(`/challenges/${challengeId}`),
   });
 
   const appsQuery = useQuery({
-    queryKey: ['challenges', challengeId, 'applications'],
+    queryKey: ['challenge-applications', challengeId],
     queryFn: () => api.get(`/challenges/${challengeId}/applications?size=50`),
   });
 
-  const teamsQuery = useQuery({
-    queryKey: ['challenges', challengeId, 'teams'],
-    queryFn: () => api.get(`/challenges/${challengeId}/teams`),
-  });
-
   const refreshApps = () => {
-    qc.invalidateQueries({ queryKey: ['challenges', challengeId, 'applications'] });
-    qc.invalidateQueries({ queryKey: ['challenges', challengeId, 'teams'] });
-    qc.invalidateQueries({ queryKey: ['organizations'] });
+    queryClient.invalidateQueries({ queryKey: ['challenge-applications', challengeId] });
+    queryClient.invalidateQueries({ queryKey: ['org-dashboard'] });
   };
 
   const shortlistMutation = useMutation({
-    mutationFn: (id) =>
-      api.post(`/applications/${id}/shortlist`, { note: 'Shortlisted for final team placement.' }),
+    mutationFn: (id) => api.post(`/applications/${id}/shortlist`, {}),
     onSuccess: () => {
-      toast({ title: 'Application shortlisted', variant: 'success' });
+      notify({ title: 'Applicant shortlisted', tone: 'success' });
       refreshApps();
     },
-    onError: (err) =>
-      toast({ title: 'Shortlist failed', description: err.message, variant: 'danger' }),
-  });
-
-  const rejectMutation = useMutation({
-    mutationFn: ({ id, note }) =>
-      api.post(`/applications/${id}/reject`, {
-        note: note || 'Thank you for applying; capacity is full for this cohort.',
-      }),
-    onSuccess: () => {
-      toast({ title: 'Application declined', variant: 'info' });
-      refreshApps();
-    },
-    onError: (err) =>
-      toast({ title: 'Reject failed', description: err.message, variant: 'danger' }),
+    onError: (err) => notify({ title: 'Action failed', description: err.message, tone: 'danger' }),
   });
 
   const clarifyMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/applications/${clarifyTarget.id}/request-clarification`, {
-        prompt: clarifyPrompt,
-      }),
+    mutationFn: ({ id, prompt }) =>
+      api.post(`/applications/${id}/request-clarification`, { prompt }),
     onSuccess: () => {
-      toast({ title: 'Clarification request sent to applicant', variant: 'success' });
-      setClarifyTarget(null);
-      setClarifyPrompt('');
+      setClarifyApp(null);
+      setQuestion('');
+      notify({ title: 'Clarification request sent', tone: 'success' });
       refreshApps();
     },
-    onError: (err) =>
-      toast({ title: 'Clarification failed', description: err.message, variant: 'danger' }),
+    onError: (err) => notify({ title: 'Request failed', description: err.message, tone: 'danger' }),
   });
 
   const acceptMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/applications/${acceptTarget.id}/accept`, {
-        note: decisionNote || 'Accepted into active challenge workspace.',
-        targetTeamId: acceptTeamId !== 'NEW' ? acceptTeamId : null,
-        createTeamName:
-          acceptTeamId === 'NEW'
-            ? newTeamName.trim() || `${acceptTarget.applicantDisplayName} Squad`
-            : null,
+    mutationFn: ({ id, createTeamName, note }) =>
+      api.post(`/applications/${id}/accept`, {
+        createTeamName: createTeamName.trim() || null,
+        note: note.trim() || null,
       }),
     onSuccess: () => {
-      toast({ title: 'Applicant accepted & assigned to workspace', variant: 'success' });
-      setAcceptTarget(null);
-      setNewTeamName('');
-      setDecisionNote('');
+      setAcceptApp(null);
+      setTeamName('');
+      setAcceptNote('');
+      notify({
+        title: 'Applicant accepted and workspace provisioned',
+        description: 'A dedicated team workspace is now active.',
+        tone: 'success',
+      });
       refreshApps();
     },
     onError: (err) =>
-      toast({ title: 'Acceptance failed', description: err.message, variant: 'danger' }),
+      notify({ title: 'Acceptance failed', description: err.message, tone: 'danger' }),
   });
 
-  if (challengeQuery.isLoading || appsQuery.isLoading) {
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, note }) => api.post(`/applications/${id}/reject`, { note }),
+    onSuccess: () => {
+      setRejectApp(null);
+      setRejectNote('');
+      notify({ title: 'Application rejected', tone: 'info' });
+      refreshApps();
+    },
+    onError: (err) =>
+      notify({ title: 'Rejection failed', description: err.message, tone: 'danger' }),
+  });
+
+  if (appsQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        <PageSkeleton cards={3} />
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={3} />
       </div>
     );
   }
 
   if (appsQuery.isError) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-        <ErrorState message={appsQuery.error?.message || 'Unable to load applications.'} />
+      <div className="synergia-container py-10">
+        <ErrorState message={appsQuery.error?.message} onRetry={() => appsQuery.refetch()} />
       </div>
     );
   }
 
-  const ch = challengeQuery.data;
-  const apps = appsQuery.data?.content ?? [];
-  const teams = teamsQuery.data ?? [];
+  const allApps = appsQuery.data?.content || [];
+  const filtered =
+    statusFilter === 'ALL' ? allApps : allApps.filter((a) => a.status === statusFilter);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 space-y-6">
-      <div>
+    <div className="synergia-container py-10 space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
         <Link
           to={`/org/${slug}`}
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)]"
+          className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Organization Console
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Back to Organization Console</span>
         </Link>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--text)]">
-          Application Triage
-        </h1>
-        {ch && (
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            {ch.title} ({apps.length} applications)
-          </p>
-        )}
       </div>
 
-      {apps.length === 0 ? (
+      <header className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+            Applicant Triage
+          </p>
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            {challengeQuery.data?.title || 'Challenge Applications'}
+          </h1>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            'ALL',
+            'SUBMITTED',
+            'SHORTLISTED',
+            'CLARIFICATION_REQUESTED',
+            'ACCEPTED',
+            'REJECTED',
+          ].map((st) => (
+            <button
+              key={st}
+              type="button"
+              onClick={() => setStatusFilter(st)}
+              className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                statusFilter === st
+                  ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              {humanizeToken(st)}
+            </button>
+          ))}
+        </div>
+      </header>
+
+      {filtered.length === 0 ? (
         <EmptyState
-          title="No applications yet"
-          description="Applications appear here once builders submit proposals."
+          title="No applications in this stage"
+          description="Applications matching the selected review status appear here."
         />
       ) : (
         <div className="space-y-4">
-          {apps.map((app) => {
-            const actionable = !['ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(app.status);
+          {filtered.map((app) => {
+            const canTriage = !['ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(app.status);
             return (
-              <Card key={app.id}>
-                <CardContent className="pt-5 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={statusToBadgeVariant(app.status)}>
-                          {app.status?.replaceAll('_', ' ')}
-                        </Badge>
-                        <span className="text-xs text-[var(--text-muted)]">
-                          Submitted {formatDate(app.createdAt)}
-                        </span>
-                      </div>
-                      <h2 className="mt-1.5 text-lg font-semibold text-[var(--text)]">
-                        <Link
-                          to={`/builders/${app.applicantUsername}`}
-                          className="hover:text-[var(--accent)]"
-                        >
-                          {app.applicantDisplayName}
-                        </Link>{' '}
-                        <span className="text-sm font-normal text-[var(--text-muted)]">
-                          @{app.applicantUsername}
-                        </span>
-                      </h2>
-                      {app.applicantHeadline && (
-                        <p className="text-xs text-[var(--text-muted)]">{app.applicantHeadline}</p>
-                      )}
+              <Card key={app.id} className="p-5 space-y-4">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Link
+                        to={`/builders/${app.applicantUsername}`}
+                        className="text-base font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
+                      >
+                        {app.applicantDisplayName}
+                      </Link>
+                      <span className="font-mono text-xs text-[var(--text-muted)]">
+                        @{app.applicantUsername}
+                      </span>
+                      <Badge variant={statusToBadgeVariant(app.status)}>
+                        {humanizeToken(app.status)}
+                      </Badge>
                     </div>
+                    {app.applicantHeadline ? (
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        {app.applicantHeadline}
+                      </p>
+                    ) : null}
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Availability: {app.availabilityNote || 'Not specified'} · Submitted{' '}
+                      {formatDateTime(app.createdAt)}
+                    </p>
+                  </div>
 
-                    <div className="flex flex-wrap gap-2">
-                      {app.assignedWorkspaceId && (
-                        <Button size="sm" asChild>
-                          <Link to={`/workspaces/${app.assignedWorkspaceId}`}>Open Workspace</Link>
-                        </Button>
-                      )}
-                      {actionable && (
-                        <>
-                          {app.status !== 'SHORTLISTED' && (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => shortlistMutation.mutate(app.id)}
-                            >
-                              <Star className="h-3.5 w-3.5" /> Shortlist
-                            </Button>
-                          )}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {app.assignedWorkspaceId ? (
+                      <Button asChild size="sm">
+                        <Link to={`/workspaces/${app.assignedWorkspaceId}`}>
+                          Open Workspace
+                          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                        </Link>
+                      </Button>
+                    ) : null}
+
+                    {canTriage ? (
+                      <>
+                        {app.status !== 'SHORTLISTED' ? (
                           <Button
+                            type="button"
                             size="sm"
                             variant="outline"
-                            onClick={() => {
-                              setClarifyTarget(app);
-                              setClarifyPrompt('');
-                            }}
+                            loading={shortlistMutation.isPending}
+                            onClick={() => shortlistMutation.mutate(app.id)}
                           >
-                            <HelpCircle className="h-3.5 w-3.5" /> Ask Clarification
+                            Shortlist
                           </Button>
-                          <Button
-                            size="sm"
-                            onClick={() => {
-                              setAcceptTarget(app);
-                              setAcceptTeamId(teams[0]?.id || 'NEW');
-                              setDecisionNote('');
-                            }}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" /> Accept
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            onClick={() => rejectMutation.mutate({ id: app.id })}
-                          >
-                            <XCircle className="h-3.5 w-3.5" /> Reject
-                          </Button>
-                        </>
-                      )}
-                    </div>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setClarifyApp(app);
+                            setQuestion('');
+                          }}
+                        >
+                          <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+                          Ask Clarification
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            setAcceptApp(app);
+                            setTeamName('');
+                            setAcceptNote('Accepted into active challenge cohort.');
+                          }}
+                        >
+                          <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                          Accept
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => {
+                            setRejectApp(app);
+                            setRejectNote('');
+                          }}
+                        >
+                          Reject
+                        </Button>
+                      </>
+                    ) : null}
                   </div>
+                </div>
 
-                  <div className="grid gap-3 md:grid-cols-2 text-sm">
-                    <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3">
-                      <p className="text-xs font-semibold text-[var(--text-muted)]">Motivation</p>
-                      <p className="mt-1 text-[var(--text)]">{app.motivation}</p>
-                    </div>
-                    <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3">
-                      <p className="text-xs font-semibold text-[var(--text-muted)]">
-                        Proposed Contribution · {app.availabilityNote}
-                      </p>
-                      <p className="mt-1 text-[var(--text)]">{app.proposedContribution}</p>
-                    </div>
+                <div className="grid gap-4 md:grid-cols-2 text-xs text-[var(--text-secondary)] border-t border-[var(--border-hairline)] pt-3">
+                  <div>
+                    <p className="font-semibold text-[var(--text-primary)] mb-1">Motivation</p>
+                    <p className="leading-relaxed">{app.motivation}</p>
                   </div>
+                  <div>
+                    <p className="font-semibold text-[var(--text-primary)] mb-1">
+                      Proposed Contribution
+                    </p>
+                    <p className="leading-relaxed">{app.proposedContribution}</p>
+                  </div>
+                </div>
 
-                  {app.clarificationPrompt && (
-                    <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--surface-muted)] p-3 text-xs space-y-1">
-                      <p className="font-semibold text-[var(--text)]">
-                        Clarification asked: {app.clarificationPrompt}
+                {app.clarificationPrompt || app.clarificationResponse ? (
+                  <div className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-3.5 space-y-2 text-xs">
+                    {app.clarificationPrompt ? (
+                      <p>
+                        <strong className="text-[var(--text-primary)]">Reviewer Question: </strong>
+                        <span className="text-[var(--text-secondary)]">
+                          {app.clarificationPrompt}
+                        </span>
                       </p>
-                      {app.clarificationResponse && (
-                        <p className="text-[var(--success)]">
-                          Applicant answered: {app.clarificationResponse}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                </CardContent>
+                    ) : null}
+                    {app.clarificationResponse ? (
+                      <p>
+                        <strong className="text-[var(--success)]">Applicant Reply: </strong>
+                        <span className="text-[var(--text-primary)]">
+                          {app.clarificationResponse}
+                        </span>
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
               </Card>
             );
           })}
         </div>
       )}
 
-      <Dialog open={Boolean(clarifyTarget)} onOpenChange={(o) => !o && setClarifyTarget(null)}>
-        <DialogContent>
+      {/* Clarification Modal */}
+      <Dialog open={Boolean(clarifyApp)} onOpenChange={(o) => !o && setClarifyApp(null)}>
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              Request Clarification from {clarifyTarget?.applicantDisplayName}
-            </DialogTitle>
+            <DialogTitle>Request Applicant Clarification</DialogTitle>
+            <DialogDescription>
+              Ask {clarifyApp?.applicantDisplayName} a specific scope or availability question.
+            </DialogDescription>
           </DialogHeader>
-          <div className="mt-3 space-y-4">
-            <div>
-              <Label htmlFor="clar-prompt">Question</Label>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!clarifyApp || question.trim().length < 5) return;
+              clarifyMutation.mutate({ id: clarifyApp.id, prompt: question.trim() });
+            }}
+          >
+            <FormField label="Question" htmlFor="clarify-question" required>
               <Textarea
-                id="clar-prompt"
-                rows={3}
-                className="mt-1"
-                value={clarifyPrompt}
-                onChange={(e) => setClarifyPrompt(e.target.value)}
+                id="clarify-question"
+                required
+                minLength={5}
+                value={question}
+                onChange={(e) => setQuestion(e.target.value)}
+                placeholder="Ask about availability, edge cases, or verification capability..."
               />
-            </div>
+            </FormField>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setClarifyTarget(null)}>
+              <Button type="button" variant="outline" onClick={() => setClarifyApp(null)}>
                 Cancel
               </Button>
-              <Button
-                disabled={clarifyPrompt.trim().length < 5 || clarifyMutation.isPending}
-                onClick={() => clarifyMutation.mutate()}
-              >
+              <Button type="submit" loading={clarifyMutation.isPending}>
                 Send Question
               </Button>
             </div>
-          </div>
+          </form>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={Boolean(acceptTarget)} onOpenChange={(o) => !o && setAcceptTarget(null)}>
-        <DialogContent>
+      {/* Accept & Provision Workspace Modal */}
+      <Dialog open={Boolean(acceptApp)} onOpenChange={(o) => !o && setAcceptApp(null)}>
+        <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>
-              Accept {acceptTarget?.applicantDisplayName} &amp; Assign Workspace
-            </DialogTitle>
+            <DialogTitle>Accept {acceptApp?.applicantDisplayName}</DialogTitle>
+            <DialogDescription>
+              Accepting provisions a team and private collaborative workspace atomically.
+            </DialogDescription>
           </DialogHeader>
-          <div className="mt-3 space-y-4">
-            <div>
-              <Label>Team Placement</Label>
-              <Select value={acceptTeamId} onValueChange={setAcceptTeamId}>
-                <SelectTrigger className="mt-1">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="NEW">Create New Team &amp; Workspace</SelectItem>
-                  {teams.map((t) => (
-                    <SelectItem key={t.id} value={t.id}>
-                      Assign to {t.name} ({t.activeMembers?.length || 0}/{t.maxSize})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            {acceptTeamId === 'NEW' && (
-              <div>
-                <Label htmlFor="acc-team-name">New Team Name</Label>
-                <Input
-                  id="acc-team-name"
-                  className="mt-1"
-                  placeholder="e.g. Harbor Sensors Squad"
-                  value={newTeamName}
-                  onChange={(e) => setNewTeamName(e.target.value)}
-                />
-              </div>
-            )}
-
-            <div>
-              <Label htmlFor="acc-note">Welcome / Decision Note</Label>
-              <Textarea
-                id="acc-note"
-                rows={2}
-                className="mt-1"
-                value={decisionNote}
-                onChange={(e) => setDecisionNote(e.target.value)}
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!acceptApp) return;
+              acceptMutation.mutate({
+                id: acceptApp.id,
+                createTeamName: teamName,
+                note: acceptNote,
+              });
+            }}
+          >
+            <FormField label="New Team Name" htmlFor="accept-team-name" required>
+              <Input
+                id="accept-team-name"
+                required
+                minLength={2}
+                value={teamName}
+                onChange={(e) => setTeamName(e.target.value)}
+                placeholder="e.g. River Sync Collective"
               />
-            </div>
-
+            </FormField>
+            <FormField label="Onboarding Note (optional)" htmlFor="accept-note">
+              <Input
+                id="accept-note"
+                value={acceptNote}
+                onChange={(e) => setAcceptNote(e.target.value)}
+              />
+            </FormField>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={() => setAcceptTarget(null)}>
+              <Button type="button" variant="outline" onClick={() => setAcceptApp(null)}>
                 Cancel
               </Button>
-              <Button disabled={acceptMutation.isPending} onClick={() => acceptMutation.mutate()}>
+              <Button type="submit" loading={acceptMutation.isPending}>
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Confirm Acceptance
               </Button>
             </div>
-          </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Reject Confirmation Dialog */}
+      <Dialog open={Boolean(rejectApp)} onOpenChange={(o) => !o && setRejectApp(null)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Reject Application</DialogTitle>
+            <DialogDescription>
+              Provide constructive decision notes for {rejectApp?.applicantDisplayName}.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!rejectApp) return;
+              rejectMutation.mutate({
+                id: rejectApp.id,
+                note: rejectNote.trim() || 'Not selected for this cohort.',
+              });
+            }}
+          >
+            <FormField label="Decision Feedback" htmlFor="reject-note">
+              <Textarea
+                id="reject-note"
+                value={rejectNote}
+                onChange={(e) => setRejectNote(e.target.value)}
+                placeholder="Optional feedback explaining fit gaps..."
+              />
+            </FormField>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setRejectApp(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="danger" loading={rejectMutation.isPending}>
+                <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                Confirm Rejection
+              </Button>
+            </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

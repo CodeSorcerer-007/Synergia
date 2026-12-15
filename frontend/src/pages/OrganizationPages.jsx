@@ -1,183 +1,206 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import { Building2, CheckCircle2, FolderKanban, Plus, Trash2, UserPlus } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip as ChartTooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
+import {
+  Building2,
+  ClipboardCheck,
+  FolderKanban,
+  Plus,
+  Settings,
+  Trash2,
+  UserPlus,
+  Users,
+} from 'lucide-react';
 import { api } from '@/lib/api/client';
-import { formatDate } from '@/lib/utils';
 import { organizationSchema } from '@/lib/validation/schemas';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { FormField, Input, SelectNative, Textarea } from '@/components/ui/input';
 import {
+  Avatar,
   Badge,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
+  VerificationBadge,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/overlay';
-import { ErrorState, InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { ConfirmDialog, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
+import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { formatDate, humanizeToken } from '@/lib/formatters';
 
-export function CreateOrganizationPage() {
-  const { toast } = useToast();
-  const qc = useQueryClient();
+function toSlug(val) {
+  return String(val || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+}
+
+export function NewOrganizationPage() {
   const navigate = useNavigate();
-  const [serverError, setServerError] = useState(null);
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const [slugTouched, setSlugTouched] = useState(false);
 
-  const {
-    register,
-    handleSubmit,
-    watch,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm({
+  const form = useForm({
     resolver: zodResolver(organizationSchema),
     defaultValues: {
       name: '',
       slug: '',
-      orgType: 'CIVIC',
       description: '',
+      orgType: 'CIVIC',
       website: '',
       visibility: 'PUBLIC',
     },
   });
 
-  const handleNameChange = (e) => {
-    const val = e.target.value;
-    setValue('name', val);
-    const autoSlug = val
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '')
-      .slice(0, 60);
-    setValue('slug', autoSlug, { shouldValidate: true });
-  };
-
-  const onSubmit = async (values) => {
-    setServerError(null);
-    try {
-      const org = await api.post('/organizations', {
-        ...values,
-        website: values.website || null,
+  const createMutation = useMutation({
+    mutationFn: (payload) => api.post('/organizations', payload),
+    onSuccess: (org) => {
+      notify({
+        title: 'Organization console created',
+        description: `${org.name} is ready for challenges and member roles.`,
+        tone: 'success',
       });
-      toast({ title: 'Organization created', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['users', 'me', 'organizations'] });
-      navigate(`/org/${org.slug}`, { replace: true });
-    } catch (err) {
-      setServerError(err.message || 'Could not create organization.');
-    }
-  };
+      queryClient.invalidateQueries({ queryKey: ['organizations', 'mine'] });
+      navigate(`/org/${org.slug}`);
+    },
+    onError: (err) => {
+      notify({ title: 'Creation failed', description: err.message, tone: 'danger' });
+    },
+  });
+
+  const nameReg = form.register('name');
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6">
+    <div className="synergia-container py-10 max-w-2xl space-y-6">
+      <header className="space-y-1.5 border-b border-[var(--border-hairline)] pb-5">
+        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
+          Organization Onboarding
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+          Create Organization Console
+        </h1>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Publish structured engineering challenges, invite challenge managers, and oversee team
+          workspaces.
+        </p>
+      </header>
+
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Building2 className="h-5 w-5 text-[var(--accent)]" /> Register an Organization
-          </CardTitle>
-          <CardDescription>
-            Sponsor challenges, manage a review team, and verify solution outcomes.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {serverError && (
-            <div className="mb-4">
-              <InlineAlert tone="danger" title="Creation failed" description={serverError} />
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="org-name">Organization Name *</Label>
-                <Input
-                  id="org-name"
-                  className="mt-1"
-                  value={watch('name')}
-                  onChange={handleNameChange}
-                />
-                {errors.name && (
-                  <p className="mt-1 text-xs text-[var(--danger)]">{errors.name.message}</p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="org-slug">URL Slug *</Label>
-                <Input id="org-slug" className="mt-1 font-mono" {...register('slug')} />
-                {errors.slug && (
-                  <p className="mt-1 text-xs text-[var(--danger)]">{errors.slug.message}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label>Organization Type</Label>
-                <Select value={watch('orgType')} onValueChange={(v) => setValue('orgType', v)}>
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="NONPROFIT">Nonprofit / NGO</SelectItem>
-                    <SelectItem value="CIVIC">Civic / Municipal</SelectItem>
-                    <SelectItem value="UNIVERSITY">University / Lab</SelectItem>
-                    <SelectItem value="COMMUNITY">Community Collective</SelectItem>
-                    <SelectItem value="STARTUP">Startup</SelectItem>
-                    <SelectItem value="ENTERPRISE">Enterprise</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>Directory Visibility</Label>
-                <Select
-                  value={watch('visibility')}
-                  onValueChange={(v) => setValue('visibility', v)}
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="PUBLIC">Public</SelectItem>
-                    <SelectItem value="MEMBERS_ONLY">Members only</SelectItem>
-                    <SelectItem value="PRIVATE">Private</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div>
-              <Label htmlFor="org-website">Website URL</Label>
+        <CardContent className="pt-6">
+          <form
+            className="space-y-4"
+            onSubmit={form.handleSubmit((vals) =>
+              createMutation.mutate({
+                ...vals,
+                website: vals.website || null,
+              })
+            )}
+          >
+            <FormField
+              label="Organization Name"
+              htmlFor="org-name"
+              required
+              error={form.formState.errors.name?.message}
+            >
               <Input
-                id="org-website"
-                className="mt-1"
-                placeholder="https://..."
-                {...register('website')}
+                id="org-name"
+                placeholder="CivicGrid Digital Lab"
+                error={form.formState.errors.name?.message}
+                {...nameReg}
+                onChange={(e) => {
+                  nameReg.onChange(e);
+                  if (!slugTouched) {
+                    form.setValue('slug', toSlug(e.target.value), { shouldValidate: false });
+                  }
+                }}
               />
-              {errors.website && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.website.message}</p>
-              )}
+            </FormField>
+
+            <FormField
+              label="URL Slug"
+              htmlFor="org-slug"
+              required
+              error={form.formState.errors.slug?.message}
+              hint="Lowercase letters, numbers, and hyphens only."
+            >
+              <Input
+                id="org-slug"
+                className="font-mono"
+                placeholder="civicgrid-digital-lab"
+                error={form.formState.errors.slug?.message}
+                {...form.register('slug', {
+                  onChange: () => setSlugTouched(true),
+                })}
+              />
+            </FormField>
+
+            <FormField
+              label="Description"
+              htmlFor="org-desc"
+              error={form.formState.errors.description?.message}
+            >
+              <Textarea
+                id="org-desc"
+                placeholder="Describe your organization's mission, focus domains, and verification standards..."
+                error={form.formState.errors.description?.message}
+                {...form.register('description')}
+              />
+            </FormField>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <FormField label="Organization Type" htmlFor="org-type">
+                <SelectNative id="org-type" {...form.register('orgType')}>
+                  <option value="CIVIC">Civic</option>
+                  <option value="NONPROFIT">Nonprofit</option>
+                  <option value="UNIVERSITY">University</option>
+                  <option value="COMMUNITY">Community</option>
+                  <option value="STARTUP">Startup</option>
+                  <option value="ENTERPRISE">Enterprise</option>
+                </SelectNative>
+              </FormField>
+
+              <FormField label="Visibility" htmlFor="org-vis">
+                <SelectNative id="org-vis" {...form.register('visibility')}>
+                  <option value="PUBLIC">Public</option>
+                  <option value="MEMBERS_ONLY">Members Only</option>
+                  <option value="PRIVATE">Private</option>
+                </SelectNative>
+              </FormField>
+
+              <FormField
+                label="Website (optional)"
+                htmlFor="org-site"
+                error={form.formState.errors.website?.message}
+              >
+                <Input
+                  id="org-site"
+                  type="url"
+                  placeholder="https://org.example.org"
+                  {...form.register('website')}
+                />
+              </FormField>
             </div>
 
-            <div>
-              <Label htmlFor="org-desc">Description &amp; Mission *</Label>
-              <Textarea id="org-desc" rows={4} className="mt-1" {...register('description')} />
-              {errors.description && (
-                <p className="mt-1 text-xs text-[var(--danger)]">{errors.description.message}</p>
-              )}
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="submit" size="lg" loading={createMutation.isPending}>
+                Create Organization Console
+              </Button>
             </div>
-
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Creating…' : 'Create Organization Console'}
-            </Button>
           </form>
         </CardContent>
       </Card>
@@ -187,365 +210,497 @@ export function CreateOrganizationPage() {
 
 export function OrgDashboardPage() {
   const { slug } = useParams();
-  const { toast } = useToast();
-  const qc = useQueryClient();
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
 
-  const [inviteIdentifier, setInviteIdentifier] = useState('');
+  const [inviteIdent, setInviteIdent] = useState('');
   const [inviteRole, setInviteRole] = useState('CHALLENGE_MANAGER');
+  const [removeTarget, setRemoveTarget] = useState(null);
+
+  const [editName, setEditName] = useState('');
+  const [editDesc, setEditDesc] = useState('');
+  const [editWebsite, setEditWebsite] = useState('');
+  const [editLoaded, setEditLoaded] = useState(false);
 
   const orgQuery = useQuery({
-    queryKey: ['organizations', 'slug', slug],
+    queryKey: ['organization', slug],
     queryFn: () => api.get(`/organizations/${slug}`),
   });
 
   const org = orgQuery.data;
 
-  const dashboardQuery = useQuery({
-    queryKey: ['organizations', org?.id, 'dashboard'],
+  const dashQuery = useQuery({
+    queryKey: ['org-dashboard', org?.id],
     queryFn: () => api.get(`/organizations/${org.id}/dashboard`),
-    enabled: Boolean(org?.id && org?.myRole),
+    enabled: Boolean(org?.id),
   });
 
   const challengesQuery = useQuery({
-    queryKey: ['organizations', org?.id, 'challenges'],
-    queryFn: () => api.get(`/organizations/${org.id}/challenges`),
+    queryKey: ['org-challenges', org?.id],
+    queryFn: () => api.get(`/challenges?orgId=${org.id}&size=50`),
+    enabled: Boolean(org?.id),
+  });
+
+  const membersQuery = useQuery({
+    queryKey: ['org-members', org?.id],
+    queryFn: () => api.get(`/organizations/${org.id}/members`),
     enabled: Boolean(org?.id),
   });
 
   const workspacesQuery = useQuery({
-    queryKey: ['organizations', org?.id, 'workspaces'],
+    queryKey: ['org-workspaces', org?.id],
     queryFn: () => api.get(`/organizations/${org.id}/workspaces`),
-    enabled: Boolean(org?.id && org?.myRole),
+    enabled: Boolean(org?.id),
   });
 
-  const membersQuery = useQuery({
-    queryKey: ['organizations', org?.id, 'members'],
-    queryFn: () => api.get(`/organizations/${org.id}/members`),
-    enabled: Boolean(org?.id && org?.myRole),
-  });
+  if (org && !editLoaded) {
+    setEditName(org.name || '');
+    setEditDesc(org.description || '');
+    setEditWebsite(org.website || '');
+    setEditLoaded(true);
+  }
 
   const inviteMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/organizations/${org.id}/invitations`, {
-        identifier: inviteIdentifier.trim(),
-        role: inviteRole,
-      }),
-    onSuccess: (res) => {
-      toast({
-        title: 'Invitation sent',
-        description: res.acceptToken ? `Dev invite token: ${res.acceptToken}` : undefined,
-        variant: 'success',
-      });
-      setInviteIdentifier('');
-      qc.invalidateQueries({ queryKey: ['organizations', org.id, 'members'] });
+    mutationFn: (payload) => api.post(`/organizations/${org.id}/invitations`, payload),
+    onSuccess: () => {
+      setInviteIdent('');
+      notify({ title: 'Organization invitation sent', tone: 'success' });
     },
-    onError: (err) =>
-      toast({ title: 'Invite failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Invite failed', description: err.message, tone: 'danger' });
+    },
   });
 
   const roleMutation = useMutation({
     mutationFn: ({ userId, role }) =>
       api.patch(`/organizations/${org.id}/members/${userId}`, { role }),
     onSuccess: () => {
-      toast({ title: 'Member role updated', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['organizations', org.id, 'members'] });
+      notify({ title: 'Member role updated', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['org-members', org?.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Role update failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Role update failed', description: err.message, tone: 'danger' });
+    },
   });
 
-  const removeMutation = useMutation({
+  const removeMemberMutation = useMutation({
     mutationFn: (userId) => api.delete(`/organizations/${org.id}/members/${userId}`),
     onSuccess: () => {
-      toast({ title: 'Member removed', variant: 'info' });
-      qc.invalidateQueries({ queryKey: ['organizations', org.id, 'members'] });
+      setRemoveTarget(null);
+      notify({ title: 'Member removed', tone: 'info' });
+      queryClient.invalidateQueries({ queryKey: ['org-members', org?.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Remove failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Removal failed', description: err.message, tone: 'danger' });
+    },
+  });
+
+  const updateOrgMutation = useMutation({
+    mutationFn: (payload) => api.patch(`/organizations/${org.id}`, payload),
+    onSuccess: () => {
+      notify({ title: 'Organization settings updated', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['organization', slug] });
+    },
+    onError: (err) => {
+      notify({ title: 'Update failed', description: err.message, tone: 'danger' });
+    },
   });
 
   if (orgQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <PageSkeleton cards={4} />
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={4} />
       </div>
     );
   }
 
-  if (orgQuery.isError || !org?.myRole) {
+  if (orgQuery.isError || !org) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-        <ErrorState
-          message={
-            orgQuery.error?.message ||
-            'Organization console access requires membership in this organization.'
-          }
-        />
+      <div className="synergia-container py-10">
+        <ErrorState title="Organization console unavailable" message={orgQuery.error?.message} />
       </div>
     );
   }
 
-  const dash = dashboardQuery.data;
-  const challenges = challengesQuery.data ?? [];
-  const workspaces = workspacesQuery.data ?? [];
-  const members = membersQuery.data ?? [];
-  const canAdminMembers = org.myRole === 'OWNER' || org.myRole === 'ADMIN';
+  const dash = dashQuery.data;
+  const challenges = challengesQuery.data?.content || [];
+  const members = membersQuery.data || [];
+  const workspaces = workspacesQuery.data || [];
+  const canAdminOrg = org.myRole === 'OWNER' || org.myRole === 'ADMIN';
+
+  const funnelData = (dash?.applicationFunnel || []).map((row) => ({
+    status: humanizeToken(row.status),
+    count: row.count,
+  }));
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
+    <div className="synergia-container py-10 space-y-8">
+      <header className="flex flex-col gap-4 border-b border-[var(--border-hairline)] pb-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="outline">{org.orgType}</Badge>
-            <Badge variant="accent">Your Role: {org.myRole}</Badge>
-            {org.verificationStatus === 'VERIFIED' && (
-              <Badge variant="success" className="gap-1">
-                <CheckCircle2 className="h-3 w-3" /> Verified
-              </Badge>
-            )}
+            <Building2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            <VerificationBadge status={org.verificationStatus || 'UNVERIFIED'} />
+            {org.myRole ? <Badge variant="outline">Role: {humanizeToken(org.myRole)}</Badge> : null}
           </div>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--text)]">
-            {org.name} Console
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            {org.name}
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Manage published challenges, review applicant funnels, oversee team workspaces, and
-            coordinate org members.
+          <p className="text-sm text-[var(--text-secondary)]">
+            Challenge portfolio, applicant triage, active workspace oversight, and team permissions.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" asChild>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button asChild variant="outline" size="sm">
             <Link to={`/organizations/${org.slug}`}>Public Profile</Link>
           </Button>
-          <Button asChild>
+          <Button asChild size="sm">
             <Link to={`/org/${org.slug}/challenges/new`}>
-              <Plus className="h-4 w-4" /> Publish New Challenge
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Publish New Challenge
             </Link>
           </Button>
         </div>
-      </div>
+      </header>
 
-      {dash && (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardContent className="pt-5">
-              <p className="text-xs text-[var(--text-muted)]">Published Challenges</p>
-              <p className="mt-1 text-2xl font-bold">{dash.publishedChallenges}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-5">
-              <p className="text-xs text-[var(--text-muted)]">Awaiting App Review</p>
-              <p className="mt-1 text-2xl font-bold text-[var(--accent)]">
-                {dash.awaitingReviewApplications}
+      {/* Metrics Strip */}
+      {dash ? (
+        <div className="grid gap-3 grid-cols-2 md:grid-cols-5 tnum">
+          {[
+            { label: 'Published Briefs', val: dash.publishedChallenges },
+            { label: 'Drafts', val: dash.draftChallenges },
+            { label: 'Awaiting Triage', val: dash.awaitingReviewApplications },
+            { label: 'Active Workspaces', val: dash.activeWorkspaces },
+            { label: 'Completed Solutions', val: dash.completedSolutions },
+          ].map((kpi) => (
+            <Card key={kpi.label} className="p-4">
+              <p className="text-xs text-[var(--text-muted)]">{kpi.label}</p>
+              <p className="mt-1 font-mono text-2xl font-semibold text-[var(--text-primary)]">
+                {kpi.val}
               </p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-5">
-              <p className="text-xs text-[var(--text-muted)]">Active Workspaces</p>
-              <p className="mt-1 text-2xl font-bold">{dash.activeWorkspaces}</p>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-5">
-              <p className="text-xs text-[var(--text-muted)]">Awaiting Evaluation</p>
-              <p className="mt-1 text-2xl font-bold">{dash.awaitingEvaluationSubmissions}</p>
-            </CardContent>
-          </Card>
+            </Card>
+          ))}
         </div>
-      )}
+      ) : null}
 
-      {dash?.applicationFunnel?.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Application Funnel Breakdown</CardTitle>
-          </CardHeader>
-          <CardContent className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dash.applicationFunnel}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="status" tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: 'var(--text-muted)' }} />
-                <Tooltip />
-                <Bar dataKey="count" fill="var(--accent)" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      )}
+      <Tabs defaultValue="challenges">
+        <TabsList>
+          <TabsTrigger value="challenges">
+            <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Challenges ({challenges.length})
+          </TabsTrigger>
+          <TabsTrigger value="workspaces">
+            <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
+            Workspaces ({workspaces.length})
+          </TabsTrigger>
+          <TabsTrigger value="members">
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+            Members ({members.length})
+          </TabsTrigger>
+          {canAdminOrg ? (
+            <TabsTrigger value="settings">
+              <Settings className="h-3.5 w-3.5" aria-hidden="true" />
+              Settings
+            </TabsTrigger>
+          ) : null}
+        </TabsList>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-lg">Organization Challenges</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {!challenges.length ? (
-            <p className="text-sm text-[var(--text-muted)]">No challenges created yet.</p>
+        <TabsContent value="challenges" className="space-y-6">
+          {challenges.length === 0 ? (
+            <EmptyState
+              title="No challenges created yet"
+              description="Draft your first challenge brief and weighted rubric to invite capable teams."
+              action={
+                <Button asChild>
+                  <Link to={`/org/${org.slug}/challenges/new`}>Create Challenge Draft</Link>
+                </Button>
+              }
+            />
           ) : (
-            <div className="space-y-3">
-              {challenges.map((ch) => (
-                <div
-                  key={ch.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-4"
-                >
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={statusToBadgeVariant(ch.status)}>{ch.status}</Badge>
-                      <span className="text-xs text-[var(--text-muted)]">
-                        {ch.categoryName} · {ch.difficulty}
-                      </span>
-                    </div>
-                    <h3 className="mt-1.5 font-semibold text-[var(--text)]">
-                      <Link to={`/challenges/${ch.slug}`} className="hover:text-[var(--accent)]">
+            <Card>
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {challenges.map((ch) => (
+                  <div
+                    key={ch.id}
+                    className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={statusToBadgeVariant(ch.status)}>
+                          {humanizeToken(ch.status)}
+                        </Badge>
+                        <span className="text-xs text-[var(--text-muted)]">{ch.categoryName}</span>
+                        {ch.dueAt ? (
+                          <span className="text-xs text-[var(--text-muted)]">
+                            Due {formatDate(ch.dueAt)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <Link
+                        to={`/challenges/${ch.slug}`}
+                        className="block text-base font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
+                      >
                         {ch.title}
                       </Link>
-                    </h3>
-                    {ch.dueAt && (
-                      <p className="text-xs text-[var(--text-muted)]">Due {formatDate(ch.dueAt)}</p>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" variant="outline" asChild>
-                      <Link to={`/org/${org.slug}/challenges/${ch.id}/applications`}>
-                        Applications
-                      </Link>
-                    </Button>
-                    <Button size="sm" variant="outline" asChild>
-                      <Link to={`/org/${org.slug}/challenges/${ch.id}/edit`}>Edit / Lifecycle</Link>
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <FolderKanban className="h-4 w-4 text-[var(--accent)]" /> Active Challenge Workspaces
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {!workspaces.length ? (
-              <p className="text-sm text-[var(--text-muted)]">
-                Workspaces appear once teams are formed from accepted applicants.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {workspaces.map((w) => (
-                  <Link
-                    key={w.workspaceId}
-                    to={`/workspaces/${w.workspaceId}`}
-                    className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3 hover:border-[var(--accent)]"
-                  >
-                    <div>
-                      <p className="font-semibold text-sm text-[var(--text)]">{w.workspaceTitle}</p>
-                      <p className="text-xs text-[var(--text-muted)]">{w.challengeTitle}</p>
                     </div>
-                    <Badge variant={statusToBadgeVariant(w.status)}>{w.status}</Badge>
-                  </Link>
+
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <Button asChild variant="outline" size="sm">
+                        <Link to={`/org/${org.slug}/challenges/${ch.id}/edit`}>Edit Brief</Link>
+                      </Button>
+                      <Button asChild size="sm">
+                        <Link to={`/org/${org.slug}/challenges/${ch.id}/applications`}>
+                          Applications
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
                 ))}
               </div>
-            )}
-          </CardContent>
-        </Card>
+            </Card>
+          )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <UserPlus className="h-4 w-4 text-[var(--accent)]" /> Members &amp; Governance
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {canAdminMembers && (
-              <form
-                className="flex flex-wrap gap-2 border-b border-[var(--border)] pb-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (inviteIdentifier.trim()) inviteMutation.mutate();
-                }}
-              >
-                <Input
-                  placeholder="Email or username"
-                  className="flex-1 min-w-[160px]"
-                  value={inviteIdentifier}
-                  onChange={(e) => setInviteIdentifier(e.target.value)}
-                />
-                <div className="w-44">
-                  <Select value={inviteRole} onValueChange={setInviteRole}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="CHALLENGE_MANAGER">Challenge Manager</SelectItem>
-                      <SelectItem value="ADMIN">Admin</SelectItem>
-                      <SelectItem value="MEMBER">Member</SelectItem>
-                    </SelectContent>
-                  </Select>
+          {funnelData.length > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Application Funnel Overview</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="h-60 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={funnelData}>
+                      <CartesianGrid
+                        stroke="var(--border-hairline)"
+                        strokeDasharray="3 3"
+                        vertical={false}
+                      />
+                      <XAxis dataKey="status" tick={{ fill: 'var(--text-muted)', fontSize: 11 }} />
+                      <YAxis
+                        allowDecimals={false}
+                        tick={{ fill: 'var(--text-muted)', fontSize: 11 }}
+                      />
+                      <ChartTooltip
+                        contentStyle={{
+                          backgroundColor: 'var(--bg-elevated)',
+                          border: '1px solid var(--border-strong)',
+                          borderRadius: '8px',
+                          color: 'var(--text-primary)',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Bar dataKey="count" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
                 </div>
-                <Button
-                  type="submit"
-                  size="sm"
-                  disabled={!inviteIdentifier.trim() || inviteMutation.isPending}
-                >
-                  Invite
-                </Button>
-              </form>
-            )}
+              </CardContent>
+            </Card>
+          ) : null}
+        </TabsContent>
 
-            <div className="space-y-2.5">
+        <TabsContent value="workspaces" className="space-y-4">
+          {workspaces.length === 0 ? (
+            <EmptyState
+              title="No active team workspaces yet"
+              description="Workspaces provision automatically when an applicant is accepted into a challenge."
+            />
+          ) : (
+            <Card>
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {workspaces.map((w) => (
+                  <div
+                    key={w.workspaceId}
+                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-[var(--text-primary)]">
+                        {w.workspaceTitle}
+                      </p>
+                      <p className="text-xs text-[var(--text-muted)]">{w.challengeTitle}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Badge variant={statusToBadgeVariant(w.status)}>{w.status}</Badge>
+                      <Button asChild size="sm" variant="outline">
+                        <Link to={`/workspaces/${w.workspaceId}`}>Open Workspace</Link>
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="members" className="grid gap-6 lg:grid-cols-12">
+          <Card className="lg:col-span-7">
+            <CardHeader>
+              <CardTitle>Team Roster &amp; Scoped Roles</CardTitle>
+            </CardHeader>
+            <CardContent className="divide-y divide-[var(--border-hairline)]">
               {members.map((m) => (
                 <div
                   key={m.memberId}
-                  className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                  className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
-                  <div>
-                    <p className="font-medium text-[var(--text)]">
-                      {m.displayName}{' '}
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Avatar size="sm" name={m.displayName} />
+                    <div className="min-w-0">
+                      <Link
+                        to={`/builders/${m.username}`}
+                        className="block truncate text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                      >
+                        {m.displayName}
+                      </Link>
                       <span className="text-xs text-[var(--text-muted)]">@{m.username}</span>
-                    </p>
+                    </div>
                   </div>
+
                   <div className="flex items-center gap-2">
-                    {canAdminMembers && m.role !== 'OWNER' ? (
+                    {canAdminOrg ? (
                       <>
-                        <Select
+                        <SelectNative
+                          aria-label={`Role for ${m.displayName}`}
                           value={m.role}
-                          onValueChange={(role) => roleMutation.mutate({ userId: m.userId, role })}
+                          onChange={(e) =>
+                            roleMutation.mutate({ userId: m.userId, role: e.target.value })
+                          }
+                          className="h-7 w-auto text-xs py-0 px-2"
                         >
-                          <SelectTrigger className="h-8 w-40 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {org.myRole === 'OWNER' && <SelectItem value="OWNER">Owner</SelectItem>}
-                            <SelectItem value="ADMIN">Admin</SelectItem>
-                            <SelectItem value="CHALLENGE_MANAGER">Challenge Manager</SelectItem>
-                            <SelectItem value="MEMBER">Member</SelectItem>
-                          </SelectContent>
-                        </Select>
+                          <option value="OWNER">Owner</option>
+                          <option value="ADMIN">Admin</option>
+                          <option value="CHALLENGE_MANAGER">Challenge Manager</option>
+                          <option value="MEMBER">Member</option>
+                        </SelectNative>
                         <Button
+                          type="button"
                           variant="ghost"
-                          size="icon"
+                          size="xs"
                           aria-label={`Remove ${m.displayName}`}
-                          onClick={() => removeMutation.mutate(m.userId)}
+                          onClick={() => setRemoveTarget(m)}
                         >
-                          <Trash2 className="h-4 w-4 text-[var(--danger)]" />
+                          <Trash2 className="h-3.5 w-3.5 text-[var(--danger)]" aria-hidden="true" />
                         </Button>
                       </>
                     ) : (
-                      <Badge variant="outline">{m.role}</Badge>
+                      <Badge variant="outline">{humanizeToken(m.role)}</Badge>
                     )}
                   </div>
                 </div>
               ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+            </CardContent>
+          </Card>
+
+          {canAdminOrg ? (
+            <Card className="lg:col-span-5 h-fit">
+              <CardHeader>
+                <div className="flex items-center gap-2">
+                  <UserPlus className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                  <CardTitle>Invite Collaborator</CardTitle>
+                </div>
+              </CardHeader>
+              <CardContent>
+                <form
+                  className="space-y-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!inviteIdent.trim()) return;
+                    inviteMutation.mutate({ identifier: inviteIdent.trim(), role: inviteRole });
+                  }}
+                >
+                  <FormField label="Email or Username" htmlFor="org-inv-ident" required>
+                    <Input
+                      id="org-inv-ident"
+                      required
+                      value={inviteIdent}
+                      onChange={(e) => setInviteIdent(e.target.value)}
+                      placeholder="username or colleague@org.org"
+                    />
+                  </FormField>
+                  <FormField label="Organization Role" htmlFor="org-inv-role">
+                    <SelectNative
+                      id="org-inv-role"
+                      value={inviteRole}
+                      onChange={(e) => setInviteRole(e.target.value)}
+                    >
+                      <option value="ADMIN">Admin</option>
+                      <option value="CHALLENGE_MANAGER">Challenge Manager</option>
+                      <option value="MEMBER">Member</option>
+                    </SelectNative>
+                  </FormField>
+                  <Button type="submit" className="w-full" loading={inviteMutation.isPending}>
+                    Send Organization Invite
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          ) : null}
+        </TabsContent>
+
+        {canAdminOrg ? (
+          <TabsContent value="settings">
+            <Card className="max-w-2xl">
+              <CardHeader>
+                <CardTitle>Organization Profile Settings</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <form
+                  className="space-y-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    updateOrgMutation.mutate({
+                      name: editName.trim(),
+                      description: editDesc.trim(),
+                      website: editWebsite.trim() || null,
+                    });
+                  }}
+                >
+                  <FormField label="Organization Name" htmlFor="edit-org-name" required>
+                    <Input
+                      id="edit-org-name"
+                      required
+                      value={editName}
+                      onChange={(e) => setEditName(e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Description" htmlFor="edit-org-desc">
+                    <Textarea
+                      id="edit-org-desc"
+                      value={editDesc}
+                      onChange={(e) => setEditDesc(e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Website" htmlFor="edit-org-site">
+                    <Input
+                      id="edit-org-site"
+                      type="url"
+                      value={editWebsite}
+                      onChange={(e) => setEditWebsite(e.target.value)}
+                    />
+                  </FormField>
+                  <div className="flex justify-end">
+                    <Button type="submit" loading={updateOrgMutation.isPending}>
+                      Save Organization Details
+                    </Button>
+                  </div>
+                </form>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        ) : null}
+      </Tabs>
+
+      <ConfirmDialog
+        open={Boolean(removeTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTarget(null);
+        }}
+        title="Remove organization member?"
+        description={`Remove ${removeTarget?.displayName} from ${org.name}? They will lose challenge management access immediately.`}
+        confirmLabel="Remove Member"
+        loading={removeMemberMutation.isPending}
+        onConfirm={() => {
+          if (removeTarget) removeMemberMutation.mutate(removeTarget.userId);
+        }}
+      />
     </div>
   );
 }

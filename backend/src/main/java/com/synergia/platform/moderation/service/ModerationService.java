@@ -1,5 +1,6 @@
 package com.synergia.platform.moderation.service;
 
+import com.synergia.platform.auth.repository.RefreshSessionRepository;
 import com.synergia.platform.challenge.domain.Challenge;
 import com.synergia.platform.challenge.repository.ChallengeRepository;
 import com.synergia.platform.common.audit.AuditService;
@@ -18,7 +19,6 @@ import com.synergia.platform.notification.service.NotificationService;
 import com.synergia.platform.organization.repository.OrganizationMemberRepository;
 import com.synergia.platform.organization.repository.OrganizationRepository;
 import com.synergia.platform.team.repository.TeamMemberRepository;
-import java.util.List;
 import com.synergia.platform.user.domain.UserProfile;
 import com.synergia.platform.user.repository.UserProfileRepository;
 import com.synergia.platform.user.repository.UserRepository;
@@ -28,8 +28,11 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -89,6 +92,7 @@ public class ModerationService {
     private final ContributionRecordRepository contributionRecordRepository;
     private final RateLimiterService rateLimiter;
     private final NotificationService notificationService;
+    private final RefreshSessionRepository refreshSessionRepository;
     private final AuditService auditService;
 
     public ModerationService(
@@ -104,6 +108,7 @@ public class ModerationService {
         ContributionRecordRepository contributionRecordRepository,
         RateLimiterService rateLimiter,
         NotificationService notificationService,
+        RefreshSessionRepository refreshSessionRepository,
         AuditService auditService
     ) {
         this.reportRepository = reportRepository;
@@ -118,6 +123,7 @@ public class ModerationService {
         this.contributionRecordRepository = contributionRecordRepository;
         this.rateLimiter = rateLimiter;
         this.notificationService = notificationService;
+        this.refreshSessionRepository = refreshSessionRepository;
         this.auditService = auditService;
     }
 
@@ -144,8 +150,13 @@ public class ModerationService {
         Page<Report> res = (status != null && !status.isBlank())
             ? reportRepository.findByStatusOrderByCreatedAtDesc(status, pr)
             : reportRepository.findAllByOrderByCreatedAtDesc(pr);
+        List<UUID> reporterIds = res.getContent().stream().map(Report::getReporterId).distinct().toList();
+        Map<UUID, UserProfile> profiles = reporterIds.isEmpty()
+            ? Map.of()
+            : profileRepository.findByUserIdIn(reporterIds).stream()
+                .collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
         return PageResponse.from(res.map(r -> {
-            UserProfile p = profileRepository.findById(r.getReporterId()).orElse(null);
+            UserProfile p = profiles.get(r.getReporterId());
             return new ReportAdminResponse(
                 r.getId(), r.getReporterId(), p != null ? p.getDisplayName() : "User",
                 r.getTargetType(), r.getTargetId(), r.getReason(), r.getDetails(), r.getStatus(),
@@ -282,6 +293,7 @@ public class ModerationService {
                     userRepository.findById(report.getTargetId()).ifPresent(u -> {
                         u.setStatus("RESTRICTED");
                         userRepository.save(u);
+                        refreshSessionRepository.revokeAllActiveForUser(u.getId());
                     });
                 } else if ("CHALLENGE".equals(report.getTargetType())) {
                     Challenge ch = challengeRepository.findById(report.getTargetId()).orElse(null);
@@ -289,6 +301,7 @@ public class ModerationService {
                         userRepository.findById(ch.getCreatedBy()).ifPresent(u -> {
                             u.setStatus("RESTRICTED");
                             userRepository.save(u);
+                            refreshSessionRepository.revokeAllActiveForUser(u.getId());
                         });
                     }
                 }

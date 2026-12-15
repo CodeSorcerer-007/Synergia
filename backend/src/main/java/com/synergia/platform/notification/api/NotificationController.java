@@ -34,11 +34,12 @@ public class NotificationController {
 
     @GetMapping
     public NotificationFeedResponse list(
+        @RequestParam(defaultValue = "false") boolean unreadOnly,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "20") int size
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
-        return notificationService.listForUser(user.userId(), page, size);
+        return notificationService.listForUser(user.userId(), unreadOnly, page, size);
     }
 
     @PostMapping("/{notificationId}/read")

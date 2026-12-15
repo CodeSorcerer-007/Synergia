@@ -1,696 +1,647 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, Check, Download, KeyRound, Plus, ShieldAlert, Trash2, User } from 'lucide-react';
+import {
+  Bell,
+  CheckCheck,
+  Download,
+  KeyRound,
+  Plus,
+  ShieldCheck,
+  Trash2,
+  UserCheck,
+} from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/app/providers/AuthProvider';
-import { formatDate } from '@/lib/utils';
-import { changePasswordSchema, profileSchema } from '@/lib/validation/schemas';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { FormField, Input, PasswordInput, SelectNative, Textarea } from '@/components/ui/input';
 import {
   Badge,
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
-  statusToBadgeVariant,
+  ProgressBar,
+  Switch,
 } from '@/components/ui/primitives';
+import { ConfirmDialog, Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/overlay';
-import { ErrorState, InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+  EmptyState,
+  ErrorState,
+  InlineAlert,
+  PageSkeleton,
+  useToast,
+} from '@/components/feedback/Feedback';
+import { formatDateTime, humanizeToken } from '@/lib/formatters';
+
+function SettingsNav({ active }) {
+  const items = [
+    { key: 'profile', label: 'Builder Profile & Skills', to: '/settings/profile' },
+    { key: 'account', label: 'Security & Account', to: '/settings/account' },
+    { key: 'notifications', label: 'Notifications', to: '/notifications' },
+  ];
+  return (
+    <nav
+      aria-label="Settings sections"
+      className="flex flex-wrap gap-2 border-b border-[var(--border-hairline)] pb-4"
+    >
+      {items.map((item) => (
+        <Link
+          key={item.key}
+          to={item.to}
+          className={`rounded-[var(--radius-sm)] border px-3 py-1.5 text-xs font-medium transition-colors ${
+            active === item.key
+              ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+              : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+          }`}
+        >
+          {item.label}
+        </Link>
+      ))}
+    </nav>
+  );
+}
 
 export function ProfileSettingsPage() {
-  const { refreshUser } = useAuth();
-  const { toast } = useToast();
-  const qc = useQueryClient();
-
-  const [selectedSkills, setSelectedSkills] = useState([]);
-  const [skillPick, setSkillPick] = useState('');
-  const [skillProf, setSkillProf] = useState('INTERMEDIATE');
-  const [interestsText, setInterestsText] = useState('');
-  const [rolesText, setRolesText] = useState('');
-  const [portfolioLinks, setPortfolioLinks] = useState([]);
+  const { refreshMe } = useAuth();
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
 
   const meQuery = useQuery({
     queryKey: ['users', 'me'],
     queryFn: () => api.get('/users/me'),
   });
 
-  const skillsCatalogQuery = useQuery({
+  const skillsQuery = useQuery({
     queryKey: ['taxonomy', 'skills'],
-    queryFn: () => api.get('/taxonomy/skills', { skipAuthRefresh: true }),
+    queryFn: () => api.get('/taxonomy/skills'),
     staleTime: 10 * 60_000,
   });
 
-  const {
-    register,
-    handleSubmit,
-    reset,
-    watch,
-    setValue,
-    formState: { errors, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(profileSchema),
-    defaultValues: {
-      displayName: '',
-      headline: '',
-      biography: '',
-      availability: 'AVAILABLE',
-      weeklyHours: 10,
-      timezone: 'UTC',
-      location: '',
-      experienceLevel: 'INTERMEDIATE',
-      visibility: 'PUBLIC',
-      showAvailability: true,
-      showLinks: true,
-      matchingOptOut: false,
+  const [displayName, setDisplayName] = useState('');
+  const [username, setUsername] = useState('');
+  const [headline, setHeadline] = useState('');
+  const [biography, setBiography] = useState('');
+  const [availability, setAvailability] = useState('AVAILABLE');
+  const [weeklyHours, setWeeklyHours] = useState(10);
+  const [experienceLevel, setExperienceLevel] = useState('INTERMEDIATE');
+  const [timezone, setTimezone] = useState('UTC');
+  const [location, setLocation] = useState('');
+  const [visibility, setVisibility] = useState('PUBLIC');
+  const [showAvailability, setShowAvailability] = useState(true);
+  const [showLinks, setShowLinks] = useState(true);
+  const [matchingOptOut, setMatchingOptOut] = useState(false);
+  const [preferredRolesText, setPreferredRolesText] = useState('');
+  const [interestsText, setInterestsText] = useState('');
+  const [skills, setSkills] = useState([]);
+  const [links, setLinks] = useState([]);
+  const [hydrated, setHydrated] = useState(false);
+
+  const [addSkillSlug, setAddSkillSlug] = useState('');
+  const [addSkillProf, setAddSkillProf] = useState('INTERMEDIATE');
+  const [addSkillYears, setAddSkillYears] = useState(2);
+
+  useEffect(() => {
+    if (meQuery.data && !hydrated) {
+      const m = meQuery.data;
+      setDisplayName(m.displayName || '');
+      setUsername(m.username || '');
+      setHeadline(m.headline || '');
+      setBiography(m.biography || '');
+      setAvailability(m.availability || 'AVAILABLE');
+      setWeeklyHours(m.weeklyHours ?? 10);
+      setExperienceLevel(m.experienceLevel || 'INTERMEDIATE');
+      setTimezone(m.timezone || 'UTC');
+      setLocation(m.location || '');
+      setVisibility(m.visibility || 'PUBLIC');
+      setShowAvailability(m.showAvailability ?? true);
+      setShowLinks(m.showLinks ?? true);
+      setMatchingOptOut(Boolean(m.matchingOptOut));
+      setPreferredRolesText((m.preferredRoles || []).join(', '));
+      setInterestsText((m.interests || []).join(', '));
+      setSkills(
+        (m.skills || []).map((s) => ({
+          skillSlug: s.slug,
+          name: s.name,
+          proficiency: s.proficiency || 'INTERMEDIATE',
+          yearsExperience: s.yearsExperience ?? 1,
+          evidenceNote: s.evidenceNote || '',
+        }))
+      );
+      setLinks((m.portfolioLinks || []).map((l) => ({ label: l.label, url: l.url })));
+      setHydrated(true);
+    }
+  }, [meQuery.data, hydrated]);
+
+  const updateMutation = useMutation({
+    mutationFn: (payload) => api.patch('/users/me', payload),
+    onSuccess: async () => {
+      notify({ title: 'Profile updated', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['users', 'me'] });
+      queryClient.invalidateQueries({ queryKey: ['builder', 'dashboard'] });
+      await refreshMe().catch(() => {});
+    },
+    onError: (err) => {
+      notify({ title: 'Could not save profile', description: err.message, tone: 'danger' });
     },
   });
 
-  useEffect(() => {
-    const me = meQuery.data;
-    if (!me) return;
-    reset({
-      displayName: me.displayName || '',
-      headline: me.headline || '',
-      biography: me.biography || '',
-      availability: me.availability || 'AVAILABLE',
-      weeklyHours: me.weeklyHours ?? 10,
-      timezone: me.timezone || 'UTC',
-      location: me.location || '',
-      experienceLevel: me.experienceLevel || 'INTERMEDIATE',
-      visibility: me.visibility || 'PUBLIC',
-      showAvailability: Boolean(me.showAvailability),
-      showLinks: Boolean(me.showLinks),
-      matchingOptOut: Boolean(me.matchingOptOut),
-    });
-    setSelectedSkills(
-      (me.skills || []).map((s) => ({
-        skillSlug: s.slug,
-        name: s.name,
-        proficiency: s.proficiency || 'INTERMEDIATE',
-        yearsExperience: s.yearsExperience ?? 1,
-        evidenceNote: s.evidenceNote || '',
-      }))
-    );
-    setInterestsText((me.interests || []).join(', '));
-    setRolesText((me.preferredRoles || []).join(', '));
-    setPortfolioLinks(me.portfolioLinks || []);
-  }, [meQuery.data, reset]);
-
-  const addSkill = () => {
-    if (!skillPick) return;
-    if (selectedSkills.some((s) => s.skillSlug === skillPick)) return;
-    const found = (skillsCatalogQuery.data || []).find((s) => s.slug === skillPick);
-    if (!found) return;
-    setSelectedSkills((prev) => [
-      ...prev,
-      {
-        skillSlug: found.slug,
-        name: found.name,
-        proficiency: skillProf,
-        yearsExperience: 2,
-        evidenceNote: '',
-      },
-    ]);
-    setSkillPick('');
-  };
-
-  const onSubmit = async (values) => {
-    try {
-      const payload = {
-        ...values,
-        interests: interestsText
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        preferredRoles: rolesText
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean),
-        skills: selectedSkills.map(({ skillSlug, proficiency, yearsExperience, evidenceNote }) => ({
-          skillSlug,
-          proficiency,
-          yearsExperience: Number(yearsExperience || 0),
-          evidenceNote,
-        })),
-        portfolioLinks: portfolioLinks.filter((l) => l.label?.trim() && l.url?.trim()),
-      };
-      await api.patch('/users/me', payload);
-      await refreshUser();
-      qc.invalidateQueries({ queryKey: ['users', 'me'] });
-      qc.invalidateQueries({ queryKey: ['dashboard'] });
-      toast({ title: 'Profile updated', variant: 'success' });
-    } catch (err) {
-      toast({ title: 'Update failed', description: err.message, variant: 'danger' });
-    }
-  };
-
   if (meQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-        <PageSkeleton cards={2} />
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={4} />
       </div>
     );
   }
 
   if (meQuery.isError) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
-        <ErrorState message={meQuery.error?.message || 'Unable to load profile.'} />
+      <div className="synergia-container py-10">
+        <ErrorState message={meQuery.error?.message} onRetry={() => meQuery.refetch()} />
       </div>
     );
   }
 
-  const me = meQuery.data;
-  const catalog = skillsCatalogQuery.data ?? [];
-  const completion = me.profileCompletion;
+  const m = meQuery.data;
+  const taxonomySkills = Array.isArray(skillsQuery.data) ? skillsQuery.data : [];
+  const pct = m?.profileCompletion?.completionPercent || 0;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="synergia-container py-10 space-y-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
             Builder Profile &amp; Skills
           </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Manage how challenges match your profile and what is visible on{' '}
-            <Link to={`/builders/${me.username}`} className="text-[var(--accent)] hover:underline">
-              /builders/{me.username}
-            </Link>
-            .
+          <p className="text-sm text-[var(--text-secondary)]">
+            Configure availability, deterministic matching inputs, skills, and public portfolio
+            links.
           </p>
         </div>
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/settings/account">Account &amp; Security →</Link>
-        </Button>
-      </div>
+        {m?.username ? (
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/builders/${m.username}`}>
+              <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              View Public Profile
+            </Link>
+          </Button>
+        ) : null}
+      </header>
 
-      {completion && (
-        <Card>
-          <CardContent className="pt-5">
-            <div className="flex items-center justify-between text-sm">
-              <span className="font-semibold text-[var(--text)]">Profile Completion</span>
-              <strong className="text-[var(--accent)]">{completion.completionPercent}%</strong>
-            </div>
-            <div className="mt-2 h-2 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
-              <div
-                className="h-full bg-[var(--accent)]"
-                style={{ width: `${completion.completionPercent}%` }}
-              />
-            </div>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {completion.steps?.map((st) => (
-                <Badge key={st.key} variant={st.completed ? 'success' : 'outline'}>
-                  {st.completed ? '✓ ' : ''}
-                  {st.label}
-                </Badge>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <SettingsNav active="profile" />
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <User className="h-4 w-4 text-[var(--accent)]" /> Core Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <Label htmlFor="prof-name">Display name *</Label>
-                <Input
-                  id="prof-name"
-                  className="mt-1"
-                  error={errors.displayName?.message}
-                  {...register('displayName')}
-                />
-                {errors.displayName && (
-                  <p className="mt-1 text-xs text-[var(--danger)]">{errors.displayName.message}</p>
-                )}
+      <div className="grid gap-8 lg:grid-cols-12">
+        <form
+          className="lg:col-span-8 space-y-6"
+          onSubmit={(e) => {
+            e.preventDefault();
+            updateMutation.mutate({
+              displayName: displayName.trim(),
+              username: username.trim().toLowerCase(),
+              headline: headline.trim(),
+              biography: biography.trim(),
+              availability,
+              weeklyHours: Number(weeklyHours) || 0,
+              experienceLevel,
+              timezone: timezone.trim(),
+              location: location.trim(),
+              visibility,
+              showAvailability,
+              showLinks,
+              matchingOptOut,
+              preferredRoles: preferredRolesText
+                .split(',')
+                .map((x) => x.trim())
+                .filter(Boolean)
+                .slice(0, 8),
+              interests: interestsText
+                .split(',')
+                .map((x) => x.trim())
+                .filter(Boolean)
+                .slice(0, 12),
+              skills: skills.map((s) => ({
+                skillSlug: s.skillSlug,
+                proficiency: s.proficiency,
+                yearsExperience: Number(s.yearsExperience) || 0,
+                evidenceNote: s.evidenceNote || '',
+              })),
+              portfolioLinks: links.filter((l) => l.label.trim() && l.url.trim()),
+            });
+          }}
+        >
+          <Card>
+            <CardHeader>
+              <CardTitle>Identity &amp; Overview</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="Display Name" htmlFor="prof-name" required>
+                  <Input
+                    id="prof-name"
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Username" htmlFor="prof-username" required>
+                  <Input
+                    id="prof-username"
+                    required
+                    className="font-mono"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                  />
+                </FormField>
               </div>
-              <div>
-                <Label htmlFor="prof-headline">Headline</Label>
+
+              <FormField label="Headline" htmlFor="prof-headline">
                 <Input
                   id="prof-headline"
-                  className="mt-1"
-                  placeholder="e.g. Offline-First Systems & Civic Engineer"
-                  {...register('headline')}
+                  value={headline}
+                  onChange={(e) => setHeadline(e.target.value)}
+                  placeholder="Systems Engineer focusing on resilient civic tools"
                 />
-              </div>
-            </div>
+              </FormField>
 
-            <div>
-              <Label htmlFor="prof-bio">Biography</Label>
-              <Textarea id="prof-bio" rows={3} className="mt-1" {...register('biography')} />
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-4">
-              <div>
-                <Label>Availability</Label>
-                <Select
-                  value={watch('availability')}
-                  onValueChange={(v) => setValue('availability', v)}
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="AVAILABLE">Available</SelectItem>
-                    <SelectItem value="LIMITED">Limited</SelectItem>
-                    <SelectItem value="UNAVAILABLE">Unavailable</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="prof-hours">Weekly Hours</Label>
-                <Input
-                  id="prof-hours"
-                  type="number"
-                  className="mt-1"
-                  {...register('weeklyHours')}
+              <FormField label="Biography" htmlFor="prof-bio">
+                <Textarea
+                  id="prof-bio"
+                  value={biography}
+                  onChange={(e) => setBiography(e.target.value)}
+                  placeholder="Share domain experience, field engineering background, or research focus..."
                 />
-              </div>
-              <div>
-                <Label>Experience Level</Label>
-                <Select
-                  value={watch('experienceLevel')}
-                  onValueChange={(v) => setValue('experienceLevel', v)}
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="ENTRY">Entry</SelectItem>
-                    <SelectItem value="INTERMEDIATE">Intermediate</SelectItem>
-                    <SelectItem value="SENIOR">Senior</SelectItem>
-                    <SelectItem value="PRINCIPAL">Principal</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label htmlFor="prof-tz">Timezone</Label>
-                <Input id="prof-tz" className="mt-1" {...register('timezone')} />
-              </div>
-            </div>
+              </FormField>
 
-            <div className="grid gap-4 sm:grid-cols-3">
-              <div>
-                <Label htmlFor="prof-loc">Location</Label>
-                <Input id="prof-loc" className="mt-1" {...register('location')} />
-              </div>
-              <div>
-                <Label htmlFor="prof-roles">Preferred Roles (comma separated)</Label>
-                <Input
-                  id="prof-roles"
-                  className="mt-1"
-                  value={rolesText}
-                  onChange={(e) => setRolesText(e.target.value)}
-                  placeholder="Backend Lead, Systems"
-                />
-              </div>
-              <div>
-                <Label htmlFor="prof-int">Interests (comma separated)</Label>
-                <Input
-                  id="prof-int"
-                  className="mt-1"
-                  value={interestsText}
-                  onChange={(e) => setInterestsText(e.target.value)}
-                  placeholder="civic-tech, offline-first"
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Verified Skills &amp; Evidence</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="flex flex-wrap gap-2">
-              <div className="min-w-[200px] flex-1">
-                <Select value={skillPick} onValueChange={setSkillPick}>
-                  <SelectTrigger aria-label="Choose skill from catalog">
-                    <SelectValue placeholder="Choose skill…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {catalog.map((s) => (
-                      <SelectItem key={s.slug} value={s.slug}>
-                        {s.name} ({s.category})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="w-40">
-                <Select value={skillProf} onValueChange={setSkillProf}>
-                  <SelectTrigger aria-label="Skill proficiency">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BEGINNER">Beginner</SelectItem>
-                    <SelectItem value="INTERMEDIATE">Intermediate</SelectItem>
-                    <SelectItem value="ADVANCED">Advanced</SelectItem>
-                    <SelectItem value="EXPERT">Expert</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <Button type="button" variant="outline" onClick={addSkill}>
-                <Plus className="h-4 w-4" /> Add Skill
-              </Button>
-            </div>
-
-            {selectedSkills.length > 0 && (
-              <div className="space-y-2">
-                {selectedSkills.map((sk, idx) => (
-                  <div
-                    key={sk.skillSlug}
-                    className="grid gap-2 sm:grid-cols-12 items-center rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-2.5"
+              <div className="grid gap-4 sm:grid-cols-4">
+                <FormField label="Availability" htmlFor="prof-avail">
+                  <SelectNative
+                    id="prof-avail"
+                    value={availability}
+                    onChange={(e) => setAvailability(e.target.value)}
                   >
-                    <div className="sm:col-span-4 text-sm font-medium text-[var(--text)]">
-                      {sk.name || sk.skillSlug}{' '}
-                      <span className="text-xs text-[var(--text-muted)]">({sk.proficiency})</span>
-                    </div>
-                    <div className="sm:col-span-7">
-                      <Input
-                        placeholder="Evidence note (project or verifiable experience)"
-                        value={sk.evidenceNote}
-                        onChange={(e) =>
-                          setSelectedSkills((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, evidenceNote: e.target.value } : item
-                            )
-                          )
-                        }
-                      />
-                    </div>
-                    <div className="sm:col-span-1 flex justify-end">
+                    <option value="AVAILABLE">Available</option>
+                    <option value="LIMITED">Limited</option>
+                    <option value="UNAVAILABLE">Unavailable</option>
+                  </SelectNative>
+                </FormField>
+                <FormField label="Weekly Hours" htmlFor="prof-hours">
+                  <Input
+                    id="prof-hours"
+                    type="number"
+                    min={0}
+                    max={80}
+                    value={weeklyHours}
+                    onChange={(e) => setWeeklyHours(e.target.value)}
+                  />
+                </FormField>
+                <FormField label="Experience" htmlFor="prof-exp">
+                  <SelectNative
+                    id="prof-exp"
+                    value={experienceLevel}
+                    onChange={(e) => setExperienceLevel(e.target.value)}
+                  >
+                    <option value="ENTRY">Entry</option>
+                    <option value="INTERMEDIATE">Intermediate</option>
+                    <option value="SENIOR">Senior</option>
+                    <option value="PRINCIPAL">Principal</option>
+                  </SelectNative>
+                </FormField>
+                <FormField label="Timezone" htmlFor="prof-tz">
+                  <Input
+                    id="prof-tz"
+                    value={timezone}
+                    onChange={(e) => setTimezone(e.target.value)}
+                  />
+                </FormField>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="Preferred Roles (comma separated)" htmlFor="prof-roles">
+                  <Input
+                    id="prof-roles"
+                    value={preferredRolesText}
+                    onChange={(e) => setPreferredRolesText(e.target.value)}
+                    placeholder="Backend Architect, Field QA"
+                  />
+                </FormField>
+                <FormField label="Interests (comma separated)" htmlFor="prof-interests">
+                  <Input
+                    id="prof-interests"
+                    value={interestsText}
+                    onChange={(e) => setInterestsText(e.target.value)}
+                    placeholder="Climate Telemetry, Public Health"
+                  />
+                </FormField>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Skills Manager */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Verified Skills Inventory</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              {skills.length > 0 ? (
+                <div className="space-y-2">
+                  {skills.map((sk) => (
+                    <div
+                      key={sk.skillSlug}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
+                    >
+                      <div>
+                        <span className="font-semibold text-[var(--text-primary)]">
+                          {sk.name || humanizeToken(sk.skillSlug)}
+                        </span>
+                        <span className="ml-2 text-[var(--text-muted)]">
+                          {humanizeToken(sk.proficiency)} · {sk.yearsExperience} yrs
+                        </span>
+                      </div>
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
-                        aria-label={`Remove ${sk.name || sk.skillSlug}`}
+                        size="xs"
+                        aria-label={`Remove ${sk.skillSlug}`}
                         onClick={() =>
-                          setSelectedSkills((prev) => prev.filter((_, i) => i !== idx))
+                          setSkills((prev) => prev.filter((x) => x.skillSlug !== sk.skillSlug))
                         }
                       >
-                        <Trash2 className="h-4 w-4 text-[var(--danger)]" />
+                        <Trash2 className="h-3.5 w-3.5 text-[var(--danger)]" aria-hidden="true" />
                       </Button>
                     </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Portfolio Links &amp; Privacy Controls</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              {portfolioLinks.map((link, idx) => (
-                <div key={idx} className="grid gap-2 sm:grid-cols-12 items-center">
-                  <div className="sm:col-span-4">
-                    <Input
-                      placeholder="Label (e.g. GitHub)"
-                      value={link.label}
-                      onChange={(e) =>
-                        setPortfolioLinks((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, label: e.target.value } : item
-                          )
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="sm:col-span-7">
-                    <Input
-                      placeholder="https://..."
-                      value={link.url}
-                      onChange={(e) =>
-                        setPortfolioLinks((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, url: e.target.value } : item
-                          )
-                        )
-                      }
-                    />
-                  </div>
-                  <div className="sm:col-span-1 flex justify-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => setPortfolioLinks((prev) => prev.filter((_, i) => i !== idx))}
-                    >
-                      <Trash2 className="h-4 w-4 text-[var(--danger)]" />
-                    </Button>
-                  </div>
+                  ))}
                 </div>
-              ))}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  setPortfolioLinks((prev) => [...prev, { label: 'Portfolio', url: '' }])
-                }
-              >
-                <Plus className="h-3.5 w-3.5" /> Add Portfolio Link
-              </Button>
-            </div>
+              ) : null}
 
-            <div className="grid gap-4 sm:grid-cols-2 border-t border-[var(--border)] pt-4">
-              <div>
-                <Label>Profile Visibility</Label>
-                <Select
-                  value={watch('visibility')}
-                  onValueChange={(v) => setValue('visibility', v)}
-                >
-                  <SelectTrigger className="mt-1">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="PUBLIC">Public (anyone)</SelectItem>
-                    <SelectItem value="MEMBERS_ONLY">Members only</SelectItem>
-                    <SelectItem value="PRIVATE">Private (you &amp; teams)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2 text-xs text-[var(--text-muted)] pt-2">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="accent-[var(--accent)]"
-                    {...register('showAvailability')}
-                  />
-                  <span>Show weekly availability on public profile</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="accent-[var(--accent)]"
-                    {...register('showLinks')}
-                  />
-                  <span>Show external portfolio links publicly</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    className="accent-[var(--accent)]"
-                    {...register('matchingOptOut')}
-                  />
-                  <span>Opt out of challenge/builder matching recommendations</span>
-                </label>
-              </div>
-            </div>
+              {taxonomySkills.length > 0 ? (
+                <div className="flex flex-wrap items-end gap-2 border-t border-[var(--border-hairline)] pt-3">
+                  <div className="flex-1 min-w-[160px]">
+                    <FormField label="Add Skill" htmlFor="add-skill-select">
+                      <SelectNative
+                        id="add-skill-select"
+                        value={addSkillSlug}
+                        onChange={(e) => setAddSkillSlug(e.target.value)}
+                      >
+                        <option value="">Select skill...</option>
+                        {taxonomySkills
+                          .filter((ts) => !skills.some((s) => s.skillSlug === ts.slug))
+                          .map((ts) => (
+                            <option key={ts.slug} value={ts.slug}>
+                              {ts.name} ({ts.category})
+                            </option>
+                          ))}
+                      </SelectNative>
+                    </FormField>
+                  </div>
+                  <div className="w-36">
+                    <FormField label="Proficiency" htmlFor="add-skill-prof">
+                      <SelectNative
+                        id="add-skill-prof"
+                        value={addSkillProf}
+                        onChange={(e) => setAddSkillProf(e.target.value)}
+                      >
+                        <option value="BEGINNER">Beginner</option>
+                        <option value="INTERMEDIATE">Intermediate</option>
+                        <option value="ADVANCED">Advanced</option>
+                        <option value="EXPERT">Expert</option>
+                      </SelectNative>
+                    </FormField>
+                  </div>
+                  <div className="w-20">
+                    <FormField label="Years" htmlFor="add-skill-yrs">
+                      <Input
+                        id="add-skill-yrs"
+                        type="number"
+                        min={0}
+                        max={60}
+                        value={addSkillYears}
+                        onChange={(e) => setAddSkillYears(e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={!addSkillSlug}
+                    onClick={() => {
+                      const found = taxonomySkills.find((ts) => ts.slug === addSkillSlug);
+                      if (!found) return;
+                      setSkills((prev) => [
+                        ...prev,
+                        {
+                          skillSlug: found.slug,
+                          name: found.name,
+                          proficiency: addSkillProf,
+                          yearsExperience: Number(addSkillYears) || 1,
+                          evidenceNote: '',
+                        },
+                      ]);
+                      setAddSkillSlug('');
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add Skill
+                  </Button>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
 
-            <div className="flex justify-end pt-2">
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? 'Saving profile…' : 'Save Profile Changes'}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </form>
+          {/* Privacy & Portfolio Links */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Visibility &amp; Matching Privacy</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="Profile Visibility" htmlFor="prof-vis">
+                  <SelectNative
+                    id="prof-vis"
+                    value={visibility}
+                    onChange={(e) => setVisibility(e.target.value)}
+                  >
+                    <option value="PUBLIC">Public</option>
+                    <option value="MEMBERS_ONLY">Signed-In Members Only</option>
+                    <option value="PRIVATE">Private</option>
+                  </SelectNative>
+                </FormField>
+                <FormField label="Location (optional)" htmlFor="prof-loc">
+                  <Input
+                    id="prof-loc"
+                    value={location}
+                    onChange={(e) => setLocation(e.target.value)}
+                    placeholder="City or region"
+                  />
+                </FormField>
+              </div>
+
+              <div className="space-y-3 border-t border-[var(--border-hairline)] pt-3 text-sm">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-[var(--text-primary)]">
+                      Opt out of deterministic builder matching
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Hide your profile from organization recommended-builder queries.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={matchingOptOut}
+                    onCheckedChange={setMatchingOptOut}
+                    aria-label="Opt out of builder matching"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end border-t border-[var(--border-hairline)] pt-4">
+                <Button type="submit" size="lg" loading={updateMutation.isPending}>
+                  Save Profile Changes
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        </form>
+
+        <aside className="lg:col-span-4 space-y-4 h-fit">
+          <Card>
+            <CardHeader>
+              <CardTitle>Profile Readiness ({pct}%)</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <ProgressBar value={pct} label="Profile readiness" />
+              <ul className="space-y-1.5 pt-2 text-xs">
+                {(m?.profileCompletion?.steps || []).map((st) => (
+                  <li
+                    key={st.key}
+                    className="flex items-center justify-between text-[var(--text-secondary)]"
+                  >
+                    <span>{st.label}</span>
+                    <Badge variant={st.completed ? 'success' : 'outline'}>
+                      {st.completed ? 'Done' : 'Pending'}
+                    </Badge>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </aside>
+      </div>
     </div>
   );
 }
 
 export function AccountSettingsPage() {
-  const { logout, capabilities } = useAuth();
-  const { toast } = useToast();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { notify } = useToast();
 
-  const [rotatePw, setRotatePw] = useState('');
-  const [newCodes, setNewCodes] = useState(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [rotatePassword, setRotatePassword] = useState('');
+  const [rotatedCodes, setRotatedCodes] = useState(null);
+  const [deactivateOpen, setDeactivateOpen] = useState(false);
 
-  const meQuery = useQuery({
-    queryKey: ['users', 'me'],
-    queryFn: () => api.get('/users/me'),
-  });
-
-  const {
-    register,
-    handleSubmit,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm({ resolver: zodResolver(changePasswordSchema) });
-
-  const onChangePassword = async (values) => {
-    try {
-      await api.post('/auth/change-password', values);
-      toast({
-        title: 'Password updated',
-        description: 'Please sign in again with your new password.',
-        variant: 'success',
-      });
-      reset();
-      await logout();
-      navigate('/login');
-    } catch (err) {
-      toast({ title: 'Change password failed', description: err.message, variant: 'danger' });
-    }
-  };
-
-  const rotateMutation = useMutation({
-    mutationFn: () => api.post('/auth/recovery-codes/rotate', { currentPassword: rotatePw }),
-    onSuccess: (res) => {
-      setNewCodes(res.recoveryCodes);
-      setRotatePw('');
-      toast({ title: 'Recovery codes rotated', variant: 'success' });
+  const changePwdMutation = useMutation({
+    mutationFn: (payload) => api.post('/auth/change-password', payload),
+    onSuccess: () => {
+      setCurrentPassword('');
+      setNewPassword('');
+      notify({ title: 'Password updated cleanly', tone: 'success' });
     },
     onError: (err) =>
-      toast({ title: 'Rotation failed', description: err.message, variant: 'danger' }),
+      notify({ title: 'Password update failed', description: err.message, tone: 'danger' }),
   });
 
-  const resendVerification = async () => {
-    try {
-      const res = await api.post('/auth/resend-verification');
-      toast({
-        title: res.emailSent ? 'Verification email sent' : 'Email delivery disabled in local mode',
-        variant: 'info',
-      });
-    } catch (err) {
-      toast({ title: 'Resend failed', description: err.message, variant: 'danger' });
-    }
-  };
+  const rotateCodesMutation = useMutation({
+    mutationFn: (payload) => api.post('/auth/recovery-codes/rotate', payload),
+    onSuccess: (res) => {
+      setRotatePassword('');
+      setRotatedCodes(res.recoveryCodes || []);
+      notify({ title: 'New 8 recovery codes generated', tone: 'success' });
+    },
+    onError: (err) =>
+      notify({ title: 'Rotation failed', description: err.message, tone: 'danger' }),
+  });
 
-  const exportPersonalData = async () => {
+  const deactivateMutation = useMutation({
+    mutationFn: () => api.post('/users/me/deactivate'),
+    onSuccess: async () => {
+      setDeactivateOpen(false);
+      await logout();
+      notify({ title: 'Account deactivated', tone: 'info' });
+      navigate('/');
+    },
+    onError: (err) =>
+      notify({ title: 'Deactivation failed', description: err.message, tone: 'danger' }),
+  });
+
+  const handleExportData = async () => {
     try {
       const data = await api.get('/users/me/export');
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `synergia-export-${meQuery.data?.username || 'account'}.json`;
+      a.download = `synergia-export-${user?.username || 'account'}.json`;
       a.click();
       URL.revokeObjectURL(url);
+      notify({ title: 'Personal data JSON exported', tone: 'success' });
     } catch (err) {
-      toast({ title: 'Export failed', description: err.message, variant: 'danger' });
+      notify({ title: 'Export failed', description: err.message, tone: 'danger' });
     }
   };
-
-  const deactivateAccount = async () => {
-    if (!window.confirm('Deactivate your account? You will be signed out immediately.')) return;
-    try {
-      await api.post('/users/me/deactivate');
-      await logout();
-      navigate('/');
-    } catch (err) {
-      toast({ title: 'Deactivation failed', description: err.message, variant: 'danger' });
-    }
-  };
-
-  const me = meQuery.data;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">
-            Account &amp; Security
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Manage credentials, recovery codes, personal data portability, and account status.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" asChild>
-          <Link to="/settings/profile">← Builder Profile</Link>
-        </Button>
-      </div>
+    <div className="synergia-container py-10 max-w-4xl space-y-6">
+      <header className="space-y-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+          Account &amp; Security Settings
+        </h1>
+        <p className="text-sm text-[var(--text-secondary)]">
+          Manage your password, single-use recovery codes, personal data portability, and account
+          lifecycle.
+        </p>
+      </header>
 
-      {me && (
-        <Card>
-          <CardContent className="pt-5 flex flex-wrap items-center justify-between gap-3">
-            <div className="text-sm">
-              <p className="font-semibold text-[var(--text)]">{me.email}</p>
-              <p className="text-xs text-[var(--text-muted)]">
-                Role: {me.platformRole} · Remaining recovery codes:{' '}
-                <strong>{me.remainingRecoveryCodes}</strong>
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <Badge variant={me.emailVerified ? 'success' : 'warning'}>
-                {me.emailVerified ? 'Email Verified' : 'Unverified Email'}
-              </Badge>
-              {!me.emailVerified && (
-                <Button size="sm" variant="outline" onClick={resendVerification}>
-                  Resend Verification {capabilities?.emailEnabled ? '' : '(No-Email Mode)'}
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      )}
+      <SettingsNav active="account" />
 
       <div className="grid gap-6 md:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Change Password</CardTitle>
-            <CardDescription>
-              Changing password revokes existing active refresh sessions.
-            </CardDescription>
+            <CardTitle>Change Password</CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit(onChangePassword)} className="space-y-3">
-              <div>
-                <Label htmlFor="cp-curr">Current password</Label>
-                <Input
-                  id="cp-curr"
-                  type="password"
-                  className="mt-1"
-                  {...register('currentPassword')}
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                changePwdMutation.mutate({ currentPassword, newPassword });
+              }}
+            >
+              <FormField label="Current Password" htmlFor="sec-cur-pwd" required>
+                <PasswordInput
+                  id="sec-cur-pwd"
+                  required
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
                 />
-                {errors.currentPassword && (
-                  <p className="mt-1 text-xs text-[var(--danger)]">
-                    {errors.currentPassword.message}
-                  </p>
-                )}
-              </div>
-              <div>
-                <Label htmlFor="cp-new">New password (min 10 chars)</Label>
-                <Input id="cp-new" type="password" className="mt-1" {...register('newPassword')} />
-                {errors.newPassword && (
-                  <p className="mt-1 text-xs text-[var(--danger)]">{errors.newPassword.message}</p>
-                )}
-              </div>
-              <Button type="submit" size="sm" disabled={isSubmitting}>
+              </FormField>
+              <FormField
+                label="New Password"
+                htmlFor="sec-new-pwd"
+                required
+                hint="Minimum 10 characters."
+              >
+                <PasswordInput
+                  id="sec-new-pwd"
+                  required
+                  minLength={10}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+              </FormField>
+              <Button type="submit" loading={changePwdMutation.isPending}>
                 Update Password
               </Button>
             </form>
@@ -699,211 +650,319 @@ export function AccountSettingsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <KeyRound className="h-4 w-4 text-[var(--accent)]" /> Rotate Recovery Codes
-            </CardTitle>
-            <CardDescription>
-              Generate 8 fresh single-use recovery codes (invalidates older unused codes).
-            </CardDescription>
+            <CardTitle>Rotate Recovery Codes</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div>
-              <Label htmlFor="rot-pw">Confirm current password</Label>
-              <Input
-                id="rot-pw"
-                type="password"
-                className="mt-1"
-                value={rotatePw}
-                onChange={(e) => setRotatePw(e.target.value)}
-              />
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={!rotatePw || rotateMutation.isPending}
-              onClick={() => rotateMutation.mutate()}
+          <CardContent className="space-y-4">
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              Remaining single-use codes:{' '}
+              <strong className="font-mono text-[var(--text-primary)]">
+                {user?.remainingRecoveryCodes ?? '—'}
+              </strong>
+              . Generating new codes invalidates previous unused codes immediately.
+            </p>
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                rotateCodesMutation.mutate({ currentPassword: rotatePassword });
+              }}
             >
-              Rotate 8 Recovery Codes
-            </Button>
+              <FormField label="Confirm Current Password" htmlFor="sec-rot-pwd" required>
+                <PasswordInput
+                  id="sec-rot-pwd"
+                  required
+                  value={rotatePassword}
+                  onChange={(e) => setRotatePassword(e.target.value)}
+                />
+              </FormField>
+              <Button type="submit" variant="outline" loading={rotateCodesMutation.isPending}>
+                <KeyRound className="h-4 w-4" aria-hidden="true" />
+                Generate Fresh Recovery Codes
+              </Button>
+            </form>
 
-            {newCodes && (
-              <div className="grid grid-cols-2 gap-1.5 rounded bg-[var(--bg)] p-3 font-mono text-xs border border-[var(--accent)]">
-                {newCodes.map((c) => (
-                  <div key={c}>{c}</div>
+            {rotatedCodes ? (
+              <div className="grid grid-cols-2 gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 font-mono text-xs">
+                {rotatedCodes.map((c) => (
+                  <div key={c} className="rounded bg-[var(--bg-surface)] px-2 py-1 text-center">
+                    {c}
+                  </div>
                 ))}
               </div>
-            )}
+            ) : null}
           </CardContent>
         </Card>
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Data Export &amp; Account Lifecycle</CardTitle>
+          <CardTitle>Data Portability &amp; Deactivation</CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-wrap items-center justify-between gap-4">
-          <Button variant="outline" size="sm" onClick={exportPersonalData}>
-            <Download className="h-4 w-4" /> Download Personal Data JSON
-          </Button>
-          <Button variant="destructive" size="sm" onClick={deactivateAccount}>
-            <ShieldAlert className="h-4 w-4" /> Deactivate Account
-          </Button>
+        <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="space-y-1">
+            <p className="text-sm font-medium text-[var(--text-primary)]">
+              Download account JSON snapshot or deactivate access
+            </p>
+            <p className="text-xs text-[var(--text-muted)]">
+              Exports profile details, skills, preferences, and links in structured JSON.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={handleExportData}>
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              Export Personal JSON
+            </Button>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={() => setDeactivateOpen(true)}
+            >
+              Deactivate Account
+            </Button>
+          </div>
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={deactivateOpen}
+        onOpenChange={setDeactivateOpen}
+        title="Deactivate your SYNERGIA account?"
+        description="Your active sessions will terminate immediately and your profile will no longer be visible. Published public impact records retain factual attribution."
+        confirmLabel="Confirm Deactivation"
+        loading={deactivateMutation.isPending}
+        onConfirm={() => deactivateMutation.mutate()}
+      />
     </div>
   );
 }
 
 export function NotificationsPage() {
-  const { toast } = useToast();
-  const qc = useQueryClient();
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
+  const [unreadOnly, setUnreadOnly] = useState(false);
 
   const feedQuery = useQuery({
-    queryKey: ['notifications', 'feed'],
-    queryFn: () => api.get('/notifications?size=40'),
+    queryKey: ['notifications', 'feed', unreadOnly],
+    queryFn: () => api.get(`/notifications?unreadOnly=${unreadOnly}&size=25`),
   });
 
   const prefsQuery = useQuery({
-    queryKey: ['notifications', 'preferences'],
+    queryKey: ['notifications', 'prefs'],
     queryFn: () => api.get('/notifications/preferences'),
   });
 
   const markReadMutation = useMutation({
     mutationFn: (id) => api.post(`/notifications/${id}/read`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+    },
   });
 
   const markAllMutation = useMutation({
     mutationFn: () => api.post('/notifications/read-all'),
     onSuccess: () => {
-      toast({ title: 'All notifications marked read', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['notifications'] });
+      notify({ title: 'All notifications marked read', tone: 'info' });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
     },
   });
 
-  const togglePrefMutation = useMutation({
-    mutationFn: (pref) => api.patch('/notifications/preferences', pref),
+  const updatePrefMutation = useMutation({
+    mutationFn: (payload) => api.patch('/notifications/preferences', payload),
     onSuccess: () => {
-      toast({ title: 'Notification preference updated', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['notifications', 'preferences'] });
+      notify({ title: 'Preferences saved', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'prefs'] });
     },
+    onError: (err) =>
+      notify({ title: 'Could not update preference', description: err.message, tone: 'danger' }),
   });
 
-  const items = feedQuery.data?.notifications?.content ?? [];
-  const prefs = prefsQuery.data ?? [];
+  const feed = feedQuery.data?.notifications?.content || [];
+  const prefs = prefsQuery.data || [];
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="synergia-container py-10 max-w-4xl space-y-6">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-[var(--text)]">Notifications</h1>
-          <p className="mt-1 text-sm text-[var(--text-muted)]">
-            Persisted in-app activity feed and channel delivery controls.
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            Notifications &amp; Delivery Preferences
+          </h1>
+          <p className="text-sm text-[var(--text-secondary)]">
+            Real-time alerts for workspace mentions, application clarifications, and rubric reviews.
           </p>
         </div>
         <Button
-          size="sm"
+          type="button"
           variant="outline"
-          disabled={markAllMutation.isPending}
+          size="sm"
+          loading={markAllMutation.isPending}
           onClick={() => markAllMutation.mutate()}
         >
-          <Check className="h-4 w-4" /> Mark all read
+          <CheckCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          Mark all read
         </Button>
-      </div>
+      </header>
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2 space-y-3">
-          {feedQuery.isLoading ? (
-            <PageSkeleton cards={3} />
-          ) : items.length === 0 ? (
-            <InlineAlert tone="info" title="You're caught up" description="No notifications yet." />
-          ) : (
-            items.map((n) => (
-              <Card key={n.id} className={n.readAt ? 'opacity-80' : 'border-[var(--accent)]/60'}>
-                <CardContent className="pt-4 flex items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={statusToBadgeVariant(n.category)}>
-                        {n.category?.replaceAll('_', ' ')}
-                      </Badge>
-                      <span className="text-xs text-[var(--text-muted)]">
-                        {formatDate(n.createdAt, { includeTime: true })}
-                      </span>
-                    </div>
-                    <h2 className="mt-1.5 font-semibold text-sm text-[var(--text)]">{n.title}</h2>
-                    <p className="mt-0.5 text-sm text-[var(--text-muted)]">{n.body}</p>
-                    {n.actionUrl && (
-                      <Link
-                        to={n.actionUrl}
-                        className="mt-2 inline-block text-xs font-medium text-[var(--accent)] hover:underline"
-                      >
-                        Open link →
-                      </Link>
-                    )}
-                  </div>
-                  {!n.readAt && (
-                    <Button size="sm" variant="ghost" onClick={() => markReadMutation.mutate(n.id)}>
-                      Mark read
-                    </Button>
-                  )}
-                </CardContent>
-              </Card>
-            ))
-          )}
-        </div>
+      <SettingsNav active="notifications" />
 
-        <Card className="h-fit">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Bell className="h-4 w-4 text-[var(--accent)]" /> Category Preferences
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-xs">
-            {prefs.map((p) => (
-              <div
-                key={p.category}
-                className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2 last:border-none"
+      <Tabs defaultValue="inbox">
+        <TabsList>
+          <TabsTrigger value="inbox">
+            <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+            Inbox ({feedQuery.data?.unreadCount || 0} unread)
+          </TabsTrigger>
+          <TabsTrigger value="prefs">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Preferences
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="inbox" className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => setUnreadOnly(false)}
+                className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                  !unreadOnly
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                }`}
               >
-                <span className="font-medium text-[var(--text)]">
-                  {p.category?.replaceAll('_', ' ')}
-                </span>
-                <div className="flex items-center gap-3">
-                  <label className="flex items-center gap-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={p.inAppEnabled}
-                      className="accent-[var(--accent)]"
-                      onChange={(e) =>
-                        togglePrefMutation.mutate({
-                          category: p.category,
-                          inAppEnabled: e.target.checked,
-                          emailEnabled: p.emailEnabled,
-                        })
-                      }
-                    />
-                    <span>In-App</span>
-                  </label>
-                  <label className="flex items-center gap-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={p.emailEnabled}
-                      className="accent-[var(--accent)]"
-                      onChange={(e) =>
-                        togglePrefMutation.mutate({
-                          category: p.category,
-                          inAppEnabled: p.inAppEnabled,
-                          emailEnabled: e.target.checked,
-                        })
-                      }
-                    />
-                    <span>Email</span>
-                  </label>
-                </div>
+                All Alerts
+              </button>
+              <button
+                type="button"
+                onClick={() => setUnreadOnly(true)}
+                className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer ${
+                  unreadOnly
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
+                }`}
+              >
+                Unread Only
+              </button>
+            </div>
+          </div>
+
+          {feedQuery.isLoading ? (
+            <PageSkeleton rows={2} />
+          ) : feed.length === 0 ? (
+            <EmptyState
+              icon={<Bell className="h-5 w-5" aria-hidden="true" />}
+              title={unreadOnly ? 'No unread notifications' : 'Your notification inbox is empty'}
+              description="Updates from applications, workspaces, and challenge evaluations appear here."
+            />
+          ) : (
+            <Card>
+              <div className="divide-y divide-[var(--border-hairline)]">
+                {feed.map((n) => (
+                  <div
+                    key={n.id}
+                    className={`flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
+                      !n.readAt ? 'bg-[var(--accent-soft)]/30' : ''
+                    }`}
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2">
+                        {!n.readAt ? (
+                          <span
+                            className="h-2 w-2 rounded-full bg-[var(--accent)]"
+                            aria-label="Unread"
+                          />
+                        ) : null}
+                        <p className="text-sm font-semibold text-[var(--text-primary)]">
+                          {n.title}
+                        </p>
+                        <Badge variant="outline">{humanizeToken(n.category)}</Badge>
+                      </div>
+                      <p className="text-xs text-[var(--text-secondary)]">{n.body}</p>
+                      <p className="text-[11px] text-[var(--text-muted)]">
+                        {formatDateTime(n.createdAt)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center gap-2 shrink-0">
+                      {n.actionUrl ? (
+                        <Button asChild size="xs" variant="outline">
+                          <Link to={n.actionUrl}>Open</Link>
+                        </Button>
+                      ) : null}
+                      {!n.readAt ? (
+                        <Button
+                          type="button"
+                          size="xs"
+                          variant="ghost"
+                          onClick={() => markReadMutation.mutate(n.id)}
+                        >
+                          Mark read
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </CardContent>
-        </Card>
-      </div>
+            </Card>
+          )}
+        </TabsContent>
+
+        <TabsContent value="prefs">
+          <Card>
+            <CardHeader>
+              <CardTitle>Notification Category Channels</CardTitle>
+            </CardHeader>
+            <CardContent className="divide-y divide-[var(--border-hairline)]">
+              {prefs.map((p) => (
+                <div
+                  key={p.category}
+                  className="flex flex-wrap items-center justify-between gap-4 py-3.5 first:pt-0 last:pb-0 text-sm"
+                >
+                  <div>
+                    <p className="font-medium text-[var(--text-primary)]">
+                      {humanizeToken(p.category)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-6 text-xs">
+                    <label className="flex items-center gap-2 text-[var(--text-secondary)]">
+                      <span>In-App</span>
+                      <Switch
+                        checked={p.inAppEnabled}
+                        onCheckedChange={(checked) =>
+                          updatePrefMutation.mutate({
+                            category: p.category,
+                            inAppEnabled: checked,
+                            emailEnabled: p.emailEnabled,
+                          })
+                        }
+                      />
+                    </label>
+                    <label className="flex items-center gap-2 text-[var(--text-secondary)]">
+                      <span>Email</span>
+                      <Switch
+                        checked={p.emailEnabled}
+                        onCheckedChange={(checked) =>
+                          updatePrefMutation.mutate({
+                            category: p.category,
+                            inAppEnabled: p.inAppEnabled,
+                            emailEnabled: checked,
+                          })
+                        }
+                      />
+                    </label>
+                  </div>
+                </div>
+              ))}
+              {prefs.length === 0 ? (
+                <InlineAlert
+                  tone="info"
+                  title="Default channels active"
+                  description="All security, clarification, and workspace notifications are enabled."
+                />
+              ) : null}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

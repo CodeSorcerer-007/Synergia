@@ -1,31 +1,36 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Client } from '@stomp/stompjs';
-import { Activity, ArrowLeft, Copy, Radio, UserPlus, Users } from 'lucide-react';
-import { api } from '@/lib/api/client';
-import { formatDate } from '@/lib/utils';
-import { Button } from '@/components/ui/button';
-import { Input, Label } from '@/components/ui/input';
 import {
+  Activity,
+  ArrowLeft,
+  Check,
+  Copy,
+  FileText,
+  FolderKanban,
+  MessageSquare,
+  PackageCheck,
+  Radio,
+  Scale,
+  Sparkles,
+  UserPlus,
+  Users,
+} from 'lucide-react';
+import { api } from '@/lib/api/client';
+import { Button } from '@/components/ui/button';
+import { FormField, Input, SelectNative } from '@/components/ui/input';
+import {
+  Avatar,
   Badge,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  ProgressBar,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/overlay';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
 import { ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
 import { PlanTab } from '@/components/workspace/PlanTab';
 import {
@@ -39,109 +44,120 @@ import {
   EvaluationTab,
   ImpactTab,
 } from '@/components/workspace/DeliveryAndImpactTabs';
+import { formatDate, formatDateTime, humanizeToken } from '@/lib/formatters';
 
 export function WorkspacePage() {
   const { workspaceId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get('tab') || 'overview';
-  const qc = useQueryClient();
-  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const { notify } = useToast();
 
-  const [wsLive, setWsLive] = useState(false);
-  const [inviteIdentifier, setInviteIdentifier] = useState('');
+  const [wsConnected, setWsConnected] = useState(false);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [inviteIdent, setInviteIdent] = useState('');
   const [inviteRole, setInviteRole] = useState('CONTRIBUTOR');
+  const stompRef = useRef(null);
 
   const overviewQuery = useQuery({
-    queryKey: ['workspaces', workspaceId],
+    queryKey: ['workspace', workspaceId],
     queryFn: () => api.get(`/workspaces/${workspaceId}`),
   });
 
   const activityQuery = useQuery({
-    queryKey: ['workspaces', workspaceId, 'activity'],
+    queryKey: ['workspace', workspaceId, 'activity'],
     queryFn: () => api.get(`/workspaces/${workspaceId}/activity`),
-    enabled: Boolean(overviewQuery.data?.id),
+    enabled: activeTab === 'overview',
   });
 
-  // Real-time STOMP updates using short-lived WS ticket
-  useEffect(() => {
-    if (!overviewQuery.data?.id) return undefined;
-    let stompClient = null;
-    let cancelled = false;
+  const challengeQuery = useQuery({
+    queryKey: ['challenge', overviewQuery.data?.challengeId],
+    queryFn: () => api.get(`/challenges/${overviewQuery.data.challengeId}`),
+    enabled: Boolean(overviewQuery.data?.challengeId),
+  });
 
-    (async () => {
+  useEffect(() => {
+    let active = true;
+
+    const connectRealtime = async () => {
       try {
         const res = await api.post('/auth/ws-ticket');
-        if (cancelled || !res?.ticket) return;
+        if (!active || !res?.ticket) return;
 
-        const wsProto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const defaultWsUrl = window.location.hostname.endsWith('.vercel.app')
-          ? 'wss://synergia-api.onrender.com/ws'
-          : `${wsProto}//${window.location.host}/ws`;
-        const brokerURL = import.meta.env.VITE_WS_URL || defaultWsUrl;
+        const defaultProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const brokerUrl =
+          import.meta.env.VITE_WS_URL || `${defaultProtocol}//${window.location.host}/ws`;
 
-        stompClient = new Client({
-          brokerURL,
+        const client = new Client({
+          brokerURL: brokerUrl,
           connectHeaders: { 'X-WS-Ticket': res.ticket },
-          reconnectDelay: 0,
+          reconnectDelay: 5000,
           onConnect: () => {
-            if (!cancelled) setWsLive(true);
-            stompClient.subscribe(`/topic/workspaces/${workspaceId}`, () => {
-              qc.invalidateQueries({ queryKey: ['workspaces', workspaceId] });
+            if (!active) return;
+            setWsConnected(true);
+            client.subscribe(`/topic/workspaces/${workspaceId}`, () => {
+              queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
+              queryClient.invalidateQueries({ queryKey: ['workspace-tasks', workspaceId] });
+              queryClient.invalidateQueries({ queryKey: ['workspace-milestones', workspaceId] });
+              queryClient.invalidateQueries({ queryKey: ['workspace-discussions', workspaceId] });
+              queryClient.invalidateQueries({ queryKey: ['workspace-submissions', workspaceId] });
             });
           },
+          onDisconnect: () => {
+            if (active) setWsConnected(false);
+          },
           onWebSocketClose: () => {
-            if (!cancelled) setWsLive(false);
+            if (active) setWsConnected(false);
           },
         });
-        stompClient.activate();
+
+        client.activate();
+        stompRef.current = client;
       } catch {
-        // Fallback polling continues normally if WS upgrade is unavailable
+        setWsConnected(false);
       }
-    })();
+    };
+
+    connectRealtime();
 
     return () => {
-      cancelled = true;
-      setWsLive(false);
-      if (stompClient) stompClient.deactivate();
+      active = false;
+      setWsConnected(false);
+      if (stompRef.current) {
+        stompRef.current.deactivate();
+        stompRef.current = null;
+      }
     };
-  }, [overviewQuery.data?.id, workspaceId, qc]);
+  }, [workspaceId, queryClient]);
 
   const inviteMemberMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/teams/${overviewQuery.data.team.id}/invitations`, {
-        identifier: inviteIdentifier.trim(),
-        role: inviteRole,
-        responsibilities: 'Workspace collaborator',
-      }),
+    mutationFn: (payload) => api.post(`/teams/${overviewQuery.data.team.id}/invitations`, payload),
     onSuccess: () => {
-      toast({ title: 'Team invitation sent', variant: 'success' });
-      setInviteIdentifier('');
+      notify({ title: 'Team invitation sent', tone: 'success' });
+      setInviteIdent('');
+      queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
     },
-    onError: (err) =>
-      toast({ title: 'Invite failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Invitation failed', description: err.message, tone: 'danger' });
+    },
   });
-
-  const handleTabChange = (val) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', val);
-    setSearchParams(next, { replace: true });
-  };
 
   if (overviewQuery.isLoading) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <PageSkeleton cards={4} />
+      <div className="synergia-container py-10">
+        <PageSkeleton rows={4} />
       </div>
     );
   }
 
-  if (overviewQuery.isError) {
+  if (overviewQuery.isError || !overviewQuery.data) {
     return (
-      <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <div className="synergia-container py-10">
         <ErrorState
+          title="Workspace access restricted or unavailable"
           message={
             overviewQuery.error?.message ||
-            'You do not have permission to view this private workspace.'
+            'You do not have permission to view this private team workspace.'
           }
           onRetry={() => overviewQuery.refetch()}
         />
@@ -150,35 +166,63 @@ export function WorkspacePage() {
   }
 
   const ws = overviewQuery.data;
-  const members = ws.team?.activeMembers ?? [];
-  const activity = activityQuery.data ?? [];
-  const canInviteTeam = ws.workspaceRole === 'TEAM_LEAD';
+  const challenge = challengeQuery.data;
+  const activity = activityQuery.data || [];
+
+  const handleTabChange = (nextTab) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('tab', nextTab);
+    setSearchParams(next, { replace: true });
+  };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8 space-y-6">
-      <div>
-        <Link
-          to="/workspaces"
-          className="inline-flex items-center gap-1.5 text-sm text-[var(--text-muted)] hover:text-[var(--text)]"
-        >
-          <ArrowLeft className="h-4 w-4" /> All Workspaces
-        </Link>
+    <div className="synergia-container py-8 space-y-6">
+      {/* Workspace Workbench Header */}
+      <header className="space-y-4 border-b border-[var(--border-hairline)] pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+          <div className="flex items-center gap-2">
+            <Link
+              to="/workspaces"
+              className="inline-flex items-center gap-1 hover:text-[var(--text-primary)]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Workspaces</span>
+            </Link>
+            <span>/</span>
+            <span className="text-[var(--text-secondary)]">
+              {ws.team ? ws.team.name : 'Blind Review Workspace'}
+            </span>
+          </div>
 
-        <div className="mt-3 flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="flex items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                wsConnected
+                  ? 'border-[var(--success-border)] bg-[var(--success-soft)] text-[var(--success)]'
+                  : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-muted)]'
+              }`}
+            >
+              <Radio className="h-3 w-3" aria-hidden="true" />
+              <span>{wsConnected ? 'Live sync active' : 'Standard sync'}</span>
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={statusToBadgeVariant(ws.status)}>{ws.status}</Badge>
-              <Badge variant="accent">Role: {ws.workspaceRole?.replaceAll('_', ' ')}</Badge>
-              {wsLive && (
-                <Badge variant="success" className="gap-1">
-                  <Radio className="h-3 w-3" /> Live Sync
-                </Badge>
-              )}
+              <Badge variant={statusToBadgeVariant(ws.status)}>{humanizeToken(ws.status)}</Badge>
+              <Badge variant="outline">{humanizeToken(ws.workspaceRole)}</Badge>
+              {ws.challengeDueAt ? (
+                <span className="text-xs text-[var(--text-muted)]">
+                  Challenge due {formatDate(ws.challengeDueAt)}
+                </span>
+              ) : null}
             </div>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[var(--text)]">
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               {ws.title}
             </h1>
-            <p className="mt-1 text-sm text-[var(--text-muted)]">
+            <p className="text-sm text-[var(--text-secondary)]">
               Challenge:{' '}
               <Link
                 to={`/challenges/${ws.challengeSlug}`}
@@ -186,182 +230,255 @@ export function WorkspacePage() {
               >
                 {ws.challengeTitle}
               </Link>
-              {ws.challengeDueAt && ` · Due ${formatDate(ws.challengeDueAt)}`}
             </p>
           </div>
 
-          <div className="w-full sm:w-64 rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--surface)] p-3.5 text-xs">
-            <div className="flex items-center justify-between">
-              <span className="text-[var(--text-muted)]">Overall Progress</span>
-              <strong className="text-[var(--accent)]">{ws.overallProgressPercent}%</strong>
+          <div className="grid grid-cols-3 gap-3 rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-xs tnum shrink-0">
+            <div>
+              <p className="text-[var(--text-muted)]">Progress</p>
+              <p className="mt-0.5 font-mono text-base font-semibold text-[var(--text-primary)]">
+                {ws.overallProgressPercent}%
+              </p>
             </div>
-            <div className="mt-1.5 h-2 w-full rounded-full bg-[var(--surface-muted)] overflow-hidden">
-              <div
-                className="h-full bg-[var(--accent)]"
-                style={{ width: `${ws.overallProgressPercent}%` }}
-              />
+            <div className="border-l border-[var(--border-hairline)] pl-3">
+              <p className="text-[var(--text-muted)]">Done Tasks</p>
+              <p className="mt-0.5 font-mono text-base font-semibold text-[var(--success)]">
+                {ws.doneTasks}/{ws.totalActiveTasks}
+              </p>
             </div>
-            <p className="mt-2 text-[var(--text-muted)]">
-              {ws.doneTasks}/{ws.totalActiveTasks} tasks done · {ws.blockedTasks} blocked
-            </p>
+            <div className="border-l border-[var(--border-hairline)] pl-3">
+              <p className="text-[var(--text-muted)]">Blocked</p>
+              <p
+                className={`mt-0.5 font-mono text-base font-semibold ${
+                  ws.blockedTasks > 0 ? 'text-[var(--danger)]' : 'text-[var(--text-primary)]'
+                }`}
+              >
+                {ws.blockedTasks}
+              </p>
+            </div>
           </div>
         </div>
-      </div>
+      </header>
 
+      {/* Main Workspace Tabs */}
       <Tabs value={activeTab} onValueChange={handleTabChange}>
         <TabsList>
-          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="overview">
+            <FolderKanban className="h-3.5 w-3.5" aria-hidden="true" />
+            Overview
+          </TabsTrigger>
           <TabsTrigger value="plan">Plan &amp; Tasks</TabsTrigger>
-          <TabsTrigger value="discussion">Discussion</TabsTrigger>
+          <TabsTrigger value="discussion">
+            <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" />
+            Discussion
+          </TabsTrigger>
           <TabsTrigger value="research">Research</TabsTrigger>
           <TabsTrigger value="decisions">Decisions</TabsTrigger>
-          <TabsTrigger value="files">Files</TabsTrigger>
-          <TabsTrigger value="deliverables">Deliverables</TabsTrigger>
-          <TabsTrigger value="evaluation">Evaluation</TabsTrigger>
-          <TabsTrigger value="impact">Impact &amp; Solution</TabsTrigger>
+          <TabsTrigger value="files">
+            <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+            Files
+          </TabsTrigger>
+          <TabsTrigger value="deliverables">
+            <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            Deliverables
+          </TabsTrigger>
+          <TabsTrigger value="evaluation">
+            <Scale className="h-3.5 w-3.5" aria-hidden="true" />
+            Evaluation
+          </TabsTrigger>
+          <TabsTrigger value="impact">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            Impact &amp; Solution
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="overview" className="space-y-6">
-          <div className="grid gap-6 lg:grid-cols-3">
-            <div className="lg:col-span-2 space-y-6">
+          <div className="grid gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7 space-y-6">
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-base">Challenge Execution Scope</CardTitle>
+                  <CardTitle>Challenge Brief &amp; Expected Deliverables</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4 text-sm">
+                <CardContent className="space-y-4 text-sm text-[var(--text-secondary)]">
                   <div>
-                    <h3 className="font-semibold text-[var(--text)]">Problem Statement</h3>
-                    <p className="mt-1 text-[var(--text-muted)] whitespace-pre-line">
-                      {ws.problemStatement}
+                    <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] mb-1">
+                      Problem Scope
                     </p>
+                    <p className="whitespace-pre-line leading-relaxed">{ws.problemStatement}</p>
                   </div>
-                  <div>
-                    <h3 className="font-semibold text-[var(--text)]">Expected Deliverables</h3>
-                    <p className="mt-1 text-[var(--text-muted)] whitespace-pre-line">
-                      {ws.expectedDeliverables}
+                  <div className="border-t border-[var(--border-hairline)] pt-4">
+                    <p className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)] mb-1">
+                      Required Deliverables
                     </p>
+                    <p className="whitespace-pre-line leading-relaxed">{ws.expectedDeliverables}</p>
                   </div>
                 </CardContent>
               </Card>
 
               <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Activity className="h-4 w-4 text-[var(--accent)]" /> Recent Workspace Activity
-                  </CardTitle>
+                <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                  <CardTitle>Milestone Trajectory</CardTitle>
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={() => handleTabChange('plan')}
+                  >
+                    Manage Plan
+                  </Button>
                 </CardHeader>
-                <CardContent className="space-y-2.5 text-xs">
-                  {!activity.length ? (
-                    <p className="text-sm text-[var(--text-muted)]">No activity events yet.</p>
-                  ) : (
-                    activity.map((ev, i) => (
-                      <div
-                        key={i}
-                        className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2 last:border-none"
-                      >
-                        <div>
-                          <Badge variant="outline" className="mr-2">
-                            {ev.kind}
-                          </Badge>
-                          <span className="font-medium text-[var(--text)]">{ev.title}</span>
-                          {ev.actorDisplayName && (
-                            <span className="text-[var(--text-muted)]">
-                              {' '}
-                              — {ev.actorDisplayName}
-                            </span>
-                          )}
+                <CardContent className="space-y-3">
+                  {ws.milestones?.length ? (
+                    ws.milestones.map((ms) => (
+                      <div key={ms.id} className="space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-medium text-[var(--text-primary)]">{ms.title}</span>
+                          <span className="font-mono text-[var(--text-muted)] tnum">
+                            {ms.progressPercent}% ({ms.doneTasks}/{ms.activeTasks})
+                          </span>
                         </div>
-                        <span className="text-[var(--text-muted)] shrink-0">
-                          {formatDate(ev.timestamp, { includeTime: true })}
-                        </span>
+                        <ProgressBar value={ms.progressPercent} label={ms.title} />
                       </div>
                     ))
+                  ) : (
+                    <p className="text-xs text-[var(--text-muted)]">
+                      No milestones created yet. Switch to Plan &amp; Tasks to structure delivery
+                      phases.
+                    </p>
                   )}
                 </CardContent>
               </Card>
             </div>
 
-            <div className="space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2 text-base">
-                    <Users className="h-4 w-4 text-[var(--accent)]" /> Team: {ws.team?.name}
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  {ws.team?.inviteCode && canInviteTeam && (
-                    <div className="flex items-center justify-between rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-xs">
-                      <span>
-                        Invite code:{' '}
-                        <strong className="font-mono text-[var(--text)]">
-                          {ws.team.inviteCode}
-                        </strong>
-                      </span>
+            <div className="lg:col-span-5 space-y-6">
+              {/* Team Roster (hidden cleanly during blind review for evaluators) */}
+              {ws.team ? (
+                <Card>
+                  <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                    <div className="flex items-center gap-2">
+                      <Users className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                      <CardTitle>{ws.team.name}</CardTitle>
+                    </div>
+                    {ws.team.inviteCode ? (
                       <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => {
-                          navigator.clipboard.writeText(ws.team.inviteCode);
-                          toast({ title: 'Invite code copied', variant: 'success' });
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(ws.team.inviteCode);
+                            setCopiedCode(true);
+                            window.setTimeout(() => setCopiedCode(false), 1800);
+                          } catch {
+                            notify({ title: `Invite code: ${ws.team.inviteCode}`, tone: 'info' });
+                          }
                         }}
                       >
-                        <Copy className="h-3.5 w-3.5" />
+                        {copiedCode ? (
+                          <Check className="h-3 w-3" aria-hidden="true" />
+                        ) : (
+                          <Copy className="h-3 w-3" aria-hidden="true" />
+                        )}
+                        <span className="font-mono">{ws.team.inviteCode}</span>
                       </Button>
-                    </div>
-                  )}
-
-                  <div className="space-y-2.5">
-                    {members.map((m) => (
-                      <div key={m.id} className="flex items-center justify-between gap-2 text-xs">
-                        <div>
-                          <Link
-                            to={`/builders/${m.username}`}
-                            className="font-semibold text-[var(--text)] hover:text-[var(--accent)]"
-                          >
-                            {m.displayName}
-                          </Link>
-                          <p className="text-[var(--text-muted)]">{m.responsibilities || m.role}</p>
+                    ) : null}
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-2.5">
+                      {(ws.team.activeMembers || []).map((m) => (
+                        <div key={m.id} className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <Avatar size="sm" name={m.displayName} />
+                            <div className="min-w-0">
+                              <Link
+                                to={`/builders/${m.username}`}
+                                className="block truncate text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                              >
+                                {m.displayName}
+                              </Link>
+                              {m.responsibilities ? (
+                                <p className="truncate text-[11px] text-[var(--text-muted)]">
+                                  {m.responsibilities}
+                                </p>
+                              ) : null}
+                            </div>
+                          </div>
+                          <Badge variant="outline">{humanizeToken(m.role)}</Badge>
                         </div>
-                        <Badge variant="outline">{m.role}</Badge>
-                      </div>
-                    ))}
-                  </div>
+                      ))}
+                    </div>
 
-                  {canInviteTeam && (
-                    <form
-                      className="space-y-2 border-t border-[var(--border)] pt-3"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (inviteIdentifier.trim()) inviteMemberMutation.mutate();
-                      }}
-                    >
-                      <Label className="flex items-center gap-1 text-xs">
-                        <UserPlus className="h-3.5 w-3.5" /> Invite Collaborator
-                      </Label>
-                      <Input
-                        placeholder="Email or username"
-                        value={inviteIdentifier}
-                        onChange={(e) => setInviteIdentifier(e.target.value)}
-                      />
-                      <div className="flex gap-2">
-                        <Select value={inviteRole} onValueChange={setInviteRole}>
-                          <SelectTrigger className="h-8 text-xs">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="CONTRIBUTOR">Contributor</SelectItem>
-                            <SelectItem value="MENTOR">Mentor</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <Button
-                          size="sm"
-                          type="submit"
-                          disabled={!inviteIdentifier.trim() || inviteMemberMutation.isPending}
+                    {ws.canWriteCollaboration ? (
+                      <form
+                        className="border-t border-[var(--border-hairline)] pt-4 space-y-2.5"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!inviteIdent.trim()) return;
+                          inviteMemberMutation.mutate({
+                            identifier: inviteIdent.trim(),
+                            role: inviteRole,
+                          });
+                        }}
+                      >
+                        <p className="text-xs font-medium text-[var(--text-primary)] flex items-center gap-1.5">
+                          <UserPlus
+                            className="h-3.5 w-3.5 text-[var(--accent)]"
+                            aria-hidden="true"
+                          />
+                          <span>Invite Collaborator</span>
+                        </p>
+                        <div className="flex flex-col gap-2 sm:flex-row">
+                          <Input
+                            value={inviteIdent}
+                            onChange={(e) => setInviteIdent(e.target.value)}
+                            placeholder="Username or email"
+                            aria-label="Teammate username or email"
+                            className="flex-1"
+                          />
+                          <SelectNative
+                            aria-label="Teammate role"
+                            value={inviteRole}
+                            onChange={(e) => setInviteRole(e.target.value)}
+                            className="sm:w-36"
+                          >
+                            <option value="CONTRIBUTOR">Contributor</option>
+                            <option value="MENTOR">Mentor</option>
+                          </SelectNative>
+                          <Button type="submit" size="sm" loading={inviteMemberMutation.isPending}>
+                            Invite
+                          </Button>
+                        </div>
+                      </form>
+                    ) : null}
+                  </CardContent>
+                </Card>
+              ) : null}
+
+              {/* Workspace Activity Stream */}
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-2">
+                    <Activity className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                    <CardTitle>Recent Workspace Activity</CardTitle>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  {activity.length === 0 ? (
+                    <p className="text-xs text-[var(--text-muted)]">No activity recorded yet.</p>
+                  ) : (
+                    <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                      {activity.slice(0, 12).map((act, idx) => (
+                        <div
+                          key={`${act.kind}-${idx}`}
+                          className="border-b border-[var(--border-hairline)] pb-2 last:border-b-0 last:pb-0 text-xs"
                         >
-                          Send Invite
-                        </Button>
-                      </div>
-                    </form>
+                          <p className="font-medium text-[var(--text-primary)]">{act.title}</p>
+                          <p className="text-[11px] text-[var(--text-muted)]">
+                            {act.actorDisplayName} · {formatDateTime(act.timestamp)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
                   )}
                 </CardContent>
               </Card>
@@ -370,49 +487,35 @@ export function WorkspacePage() {
         </TabsContent>
 
         <TabsContent value="plan">
-          <PlanTab
-            workspaceId={workspaceId}
-            milestones={ws.milestones ?? []}
-            members={members}
-            canWrite={ws.canWriteCollaboration}
-          />
+          <PlanTab workspace={ws} />
         </TabsContent>
 
         <TabsContent value="discussion">
-          <DiscussionTab workspaceId={workspaceId} canWrite={ws.canWriteCollaboration} />
+          <DiscussionTab workspace={ws} />
         </TabsContent>
 
         <TabsContent value="research">
-          <ResearchTab workspaceId={workspaceId} canWrite={ws.canWriteCollaboration} />
+          <ResearchTab workspace={ws} />
         </TabsContent>
 
         <TabsContent value="decisions">
-          <DecisionsTab workspaceId={workspaceId} canWrite={ws.canWriteCollaboration} />
+          <DecisionsTab workspace={ws} />
         </TabsContent>
 
         <TabsContent value="files">
-          <FilesTab workspaceId={workspaceId} canWrite={ws.canWriteCollaboration} />
+          <FilesTab workspace={ws} />
         </TabsContent>
 
         <TabsContent value="deliverables">
-          <DeliverablesTab workspaceId={workspaceId} canSubmit={ws.canSubmitDeliverables} />
+          <DeliverablesTab workspace={ws} />
         </TabsContent>
 
         <TabsContent value="evaluation">
-          <EvaluationTab
-            workspaceId={workspaceId}
-            challengeId={ws.challengeId}
-            isOrgManager={ws.isOrgManager}
-            isEvaluator={ws.isEvaluator}
-          />
+          <EvaluationTab workspace={ws} challenge={challenge} />
         </TabsContent>
 
         <TabsContent value="impact">
-          <ImpactTab
-            workspaceId={workspaceId}
-            canWrite={ws.canWriteCollaboration}
-            isOrgManager={ws.isOrgManager}
-          />
+          <ImpactTab workspace={ws} />
         </TabsContent>
       </Tabs>
     </div>

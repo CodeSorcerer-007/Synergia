@@ -1,638 +1,844 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, CheckCircle2, ClipboardCheck, PackageCheck, Plus } from 'lucide-react';
+import {
+  CheckCircle2,
+  ExternalLink,
+  GitBranch,
+  PackageCheck,
+  RotateCcw,
+  Scale,
+  Shield,
+  Sparkles,
+} from 'lucide-react';
 import { api } from '@/lib/api/client';
-import { formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Checkbox, FormField, Input, SelectNative, Textarea } from '@/components/ui/input';
 import {
   Badge,
   Card,
   CardContent,
   CardHeader,
   CardTitle,
+  ProgressBar,
+  VerificationBadge,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
 } from '@/components/ui/overlay';
-import { InlineAlert, useToast } from '@/components/feedback/Feedback';
+import { EmptyState, InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { formatDateTime, humanizeToken } from '@/lib/formatters';
 
-export function DeliverablesTab({ workspaceId, canSubmit }) {
-  const { toast } = useToast();
-  const qc = useQueryClient();
+export function DeliverablesTab({ workspace }) {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
 
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
   const [demoUrl, setDemoUrl] = useState('');
   const [repoUrl, setRepoUrl] = useState('');
-  const [itemTitle, setItemTitle] = useState('Working Prototype Package');
   const [itemType, setItemType] = useState('PROTOTYPE');
-  const [itemUrl, setItemUrl] = useState('');
+  const [itemTitle, setItemTitle] = useState('Primary Deliverable Package');
+  const [extensionRequested, setExtensionRequested] = useState(false);
+  const [extensionReason, setExtensionReason] = useState('');
 
-  const subsQuery = useQuery({
-    queryKey: ['workspaces', workspaceId, 'submissions'],
-    queryFn: () => api.get(`/workspaces/${workspaceId}/submissions`),
+  const submissionsQuery = useQuery({
+    queryKey: ['workspace-submissions', workspace.id],
+    queryFn: () => api.get(`/workspaces/${workspace.id}/submissions`),
   });
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/workspaces/${workspaceId}/submissions`, {
-        title,
-        summary,
-        demoUrl: demoUrl || null,
-        repoUrl: repoUrl || null,
-        extensionRequested: false,
-        items: [
-          {
-            itemType,
-            title: itemTitle,
-            description: summary,
-            externalUrl: itemUrl || demoUrl || repoUrl || null,
-          },
-        ],
-      }),
-    onSuccess: (sub) => {
-      toast({ title: `Deliverable v${sub.versionNumber} submitted`, variant: 'success' });
+  const submitMutation = useMutation({
+    mutationFn: (payload) => api.post(`/workspaces/${workspace.id}/submissions`, payload),
+    onSuccess: () => {
       setTitle('');
       setSummary('');
       setDemoUrl('');
       setRepoUrl('');
-      setItemUrl('');
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId] });
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'submissions'] });
+      setExtensionRequested(false);
+      setExtensionReason('');
+      notify({
+        title: 'Deliverable version submitted',
+        description: 'Reviewers and challenge managers can now inspect and evaluate this package.',
+        tone: 'success',
+      });
+      queryClient.invalidateQueries({ queryKey: ['workspace-submissions', workspace.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Submission failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Submission failed', description: err.message, tone: 'danger' });
+    },
   });
 
-  const subs = subsQuery.data ?? [];
+  if (submissionsQuery.isLoading) return <PageSkeleton rows={2} />;
+  const submissions = submissionsQuery.data || [];
 
   return (
     <div className="space-y-6">
-      {canSubmit && (
+      {workspace.canSubmitDeliverables ? (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <PackageCheck className="h-4 w-4 text-[var(--accent)]" /> Submit Deliverable Package
-            </CardTitle>
+            <CardTitle>Submit Versioned Deliverable Package</CardTitle>
           </CardHeader>
           <CardContent>
             <form
               className="space-y-4"
               onSubmit={(e) => {
                 e.preventDefault();
-                createMutation.mutate();
+                if (!title.trim() || !summary.trim()) return;
+                submitMutation.mutate({
+                  title: title.trim(),
+                  summary: summary.trim(),
+                  demoUrl: demoUrl.trim() || null,
+                  repoUrl: repoUrl.trim() || null,
+                  extensionRequested,
+                  extensionReason: extensionRequested ? extensionReason.trim() || null : null,
+                  items: [
+                    {
+                      itemType,
+                      title: itemTitle.trim() || title.trim(),
+                      description: summary.trim(),
+                      externalUrl: demoUrl.trim() || repoUrl.trim() || null,
+                      attachmentId: null,
+                    },
+                  ],
+                });
               }}
             >
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <Label htmlFor="sub-title">Submission Title *</Label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="Submission Title" htmlFor="sub-title" required>
                   <Input
                     id="sub-title"
-                    className="mt-1"
-                    placeholder="e.g. v1 Field Pilot Build"
+                    required
+                    minLength={3}
+                    placeholder="Release v1"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                   />
-                </div>
-                <div>
-                  <Label>Primary Artifact Type</Label>
-                  <Select value={itemType} onValueChange={setItemType}>
-                    <SelectTrigger className="mt-1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {['PROTOTYPE', 'REPOSITORY', 'DOCUMENT', 'REPORT', 'DEMO', 'DATASET'].map(
-                        (t) => (
-                          <SelectItem key={t} value={t}>
-                            {t}
-                          </SelectItem>
-                        )
-                      )}
-                    </SelectContent>
-                  </Select>
+                </FormField>
+
+                <div className="grid gap-3 grid-cols-2">
+                  <FormField label="Primary Artifact Type" htmlFor="sub-item-type">
+                    <SelectNative
+                      id="sub-item-type"
+                      value={itemType}
+                      onChange={(e) => setItemType(e.target.value)}
+                    >
+                      <option value="PROTOTYPE">Prototype</option>
+                      <option value="REPOSITORY">Repository</option>
+                      <option value="DOCUMENT">Documentation</option>
+                      <option value="REPORT">Benchmark Report</option>
+                      <option value="DEMO">Live Demo</option>
+                      <option value="DATASET">Dataset</option>
+                    </SelectNative>
+                  </FormField>
+                  <FormField label="Artifact Label" htmlFor="sub-item-title">
+                    <Input
+                      id="sub-item-title"
+                      value={itemTitle}
+                      onChange={(e) => setItemTitle(e.target.value)}
+                    />
+                  </FormField>
                 </div>
               </div>
 
-              <div>
-                <Label htmlFor="sub-sum">Release Summary &amp; Verification Notes *</Label>
+              <FormField label="Release Summary" htmlFor="sub-summary" required>
                 <Textarea
-                  id="sub-sum"
-                  rows={3}
-                  className="mt-1"
+                  id="sub-summary"
+                  required
+                  minLength={10}
+                  placeholder="Summarize implemented scope, validation evidence, and known constraints..."
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
-                  placeholder="Describe what was built, tests passed, and limitations…"
                 />
-              </div>
+              </FormField>
 
-              <div className="grid gap-3 sm:grid-cols-3">
-                <div>
-                  <Label htmlFor="sub-demo">Demo URL</Label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField label="Live Demo URL (optional)" htmlFor="sub-demo-url">
                   <Input
-                    id="sub-demo"
-                    className="mt-1"
-                    placeholder="https://..."
+                    id="sub-demo-url"
+                    type="url"
+                    placeholder="https://demo.example.org"
                     value={demoUrl}
                     onChange={(e) => setDemoUrl(e.target.value)}
                   />
-                </div>
-                <div>
-                  <Label htmlFor="sub-repo">Repository URL</Label>
+                </FormField>
+                <FormField label="Repository URL (optional)" htmlFor="sub-repo-url">
                   <Input
-                    id="sub-repo"
-                    className="mt-1"
-                    placeholder="https://..."
+                    id="sub-repo-url"
+                    type="url"
+                    placeholder="https://github.com/org/repo"
                     value={repoUrl}
                     onChange={(e) => setRepoUrl(e.target.value)}
                   />
-                </div>
-                <div>
-                  <Label htmlFor="sub-item">Artifact Label</Label>
-                  <Input
-                    id="sub-item"
-                    className="mt-1"
-                    value={itemTitle}
-                    onChange={(e) => setItemTitle(e.target.value)}
-                  />
-                </div>
+                </FormField>
               </div>
 
-              <Button
-                type="submit"
-                disabled={
-                  title.trim().length < 3 || summary.trim().length < 10 || createMutation.isPending
-                }
-              >
-                {createMutation.isPending ? 'Submitting…' : 'Submit Deliverable Version'}
-              </Button>
+              <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-primary)] cursor-pointer">
+                  <Checkbox
+                    checked={extensionRequested}
+                    onChange={(e) => setExtensionRequested(e.target.checked)}
+                  />
+                  <span>Request deadline extension accommodation</span>
+                </label>
+                {extensionRequested ? (
+                  <Input
+                    placeholder="Explain extension justification..."
+                    aria-label="Extension reason"
+                    value={extensionReason}
+                    onChange={(e) => setExtensionReason(e.target.value)}
+                  />
+                ) : null}
+              </div>
+
+              <div className="flex justify-end">
+                <Button type="submit" loading={submitMutation.isPending}>
+                  <PackageCheck className="h-4 w-4" aria-hidden="true" />
+                  Submit Deliverable Version
+                </Button>
+              </div>
             </form>
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Submission History ({subs.length})</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {!subs.length ? (
-            <p className="text-sm text-[var(--text-muted)]">
-              No deliverable versions submitted yet.
-            </p>
-          ) : (
-            subs.map((s) => (
-              <div
-                key={s.id}
-                className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-4 space-y-2 text-sm"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="accent">Version {s.versionNumber}</Badge>
-                    <Badge variant={statusToBadgeVariant(s.status)}>{s.status}</Badge>
-                    {s.finalOutcome && (
-                      <Badge variant={statusToBadgeVariant(s.finalOutcome)}>{s.finalOutcome}</Badge>
-                    )}
+      <section className="space-y-3">
+        <h2 className="text-lg font-semibold text-[var(--text-primary)]">Submission History</h2>
+        {submissions.length === 0 ? (
+          <EmptyState
+            icon={<PackageCheck className="h-5 w-5" aria-hidden="true" />}
+            title="No deliverable versions submitted yet"
+            description="When the team publishes Release v1 above, its version history, artifacts, and final outcomes appear here."
+          />
+        ) : (
+          <div className="space-y-4">
+            {submissions.map((sub) => (
+              <Card key={sub.id} className="p-5 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge variant="accent" className="tnum">
+                        Version {sub.versionNumber}
+                      </Badge>
+                      <Badge variant={statusToBadgeVariant(sub.status)}>
+                        {humanizeToken(sub.status)}
+                      </Badge>
+                      {sub.finalOutcome ? (
+                        <Badge variant={statusToBadgeVariant(sub.finalOutcome)}>
+                          Outcome: {humanizeToken(sub.finalOutcome)}
+                        </Badge>
+                      ) : null}
+                      {sub.averageScore != null ? (
+                        <Badge variant="outline" className="font-mono tnum">
+                          Avg {sub.averageScore}/100
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <h3 className="text-base font-semibold text-[var(--text-primary)]">
+                      {sub.title}
+                    </h3>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Submitted by {sub.submittedByDisplayName} on {formatDateTime(sub.submittedAt)}
+                    </p>
                   </div>
-                  <span className="text-xs text-[var(--text-muted)]">
-                    {formatDate(s.submittedAt, { includeTime: true })}
-                  </span>
                 </div>
-                <h3 className="font-semibold text-[var(--text)]">{s.title}</h3>
-                <p className="text-[var(--text-muted)]">{s.summary}</p>
-                {s.finalDecisionNote && (
-                  <p className="text-xs font-medium text-[var(--text)]">
-                    Decision Note: {s.finalDecisionNote}
-                  </p>
-                )}
-              </div>
-            ))
-          )}
-        </CardContent>
-      </Card>
+
+                <p className="whitespace-pre-line text-sm leading-relaxed text-[var(--text-secondary)]">
+                  {sub.summary}
+                </p>
+
+                {/* Demo, Repo & Artifact Items */}
+                {sub.demoUrl || sub.repoUrl || sub.items?.length > 0 ? (
+                  <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 p-3.5 text-xs">
+                    <div className="flex flex-wrap gap-4">
+                      {sub.demoUrl ? (
+                        <a
+                          href={sub.demoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Live Demo</span>
+                        </a>
+                      ) : null}
+                      {sub.repoUrl ? (
+                        <a
+                          href={sub.repoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                        >
+                          <GitBranch className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Repository</span>
+                        </a>
+                      ) : null}
+                    </div>
+
+                    {sub.items?.length ? (
+                      <div className="grid gap-2 sm:grid-cols-2 pt-1">
+                        {sub.items.map((item) => (
+                          <div
+                            key={item.id}
+                            className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5"
+                          >
+                            <div className="min-w-0">
+                              <span className="font-mono text-[10px] text-[var(--text-muted)] mr-1.5">
+                                {item.itemType}
+                              </span>
+                              <span className="font-medium text-[var(--text-primary)] truncate">
+                                {item.title}
+                              </span>
+                            </div>
+                            {item.externalUrl ? (
+                              <a
+                                href={item.externalUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="text-[var(--accent)] hover:underline shrink-0"
+                              >
+                                Open
+                              </a>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {sub.finalDecisionNote ? (
+                  <InlineAlert
+                    tone={sub.finalOutcome === 'ACCEPTED' ? 'success' : 'warning'}
+                    title={`Final Decision Note (${humanizeToken(sub.finalOutcome || 'Reviewed')})`}
+                    description={sub.finalDecisionNote}
+                  />
+                ) : null}
+              </Card>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
 
-export function EvaluationTab({ workspaceId, challengeId, isOrgManager, isEvaluator }) {
-  const { toast } = useToast();
-  const qc = useQueryClient();
+export function EvaluationTab({ workspace, challenge }) {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
 
   const [evalIdentifier, setEvalIdentifier] = useState('');
   const [scores, setScores] = useState({});
   const [feedback, setFeedback] = useState('');
   const [recommendation, setRecommendation] = useState('ACCEPT');
-  const [revisionReason, setRevisionReason] = useState('');
+  const [releaseFeedback, setReleaseFeedback] = useState(true);
   const [finalOutcome, setFinalOutcome] = useState('ACCEPTED');
   const [finalNote, setFinalNote] = useState(
-    'Meets acceptance criteria and verified rubric rubric threshold.'
+    'Verified against rubric threshold with documented deliverables.'
   );
+  const [revisionOpen, setRevisionOpen] = useState(false);
+  const [revisionReason, setRevisionReason] = useState('');
 
-  const challengeQuery = useQuery({
-    queryKey: ['challenges', 'id', challengeId],
-    queryFn: () => api.get(`/challenges/${challengeId}`),
-    enabled: Boolean(challengeId),
-  });
-
-  const subsQuery = useQuery({
-    queryKey: ['workspaces', workspaceId, 'submissions'],
-    queryFn: () => api.get(`/workspaces/${workspaceId}/submissions`),
+  const submissionsQuery = useQuery({
+    queryKey: ['workspace-submissions', workspace.id],
+    queryFn: () => api.get(`/workspaces/${workspace.id}/submissions`),
   });
 
   const evaluatorsQuery = useQuery({
-    queryKey: ['challenges', challengeId, 'evaluators'],
-    queryFn: () => api.get(`/challenges/${challengeId}/evaluators`),
-    enabled: Boolean(challengeId && isOrgManager),
+    queryKey: ['challenge-evaluators', workspace.challengeId],
+    queryFn: () => api.get(`/challenges/${workspace.challengeId}/evaluators`),
+    enabled: workspace.isOrgManager,
   });
 
-  const criteria = useMemo(
-    () => challengeQuery.data?.evaluationCriteria ?? [],
-    [challengeQuery.data]
-  );
-  const subs = subsQuery.data ?? [];
-  const latestSub = subs[0];
+  const criteria = useMemo(() => challenge?.evaluationCriteria || [], [challenge]);
 
   useEffect(() => {
-    if (criteria.length && Object.keys(scores).length === 0) {
+    if (criteria.length > 0 && Object.keys(scores).length === 0) {
       const init = {};
       criteria.forEach((c) => {
-        init[c.id] = { score: c.maxScore, comment: 'Verified against challenge rubric.' };
+        init[c.id] = { score: c.maxScore, comment: '' };
       });
       setScores(init);
     }
   }, [criteria, scores]);
 
-  const assignMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/challenges/${challengeId}/evaluators`, {
-        identifier: evalIdentifier.trim(),
-        workspaceId,
-      }),
+  const assignEvaluatorMutation = useMutation({
+    mutationFn: (payload) => api.post(`/challenges/${workspace.challengeId}/evaluators`, payload),
     onSuccess: () => {
-      toast({ title: 'Evaluator assigned', variant: 'success' });
       setEvalIdentifier('');
-      qc.invalidateQueries({ queryKey: ['challenges', challengeId, 'evaluators'] });
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId] });
+      notify({ title: 'Evaluator assigned', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['challenge-evaluators', workspace.challengeId] });
     },
-    onError: (err) =>
-      toast({ title: 'Assign failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Assignment failed', description: err.message, tone: 'danger' });
+    },
   });
 
   const evaluateMutation = useMutation({
-    mutationFn: (submissionId) =>
-      api.post(`/submissions/${submissionId}/evaluate`, {
-        scores: criteria.map((c) => ({
-          criterionId: c.id,
-          score: Number(scores[c.id]?.score ?? 0),
-          comment: scores[c.id]?.comment || '',
-        })),
-        feedback,
-        recommendation,
-        releaseFeedbackToTeam: true,
-      }),
+    mutationFn: ({ submissionId, payload }) =>
+      api.post(`/submissions/${submissionId}/evaluate`, payload),
     onSuccess: () => {
-      toast({ title: 'Evaluation recorded', variant: 'success' });
       setFeedback('');
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'submissions'] });
+      notify({ title: 'Evaluation recorded', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-submissions', workspace.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Evaluation failed', description: err.message, variant: 'danger' }),
-  });
-
-  const revisionMutation = useMutation({
-    mutationFn: (submissionId) =>
-      api.post(`/submissions/${submissionId}/request-revision`, { reason: revisionReason }),
-    onSuccess: () => {
-      toast({ title: 'Revision requested', variant: 'info' });
-      setRevisionReason('');
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'submissions'] });
+    onError: (err) => {
+      notify({ title: 'Evaluation failed', description: err.message, tone: 'danger' });
     },
-    onError: (err) =>
-      toast({ title: 'Revision request failed', description: err.message, variant: 'danger' }),
   });
 
   const finalizeMutation = useMutation({
-    mutationFn: (submissionId) =>
-      api.post(`/submissions/${submissionId}/finalize`, {
-        outcome: finalOutcome,
-        decisionNote: finalNote,
-        releaseAllFeedback: true,
-      }),
+    mutationFn: ({ submissionId, payload }) =>
+      api.post(`/submissions/${submissionId}/finalize`, payload),
     onSuccess: () => {
-      toast({ title: 'Submission finalized', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId] });
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'submissions'] });
+      notify({ title: 'Submission finalized', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-submissions', workspace.id] });
+      queryClient.invalidateQueries({ queryKey: ['workspace', workspace.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Finalization failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Finalization failed', description: err.message, tone: 'danger' });
+    },
   });
+
+  const revisionMutation = useMutation({
+    mutationFn: ({ submissionId, reason }) =>
+      api.post(`/submissions/${submissionId}/request-revision`, { reason }),
+    onSuccess: () => {
+      setRevisionOpen(false);
+      setRevisionReason('');
+      notify({ title: 'Revision requested', tone: 'info' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-submissions', workspace.id] });
+    },
+    onError: (err) => {
+      notify({ title: 'Revision request failed', description: err.message, tone: 'danger' });
+    },
+  });
+
+  if (submissionsQuery.isLoading) return <PageSkeleton rows={2} />;
+  const submissions = submissionsQuery.data || [];
+  const latestSubmission = submissions[0];
+  const evaluators = evaluatorsQuery.data || [];
+
+  const liveWeightedScore = criteria.reduce((acc, c) => {
+    const entry = scores[c.id]?.score ?? c.maxScore;
+    const ratio =
+      c.maxScore > 0 ? Math.min(c.maxScore, Math.max(0, Number(entry))) / c.maxScore : 0;
+    return acc + ratio * c.weightPercent;
+  }, 0);
 
   return (
     <div className="space-y-6">
-      {isOrgManager && (
+      {workspace.team === null ? (
+        <InlineAlert
+          tone="info"
+          title="Blind Review Isolation Active"
+          description="Team member names and contributor identities are hidden while you evaluate deliverable evidence."
+        />
+      ) : null}
+
+      {/* Evaluator Assignment (Organization Managers) */}
+      {workspace.isOrgManager ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Assign Evaluator</CardTitle>
+            <CardTitle>Assigned Challenge Evaluators</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
+          <CardContent className="space-y-4">
             <form
-              className="flex flex-wrap gap-2"
+              className="flex flex-col gap-2 sm:flex-row"
               onSubmit={(e) => {
                 e.preventDefault();
-                if (evalIdentifier.trim()) assignMutation.mutate();
+                if (!evalIdentifier.trim()) return;
+                assignEvaluatorMutation.mutate({
+                  identifier: evalIdentifier.trim(),
+                  workspaceId: workspace.id,
+                });
               }}
             >
               <Input
-                placeholder="Evaluator email or username"
-                className="max-w-xs"
                 value={evalIdentifier}
                 onChange={(e) => setEvalIdentifier(e.target.value)}
+                placeholder="Evaluator email or username"
+                aria-label="Evaluator email or username"
               />
-              <Button
-                type="submit"
-                size="sm"
-                disabled={!evalIdentifier.trim() || assignMutation.isPending}
-              >
+              <Button type="submit" loading={assignEvaluatorMutation.isPending}>
                 Assign Evaluator
               </Button>
             </form>
-            {(evaluatorsQuery.data ?? []).length > 0 && (
-              <div className="flex flex-wrap gap-2 text-xs">
-                {evaluatorsQuery.data.map((ev) => (
+
+            {evaluators.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {evaluators.map((ev) => (
                   <Badge key={ev.id} variant="outline">
                     {ev.evaluatorDisplayName} (@{ev.evaluatorUsername})
                   </Badge>
                 ))}
               </div>
-            )}
+            ) : null}
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
-      {!latestSub ? (
-        <InlineAlert
-          tone="info"
-          title="No deliverables submitted yet"
-          description="Evaluation controls unlock once the team submits Deliverables v1."
+      {!latestSubmission ? (
+        <EmptyState
+          icon={<Scale className="h-5 w-5" aria-hidden="true" />}
+          title="No deliverables submitted for evaluation yet"
+          description="Evaluators can score criteria once a team publishes Version 1 in Deliverables."
         />
       ) : (
-        <>
-          {(isEvaluator || isOrgManager) && latestSub.status !== 'FINALIZED' && (
+        <div className="space-y-6">
+          {/* Evaluator Scoring Studio */}
+          {(workspace.isEvaluator || workspace.isOrgManager) &&
+          latestSubmission.status !== 'FINALIZED' ? (
             <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <ClipboardCheck className="h-4 w-4 text-[var(--accent)]" />
-                  Score Submission v{latestSub.versionNumber}
-                </CardTitle>
+              <CardHeader className="flex flex-row items-center justify-between space-y-0">
+                <div>
+                  <CardTitle>
+                    Score Version {latestSubmission.versionNumber}: {latestSubmission.title}
+                  </CardTitle>
+                </div>
+                <div className="text-right">
+                  <span className="text-[11px] uppercase tracking-[0.06em] text-[var(--text-muted)] block">
+                    Live Weighted Score
+                  </span>
+                  <span className="font-mono text-lg font-semibold text-[var(--accent)] tnum">
+                    {liveWeightedScore.toFixed(1)} / 100
+                  </span>
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
-                {criteria.map((c) => (
-                  <div
-                    key={c.id}
-                    className="grid gap-2 sm:grid-cols-12 items-center rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3 text-sm"
-                  >
-                    <div className="sm:col-span-5">
-                      <p className="font-medium text-[var(--text)]">{c.name}</p>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        Weight {c.weightPercent}% · Max {c.maxScore}
-                      </p>
-                    </div>
-                    <div className="sm:col-span-2">
-                      <Input
-                        type="number"
-                        min={0}
-                        max={c.maxScore}
-                        aria-label={`Score for ${c.name}`}
-                        value={scores[c.id]?.score ?? 0}
-                        onChange={(e) =>
-                          setScores((prev) => ({
-                            ...prev,
-                            [c.id]: { ...(prev[c.id] || {}), score: Number(e.target.value) },
-                          }))
-                        }
-                      />
-                    </div>
-                    <div className="sm:col-span-5">
-                      <Input
-                        placeholder="Criterion note"
-                        value={scores[c.id]?.comment ?? ''}
-                        onChange={(e) =>
-                          setScores((prev) => ({
-                            ...prev,
-                            [c.id]: { ...(prev[c.id] || {}), comment: e.target.value },
-                          }))
-                        }
-                      />
-                    </div>
+                <form
+                  className="space-y-4"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!feedback.trim()) return;
+                    const payloadScores = criteria.map((c) => ({
+                      criterionId: c.id,
+                      score: Number(scores[c.id]?.score ?? c.maxScore),
+                      comment: scores[c.id]?.comment || '',
+                    }));
+                    evaluateMutation.mutate({
+                      submissionId: latestSubmission.id,
+                      payload: {
+                        scores: payloadScores,
+                        feedback: feedback.trim(),
+                        recommendation,
+                        releaseFeedbackToTeam: releaseFeedback,
+                      },
+                    });
+                  }}
+                >
+                  <div className="divide-y divide-[var(--border-hairline)] rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 px-4">
+                    {criteria.map((c) => {
+                      const val = Number(scores[c.id]?.score ?? c.maxScore);
+                      return (
+                        <div key={c.id} className="py-3.5 space-y-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <p className="text-sm font-semibold text-[var(--text-primary)]">
+                                {c.name}
+                              </p>
+                              {c.description ? (
+                                <p className="text-xs text-[var(--text-muted)]">{c.description}</p>
+                              ) : null}
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs text-[var(--text-muted)]">
+                                {c.weightPercent}%
+                              </span>
+                              <Input
+                                type="number"
+                                min={0}
+                                max={c.maxScore}
+                                aria-label={`Score for ${c.name}`}
+                                value={val}
+                                onChange={(e) =>
+                                  setScores((prev) => ({
+                                    ...prev,
+                                    [c.id]: {
+                                      ...(prev[c.id] || {}),
+                                      score: Number(e.target.value),
+                                    },
+                                  }))
+                                }
+                                className="w-20 font-mono text-center tnum"
+                              />
+                              <span className="font-mono text-xs text-[var(--text-muted)]">
+                                / {c.maxScore}
+                              </span>
+                            </div>
+                          </div>
+                          <Input
+                            placeholder="Optional criterion note..."
+                            value={scores[c.id]?.comment || ''}
+                            onChange={(e) =>
+                              setScores((prev) => ({
+                                ...prev,
+                                [c.id]: {
+                                  ...(prev[c.id] || {}),
+                                  comment: e.target.value,
+                                },
+                              }))
+                            }
+                          />
+                        </div>
+                      );
+                    })}
                   </div>
-                ))}
 
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <Label>Recommendation</Label>
-                    <Select value={recommendation} onValueChange={setRecommendation}>
-                      <SelectTrigger className="mt-1">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="ACCEPT">Accept</SelectItem>
-                        <SelectItem value="ACCEPT_WITH_CONDITIONS">
-                          Accept with Conditions
-                        </SelectItem>
-                        <SelectItem value="REQUEST_REVISION">Request Revision</SelectItem>
-                        <SelectItem value="REJECT">Reject</SelectItem>
-                      </SelectContent>
-                    </Select>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <FormField label="Recommendation" htmlFor="eval-rec">
+                      <SelectNative
+                        id="eval-rec"
+                        value={recommendation}
+                        onChange={(e) => setRecommendation(e.target.value)}
+                      >
+                        <option value="ACCEPT">Accept</option>
+                        <option value="ACCEPT_WITH_CONDITIONS">Accept with Conditions</option>
+                        <option value="REQUEST_REVISION">Request Revision</option>
+                        <option value="REJECT">Reject</option>
+                      </SelectNative>
+                    </FormField>
+
+                    <div className="flex items-end pb-1.5">
+                      <label className="flex items-center gap-2 text-xs font-medium text-[var(--text-primary)] cursor-pointer">
+                        <Checkbox
+                          checked={releaseFeedback}
+                          onChange={(e) => setReleaseFeedback(e.target.checked)}
+                        />
+                        <span>Release written feedback to team immediately</span>
+                      </label>
+                    </div>
                   </div>
-                  <div className="sm:col-span-2">
-                    <Label htmlFor="eval-fb">Overall Evaluation Feedback *</Label>
+
+                  <FormField label="Overall Evaluation Feedback" htmlFor="eval-feedback" required>
                     <Textarea
-                      id="eval-fb"
-                      rows={2}
-                      className="mt-1"
+                      id="eval-feedback"
+                      required
+                      minLength={10}
+                      placeholder="Summarize engineering strengths, rubric gaps, and actionable next steps..."
                       value={feedback}
                       onChange={(e) => setFeedback(e.target.value)}
                     />
-                  </div>
-                </div>
+                  </FormField>
 
-                <Button
-                  disabled={feedback.trim().length < 10 || evaluateMutation.isPending}
-                  onClick={() => evaluateMutation.mutate(latestSub.id)}
-                >
-                  Submit Rubric Score
-                </Button>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <Button type="button" variant="outline" onClick={() => setRevisionOpen(true)}>
+                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      Request Revision
+                    </Button>
+                    <Button type="submit" loading={evaluateMutation.isPending}>
+                      <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                      Submit Rubric Score
+                    </Button>
+                  </div>
+                </form>
               </CardContent>
             </Card>
-          )}
+          ) : null}
 
-          {isOrgManager && latestSub.status !== 'FINALIZED' && (
-            <Card>
+          {/* Organization Finalization Box */}
+          {workspace.isOrgManager && latestSubmission.status !== 'FINALIZED' ? (
+            <Card className="border-[var(--accent-border)]">
               <CardHeader>
-                <CardTitle className="text-base">
-                  Publisher Finalization &amp; Revision Controls
-                </CardTitle>
+                <CardTitle>Organization Final Decision</CardTitle>
               </CardHeader>
-              <CardContent className="grid gap-6 md:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="rev-reason">Request Revision Reason</Label>
-                  <Textarea
-                    id="rev-reason"
-                    rows={2}
-                    value={revisionReason}
-                    onChange={(e) => setRevisionReason(e.target.value)}
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={revisionReason.trim().length < 5 || revisionMutation.isPending}
-                    onClick={() => revisionMutation.mutate(latestSub.id)}
-                  >
-                    Request Revision
-                  </Button>
+              <CardContent className="space-y-4">
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <FormField label="Final Outcome" htmlFor="finalize-outcome">
+                    <SelectNative
+                      id="finalize-outcome"
+                      value={finalOutcome}
+                      onChange={(e) => setFinalOutcome(e.target.value)}
+                    >
+                      <option value="ACCEPTED">Accepted (Ready to Graduate)</option>
+                      <option value="ACCEPTED_WITH_CONDITIONS">Accepted with Conditions</option>
+                      <option value="NEEDS_REVISION">Needs Revision</option>
+                      <option value="NOT_ACCEPTED">Not Accepted</option>
+                    </SelectNative>
+                  </FormField>
+                  <FormField label="Decision Summary" htmlFor="finalize-note">
+                    <Input
+                      id="finalize-note"
+                      value={finalNote}
+                      onChange={(e) => setFinalNote(e.target.value)}
+                    />
+                  </FormField>
                 </div>
 
-                <div className="space-y-2">
-                  <Label>Final Outcome Decision</Label>
-                  <Select value={finalOutcome} onValueChange={setFinalOutcome}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="ACCEPTED">Accepted</SelectItem>
-                      <SelectItem value="ACCEPTED_WITH_CONDITIONS">
-                        Accepted with Conditions
-                      </SelectItem>
-                      <SelectItem value="NEEDS_REVISION">Needs Revision</SelectItem>
-                      <SelectItem value="NOT_ACCEPTED">Not Accepted</SelectItem>
-                    </SelectContent>
-                  </Select>
-                  <Input
-                    value={finalNote}
-                    onChange={(e) => setFinalNote(e.target.value)}
-                    placeholder="Final decision note"
-                  />
+                <div className="flex justify-end">
                   <Button
-                    size="sm"
-                    disabled={finalizeMutation.isPending}
-                    onClick={() => finalizeMutation.mutate(latestSub.id)}
+                    type="button"
+                    loading={finalizeMutation.isPending}
+                    onClick={() =>
+                      finalizeMutation.mutate({
+                        submissionId: latestSubmission.id,
+                        payload: {
+                          outcome: finalOutcome,
+                          decisionNote: finalNote,
+                          releaseAllFeedback: true,
+                        },
+                      })
+                    }
                   >
+                    <Shield className="h-4 w-4" aria-hidden="true" />
                     Finalize Submission Outcome
                   </Button>
                 </div>
               </CardContent>
             </Card>
-          )}
+          ) : null}
 
-          {latestSub.evaluations?.length > 0 && (
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Released Rubric Evaluations</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {latestSub.evaluations.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3.5 text-sm space-y-2"
-                  >
+          {/* Recorded Evaluations List (with per-criterion breakdown!) */}
+          <section className="space-y-3">
+            <h3 className="text-base font-semibold text-[var(--text-primary)]">
+              Recorded Evaluations ({latestSubmission.evaluations?.length || 0})
+            </h3>
+            {(latestSubmission.evaluations || []).length === 0 ? (
+              <p className="text-sm text-[var(--text-muted)]">
+                No rubric scores released for Version {latestSubmission.versionNumber} yet.
+              </p>
+            ) : (
+              <div className="space-y-3">
+                {latestSubmission.evaluations.map((ev) => (
+                  <Card key={ev.id} className="p-5 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <strong>{ev.evaluatorDisplayName}</strong>
                       <div className="flex items-center gap-2">
-                        <Badge variant="accent">Weighted Score: {ev.weightedScore}%</Badge>
+                        <span className="text-sm font-semibold text-[var(--text-primary)]">
+                          {ev.evaluatorDisplayName || 'Assigned Evaluator'}
+                        </span>
                         <Badge variant={statusToBadgeVariant(ev.recommendation)}>
-                          {ev.recommendation}
+                          {humanizeToken(ev.recommendation)}
                         </Badge>
                       </div>
+                      <span className="font-mono text-sm font-semibold text-[var(--accent)] tnum">
+                        {ev.weightedScore} / 100
+                      </span>
                     </div>
-                    <p className="text-[var(--text-muted)]">{ev.feedback}</p>
-                  </div>
+
+                    <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                      {ev.feedback}
+                    </p>
+
+                    {ev.scores?.length ? (
+                      <div className="grid gap-2 border-t border-[var(--border-hairline)] pt-3 sm:grid-cols-2">
+                        {ev.scores.map((cs) => (
+                          <div
+                            key={cs.criterionId}
+                            className="rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 p-2.5 text-xs space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-medium text-[var(--text-primary)]">
+                                {cs.criterionName}
+                              </span>
+                              <span className="font-mono text-[var(--text-secondary)] tnum">
+                                {cs.score}/{cs.maxScore} ({cs.weightPercent}%)
+                              </span>
+                            </div>
+                            <ProgressBar
+                              value={cs.score}
+                              max={cs.maxScore}
+                              label={cs.criterionName}
+                            />
+                            {cs.comment ? (
+                              <p className="text-[11px] text-[var(--text-muted)]">{cs.comment}</p>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </Card>
                 ))}
-              </CardContent>
-            </Card>
-          )}
-        </>
+              </div>
+            )}
+          </section>
+        </div>
       )}
+
+      <Dialog open={revisionOpen} onOpenChange={setRevisionOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Request Deliverable Revision</DialogTitle>
+            <DialogDescription>
+              Ask the team to address specific gaps and publish Version{' '}
+              {(latestSubmission?.versionNumber || 1) + 1}.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!latestSubmission || revisionReason.trim().length < 5) return;
+              revisionMutation.mutate({
+                submissionId: latestSubmission.id,
+                reason: revisionReason.trim(),
+              });
+            }}
+          >
+            <FormField label="Revision Guidance" htmlFor="revision-reason" required>
+              <Textarea
+                id="revision-reason"
+                required
+                minLength={5}
+                value={revisionReason}
+                onChange={(e) => setRevisionReason(e.target.value)}
+                placeholder="Specify failing rubric criteria or missing documentation..."
+              />
+            </FormField>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setRevisionOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" loading={revisionMutation.isPending}>
+                Send Revision Request
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-export function ImpactTab({ workspaceId, canWrite, isOrgManager }) {
-  const { toast } = useToast();
-  const qc = useQueryClient();
+export function ImpactTab({ workspace }) {
+  const { notify } = useToast();
+  const queryClient = useQueryClient();
 
   const [solTitle, setSolTitle] = useState('');
   const [outcomeSummary, setOutcomeSummary] = useState('');
   const [validationNotes, setValidationNotes] = useState('');
   const [demoUrl, setDemoUrl] = useState('');
-  const [visibility, setVisibility] = useState('PUBLIC');
 
   const [metricName, setMetricName] = useState('');
   const [metricValue, setMetricValue] = useState('');
   const [unit, setUnit] = useState('');
-  const [baselineValue, setBaselineValue] = useState('');
   const [measurementMethod, setMeasurementMethod] = useState('');
 
   const solutionQuery = useQuery({
-    queryKey: ['workspaces', workspaceId, 'solution'],
-    queryFn: () => api.get(`/workspaces/${workspaceId}/solution`),
-    retry: false,
+    queryKey: ['workspace-solution', workspace.id],
+    queryFn: async () => {
+      try {
+        return await api.get(`/workspaces/${workspace.id}/solution`);
+      } catch (err) {
+        if (err.status === 404) return null;
+        throw err;
+      }
+    },
   });
 
-  const createSolutionMutation = useMutation({
-    mutationFn: () =>
-      api.post(`/workspaces/${workspaceId}/complete-solution`, {
-        title: solTitle,
-        outcomeSummary,
-        validationNotes: validationNotes || null,
-        demoUrl: demoUrl || null,
-        visibility,
-        impactMetrics: metricName.trim()
-          ? [
-              {
-                metricName,
-                metricValue,
-                unit,
-                baselineValue: baselineValue || null,
-                measurementMethod,
-              },
-            ]
-          : [],
-      }),
+  const publishMutation = useMutation({
+    mutationFn: (payload) => api.post(`/workspaces/${workspace.id}/complete-solution`, payload),
     onSuccess: () => {
-      toast({ title: 'Solution published to Impact Registry', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'solution'] });
-      qc.invalidateQueries({ queryKey: ['solutions'] });
+      notify({ title: 'Solution graduated to registry', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-solution', workspace.id] });
+      queryClient.invalidateQueries({ queryKey: ['workspace', workspace.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Publish failed', description: err.message, variant: 'danger' }),
-  });
-
-  const addMetricMutation = useMutation({
-    mutationFn: (solutionId) =>
-      api.post(`/solutions/${solutionId}/metrics`, {
-        metricName,
-        metricValue,
-        unit,
-        baselineValue: baselineValue || null,
-        measurementMethod,
-      }),
-    onSuccess: () => {
-      toast({ title: 'Impact metric added', variant: 'success' });
-      setMetricName('');
-      setMetricValue('');
-      setUnit('');
-      setBaselineValue('');
-      setMeasurementMethod('');
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'solution'] });
+    onError: (err) => {
+      notify({ title: 'Publication failed', description: err.message, tone: 'danger' });
     },
-    onError: (err) =>
-      toast({ title: 'Metric failed', description: err.message, variant: 'danger' }),
   });
 
   const confirmMutation = useMutation({
@@ -642,215 +848,239 @@ export function ImpactTab({ workspaceId, canWrite, isOrgManager }) {
         confirmedMetricIds: (sol.impactMetrics || []).map((m) => m.id),
       }),
     onSuccess: () => {
-      toast({ title: 'Solution confirmed by publisher', variant: 'success' });
-      qc.invalidateQueries({ queryKey: ['workspaces', workspaceId, 'solution'] });
-      qc.invalidateQueries({ queryKey: ['solutions'] });
+      notify({ title: 'Solution confirmed by publisher', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-solution', workspace.id] });
     },
-    onError: (err) =>
-      toast({ title: 'Confirm failed', description: err.message, variant: 'danger' }),
+    onError: (err) => {
+      notify({ title: 'Confirmation failed', description: err.message, tone: 'danger' });
+    },
   });
 
+  const addMetricMutation = useMutation({
+    mutationFn: ({ solutionId, payload }) => api.post(`/solutions/${solutionId}/metrics`, payload),
+    onSuccess: () => {
+      setMetricName('');
+      setMetricValue('');
+      setUnit('');
+      setMeasurementMethod('');
+      notify({ title: 'Impact metric attached', tone: 'success' });
+      queryClient.invalidateQueries({ queryKey: ['workspace-solution', workspace.id] });
+    },
+    onError: (err) => {
+      notify({ title: 'Metric failed', description: err.message, tone: 'danger' });
+    },
+  });
+
+  if (solutionQuery.isLoading) return <PageSkeleton rows={2} />;
   const sol = solutionQuery.data;
-
-  if (!sol && (canWrite || isOrgManager)) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg">
-            <Award className="h-4 w-4 text-[var(--accent)]" /> Publish Completed Solution &amp;
-            Impact Case Study
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <p className="text-sm text-[var(--text-muted)]">
-            Once an accepted deliverable is finalized, publish the verified case study and
-            baseline-referenced metrics to the Public Impact Registry.
-          </p>
-          <div>
-            <Label htmlFor="sol-title">Case Study Title *</Label>
-            <Input
-              id="sol-title"
-              className="mt-1"
-              value={solTitle}
-              onChange={(e) => setSolTitle(e.target.value)}
-            />
-          </div>
-          <div>
-            <Label htmlFor="sol-out">Outcome Summary *</Label>
-            <Textarea
-              id="sol-out"
-              rows={3}
-              className="mt-1"
-              value={outcomeSummary}
-              onChange={(e) => setOutcomeSummary(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="sol-val">Validation &amp; Pilot Evidence</Label>
-              <Input
-                id="sol-val"
-                className="mt-1"
-                value={validationNotes}
-                onChange={(e) => setValidationNotes(e.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="sol-url">Demo URL</Label>
-              <Input
-                id="sol-url"
-                className="mt-1"
-                placeholder="https://..."
-                value={demoUrl}
-                onChange={(e) => setDemoUrl(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="rounded-[var(--radius-sm)] border border-[var(--border)] bg-[var(--bg)] p-3 space-y-2">
-            <p className="text-xs font-semibold text-[var(--text)]">
-              Initial Impact Metric (optional)
-            </p>
-            <div className="grid gap-2 sm:grid-cols-4">
-              <Input
-                placeholder="Metric name"
-                value={metricName}
-                onChange={(e) => setMetricName(e.target.value)}
-              />
-              <Input
-                placeholder="Value (e.g. 42)"
-                value={metricValue}
-                onChange={(e) => setMetricValue(e.target.value)}
-              />
-              <Input
-                placeholder="Unit (e.g. seconds)"
-                value={unit}
-                onChange={(e) => setUnit(e.target.value)}
-              />
-              <Input
-                placeholder="Baseline (e.g. 135s)"
-                value={baselineValue}
-                onChange={(e) => setBaselineValue(e.target.value)}
-              />
-            </div>
-            <Input
-              placeholder="Measurement method (min 5 chars)"
-              value={measurementMethod}
-              onChange={(e) => setMeasurementMethod(e.target.value)}
-            />
-          </div>
-
-          <div className="flex items-center justify-between gap-3">
-            <Select value={visibility} onValueChange={setVisibility}>
-              <SelectTrigger className="w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="PUBLIC">Public Registry</SelectItem>
-                <SelectItem value="ORGANIZATION">Org Only</SelectItem>
-                <SelectItem value="PRIVATE">Private</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Button
-              disabled={
-                solTitle.trim().length < 4 ||
-                outcomeSummary.trim().length < 20 ||
-                createSolutionMutation.isPending
-              }
-              onClick={() => createSolutionMutation.mutate()}
-            >
-              Publish Solution
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    );
-  }
 
   if (!sol) {
     return (
-      <InlineAlert
-        tone="info"
-        title="No published solution yet"
-        description="A finalized deliverable can be graduated into a verified solution here."
-      />
+      <Card>
+        <CardHeader>
+          <CardTitle>Graduate Deliverable to Public Impact Registry</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!solTitle.trim() || !outcomeSummary.trim()) return;
+              publishMutation.mutate({
+                title: solTitle.trim(),
+                outcomeSummary: outcomeSummary.trim(),
+                validationNotes: validationNotes.trim() || null,
+                demoUrl: demoUrl.trim() || null,
+                visibility: 'PUBLIC',
+                impactMetrics: [],
+              });
+            }}
+          >
+            <FormField label="Case Study Title" htmlFor="sol-title" required>
+              <Input
+                id="sol-title"
+                required
+                minLength={4}
+                placeholder="Verified Case Study Title"
+                value={solTitle}
+                onChange={(e) => setSolTitle(e.target.value)}
+              />
+            </FormField>
+            <FormField label="Outcome Summary" htmlFor="sol-outcome" required>
+              <Textarea
+                id="sol-outcome"
+                required
+                minLength={20}
+                placeholder="Describe measurable solution outcomes, field tests, and operational readiness..."
+                value={outcomeSummary}
+                onChange={(e) => setOutcomeSummary(e.target.value)}
+              />
+            </FormField>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Validation Notes (optional)" htmlFor="sol-val">
+                <Input
+                  id="sol-val"
+                  value={validationNotes}
+                  onChange={(e) => setValidationNotes(e.target.value)}
+                  placeholder="Testing environment and methodology"
+                />
+              </FormField>
+              <FormField label="Demo URL (optional)" htmlFor="sol-demo">
+                <Input
+                  id="sol-demo"
+                  type="url"
+                  value={demoUrl}
+                  onChange={(e) => setDemoUrl(e.target.value)}
+                  placeholder="https://..."
+                />
+              </FormField>
+            </div>
+            <div className="flex justify-end">
+              <Button type="submit" loading={publishMutation.isPending}>
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                Publish Solution
+              </Button>
+            </div>
+          </form>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardContent className="pt-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge variant={statusToBadgeVariant(sol.verificationStatus)}>
-              {sol.verificationStatus}
-            </Badge>
-            <Link
-              to={`/solutions/${sol.slug}`}
-              className="text-xs font-medium text-[var(--accent)] hover:underline"
-            >
-              View Public Case Study →
-            </Link>
+      <Card className="p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant={statusToBadgeVariant(sol.verificationStatus)}>
+                {sol.verificationStatus}
+              </Badge>
+              <VerificationBadge status={sol.verificationStatus} />
+            </div>
+            <h2 className="text-xl font-semibold text-[var(--text-primary)]">{sol.title}</h2>
           </div>
-          <h2 className="text-xl font-bold text-[var(--text)]">{sol.title}</h2>
-          <p className="text-sm text-[var(--text-muted)]">{sol.outcomeSummary}</p>
-          {sol.canPublisherConfirm && (
-            <Button
-              size="sm"
-              onClick={() => confirmMutation.mutate(sol)}
-              disabled={confirmMutation.isPending}
-            >
-              <CheckCircle2 className="h-4 w-4" /> Confirm Solution &amp; Metrics as Publisher
+
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link to={`/solutions/${sol.slug}`}>View Public Case Study</Link>
             </Button>
-          )}
-        </CardContent>
+            {sol.canPublisherConfirm && sol.verificationStatus !== 'PUBLISHER_CONFIRMED' ? (
+              <Button
+                type="button"
+                size="sm"
+                loading={confirmMutation.isPending}
+                onClick={() => confirmMutation.mutate(sol)}
+              >
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                Confirm Solution
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{sol.outcomeSummary}</p>
+
+        {sol.impactMetrics?.length ? (
+          <div className="grid gap-3 sm:grid-cols-2 border-t border-[var(--border-hairline)] pt-4">
+            {sol.impactMetrics.map((m) => (
+              <div
+                key={m.id}
+                className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 p-3 text-xs space-y-1"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[var(--text-primary)]">{m.metricName}</span>
+                  <VerificationBadge status={m.verificationStatus} showIcon={false} />
+                </div>
+                <p className="font-mono text-base font-semibold text-[var(--accent)] tnum">
+                  {m.metricValue} {m.unit}
+                </p>
+                <p className="text-[var(--text-muted)]">{m.measurementMethod}</p>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </Card>
 
-      {(canWrite || isOrgManager) && (
+      {workspace.canWriteCollaboration ? (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">Add Verified Impact Metric</CardTitle>
+            <CardTitle>Attach Measurable Impact Metric</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="grid gap-2 sm:grid-cols-4">
-              <Input
-                placeholder="Metric name"
-                value={metricName}
-                onChange={(e) => setMetricName(e.target.value)}
-              />
-              <Input
-                placeholder="Value"
-                value={metricValue}
-                onChange={(e) => setMetricValue(e.target.value)}
-              />
-              <Input placeholder="Unit" value={unit} onChange={(e) => setUnit(e.target.value)} />
-              <Input
-                placeholder="Baseline"
-                value={baselineValue}
-                onChange={(e) => setBaselineValue(e.target.value)}
-              />
-            </div>
-            <Input
-              placeholder="Measurement method"
-              value={measurementMethod}
-              onChange={(e) => setMeasurementMethod(e.target.value)}
-            />
-            <Button
-              size="sm"
-              disabled={
-                !metricName.trim() ||
-                !metricValue.trim() ||
-                measurementMethod.trim().length < 5 ||
-                addMetricMutation.isPending
-              }
-              onClick={() => addMetricMutation.mutate(sol.id)}
+          <CardContent>
+            <form
+              className="grid gap-3 sm:grid-cols-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (
+                  !metricName.trim() ||
+                  !metricValue.trim() ||
+                  !unit.trim() ||
+                  !measurementMethod.trim()
+                ) {
+                  return;
+                }
+                addMetricMutation.mutate({
+                  solutionId: sol.id,
+                  payload: {
+                    metricName: metricName.trim(),
+                    metricValue: metricValue.trim(),
+                    unit: unit.trim(),
+                    measurementMethod: measurementMethod.trim(),
+                  },
+                });
+              }}
             >
-              <Plus className="h-3.5 w-3.5" /> Add Impact Metric
-            </Button>
+              <FormField label="Metric Name" htmlFor="imp-m-name" required>
+                <Input
+                  id="imp-m-name"
+                  required
+                  value={metricName}
+                  onChange={(e) => setMetricName(e.target.value)}
+                  placeholder="e.g. Offline Sync Reliability"
+                />
+              </FormField>
+              <div className="grid grid-cols-2 gap-2">
+                <FormField label="Value" htmlFor="imp-m-val" required>
+                  <Input
+                    id="imp-m-val"
+                    required
+                    value={metricValue}
+                    onChange={(e) => setMetricValue(e.target.value)}
+                    placeholder="99.8"
+                  />
+                </FormField>
+                <FormField label="Unit" htmlFor="imp-m-unit" required>
+                  <Input
+                    id="imp-m-unit"
+                    required
+                    value={unit}
+                    onChange={(e) => setUnit(e.target.value)}
+                    placeholder="%"
+                  />
+                </FormField>
+              </div>
+              <div className="sm:col-span-2">
+                <FormField label="Measurement Method" htmlFor="imp-m-method" required>
+                  <Input
+                    id="imp-m-method"
+                    required
+                    minLength={5}
+                    value={measurementMethod}
+                    onChange={(e) => setMeasurementMethod(e.target.value)}
+                    placeholder="Bench suite across 500 simulated blackout sync cycles"
+                  />
+                </FormField>
+              </div>
+              <div className="sm:col-span-2 flex justify-end">
+                <Button type="submit" size="sm" loading={addMetricMutation.isPending}>
+                  Add Metric
+                </Button>
+              </div>
+            </form>
           </CardContent>
         </Card>
-      )}
+      ) : null}
     </div>
   );
 }

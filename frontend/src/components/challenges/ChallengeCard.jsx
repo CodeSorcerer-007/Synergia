@@ -1,102 +1,130 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, CheckCircle2, Users } from 'lucide-react';
-import { Card, CardContent, Badge, statusToBadgeVariant } from '@/components/ui/primitives';
-import { formatDate, formatMinorMoney } from '@/lib/utils';
+import { ArrowRight, Award, Calendar, CheckCircle2, Shield, Users } from 'lucide-react';
+import { Badge, Card, statusToBadgeVariant } from '@/components/ui/primitives';
+import { formatDate, formatMoneyMinor, humanizeToken } from '@/lib/formatters';
 
 export function ChallengeCard({ challenge }) {
-  const publisher = challenge.publisher || {};
-  const reward = formatMinorMoney(challenge.rewardAmountMinor, challenge.rewardCurrency);
+  const org = challenge.publisher;
+  const hasOrg = Boolean(org?.organizationSlug && org?.organizationName);
+  const grantText =
+    challenge.rewardAmountMinor != null
+      ? `${formatMoneyMinor(challenge.rewardAmountMinor, challenge.rewardCurrency)} off-platform`
+      : challenge.rewardDescription
+        ? 'Off-platform award'
+        : null;
+
+  const visibleSkills = challenge.requiredSkills?.slice(0, 3) || [];
+  const extraSkillCount = Math.max(0, (challenge.requiredSkills?.length || 0) - 3);
 
   return (
-    <Card className="flex flex-col justify-between transition-colors hover:border-[var(--border-strong)]">
-      <CardContent className="flex h-full flex-col justify-between pt-5">
-        <div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+    <Card variant="interactive" className="group flex h-full flex-col justify-between p-5">
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
             <Badge variant={statusToBadgeVariant(challenge.status)}>
-              {challenge.status?.replaceAll('_', ' ')}
+              {humanizeToken(challenge.status)}
             </Badge>
-            <span className="text-xs font-medium text-[var(--text-muted)]">
-              {challenge.categoryName}
-            </span>
+            {grantText ? (
+              <Badge variant="accent" title="Off-platform sponsor award or grant">
+                <Award className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>{grantText}</span>
+              </Badge>
+            ) : null}
           </div>
+          <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--text-muted)]">
+            {challenge.categoryName}
+          </span>
+        </div>
 
-          <h3 className="mt-3 text-base font-semibold leading-snug text-[var(--text)]">
+        <div className="space-y-1.5">
+          <h3 className="text-[16px] font-semibold leading-snug tracking-tight text-[var(--text-primary)] line-clamp-2">
             <Link
               to={`/challenges/${challenge.slug}`}
-              className="hover:text-[var(--accent)] focus-visible:outline-none focus-visible:underline"
+              className="hover:text-[var(--accent)] transition-colors focus-visible:outline-none focus-visible:underline"
             >
               {challenge.title}
             </Link>
           </h3>
 
-          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
-            {publisher.organizationSlug ? (
-              <Link
-                to={`/organizations/${publisher.organizationSlug}`}
-                className="font-medium text-[var(--text)] hover:underline"
-              >
-                {publisher.organizationName || publisher.creatorDisplayName || 'Organization'}
-              </Link>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-muted)]">
+            {hasOrg ? (
+              <>
+                <Link
+                  to={`/organizations/${org.organizationSlug}`}
+                  className="font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] hover:underline"
+                >
+                  {org.organizationName}
+                </Link>
+                {org.verificationStatus === 'VERIFIED' ? (
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[var(--success)] font-medium"
+                    title="Verified organization"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="sr-only">Verified</span>
+                  </span>
+                ) : null}
+              </>
             ) : (
-              <span className="font-medium text-[var(--text)]">
-                {publisher.organizationName ||
-                  publisher.creatorDisplayName ||
-                  'Independent Publisher'}
+              <span className="font-medium text-[var(--text-secondary)]">
+                {org?.creatorDisplayName || 'Independent Publisher'}
               </span>
             )}
-            {publisher.verificationStatus === 'VERIFIED' && (
+            {challenge.blindEvaluation ? (
               <span
-                className="inline-flex items-center gap-0.5 text-[var(--success)]"
-                title="Verified organization"
+                className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]"
+                title="Blind rubric evaluation enabled"
               >
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className="sr-only">Verified</span>
+                <span>·</span>
+                <Shield className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>Blind review</span>
               </span>
-            )}
-          </div>
-
-          <p className="mt-2.5 line-clamp-3 text-sm text-[var(--text-muted)]">
-            {challenge.summary}
-          </p>
-
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            <Badge variant="outline">{challenge.difficulty}</Badge>
-            <Badge variant="outline">{challenge.participationMode}</Badge>
-            {challenge.requiredSkills?.slice(0, 3).map((s) => (
-              <Badge key={s.slug} variant="default">
-                {s.name}
-              </Badge>
-            ))}
+            ) : null}
           </div>
         </div>
 
-        <div className="mt-5 border-t border-[var(--border)] pt-3.5 flex items-center justify-between gap-3 text-xs text-[var(--text-muted)]">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="inline-flex items-center gap-1">
-              <Users className="h-3.5 w-3.5" aria-hidden="true" />
-              Up to {challenge.maxTeamSize || 1}
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)] line-clamp-2">
+          {challenge.summary}
+        </p>
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          <Badge variant="outline">{humanizeToken(challenge.difficulty)}</Badge>
+          <Badge variant="outline">{humanizeToken(challenge.participationMode)}</Badge>
+          {visibleSkills.map((sk) => (
+            <Badge key={sk.slug} variant="neutral">
+              {sk.name}
+            </Badge>
+          ))}
+          {extraSkillCount > 0 ? (
+            <span className="text-[11px] font-medium text-[var(--text-muted)] px-1 tnum">
+              +{extraSkillCount}
             </span>
-            {challenge.dueAt && (
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="h-3.5 w-3.5" aria-hidden="true" />
-                Due {formatDate(challenge.dueAt)}
-              </span>
-            )}
-            {reward && (
-              <span className="font-medium text-[var(--text)]" title="Off-platform metadata">
-                {reward} (off-platform)
-              </span>
-            )}
-          </div>
-
-          <Link
-            to={`/challenges/${challenge.slug}`}
-            className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline shrink-0"
-          >
-            View <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+          ) : null}
         </div>
-      </CardContent>
+      </div>
+
+      <div className="mt-5 flex items-center justify-between border-t border-[var(--border-hairline)] pt-3 text-xs text-[var(--text-muted)]">
+        <div className="flex items-center gap-3 tnum">
+          <span className="inline-flex items-center gap-1">
+            <Users className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>Up to {challenge.maxTeamSize || 1}</span>
+          </span>
+          {challenge.dueAt ? (
+            <span className="inline-flex items-center gap-1">
+              <Calendar className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Due {formatDate(challenge.dueAt)}</span>
+            </span>
+          ) : null}
+        </div>
+        <Link
+          to={`/challenges/${challenge.slug}`}
+          aria-label={`View ${challenge.title}`}
+          className="inline-flex items-center gap-1 font-medium text-[var(--accent)] group-hover:gap-1.5 transition-all"
+        >
+          <span>View</span>
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </Link>
+      </div>
     </Card>
   );
 }

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.web.client.HttpClientErrorException;
 
@@ -105,5 +106,29 @@ class ModerationAndPrivacyIT extends AbstractIntegrationTest {
         // Platform admin can list users & verify organizations
         Map<String, Object> usersPage = authedClient(adminToken).get().uri("/admin/users").retrieve().body(Map.class);
         assertTrue(((List<?>) usersPage.get("content")).size() >= 4);
+
+        // Restricting an account immediately revokes active refresh sessions
+        RegisteredActor badActor = registerUser("Bad Actor", "mod-bad");
+        authedClient(adminToken).patch()
+            .uri("/admin/users/" + badActor.userId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("platformRole", "USER", "status", "RESTRICTED"))
+            .retrieve()
+            .toBodilessEntity();
+
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            client().post()
+                .uri("/auth/refresh")
+                .header(HttpHeaders.COOKIE, badActor.refreshCookieHeader())
+                .retrieve()
+                .toBodilessEntity()
+        );
+
+        // Notifications unreadOnly filter returns 200 cleanly
+        Map<String, Object> notifFeed = authedClient(owner.accessToken()).get()
+            .uri("/notifications?unreadOnly=true&size=10")
+            .retrieve()
+            .body(Map.class);
+        assertNotNull(notifFeed.get("notifications"));
     }
 }
