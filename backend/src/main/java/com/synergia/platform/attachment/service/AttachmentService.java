@@ -241,7 +241,15 @@ public class AttachmentService {
                     throw new BadRequestException("INVALID_FILE_SIGNATURE", "File content does not match ZIP/Office signature.");
                 }
             }
-            default -> {}
+            case "webp" -> {
+                boolean isRiff = bytes.length >= 12
+                    && bytes[0] == 'R' && bytes[1] == 'I' && bytes[2] == 'F' && bytes[3] == 'F'
+                    && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+                if (!isRiff) {
+                    throw new BadRequestException("INVALID_FILE_SIGNATURE", "File content does not match WebP signature.");
+                }
+            }
+            default -> throw new BadRequestException("UNSUPPORTED_FILE_TYPE", "Unsupported file signature check for '." + ext + "'.");
         }
     }
 

@@ -18,14 +18,19 @@ export class ErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen flex items-center justify-center bg-[var(--bg)] px-4">
-          <div className="max-w-md w-full rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--surface)] p-6 shadow-sm">
-            <h1 className="text-lg font-semibold text-[var(--text)]">Something went wrong</h1>
+        <div
+          role="alert"
+          className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] px-4"
+        >
+          <div className="max-w-md w-full rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[var(--shadow-sm)]">
+            <h1 className="text-lg font-semibold text-[var(--text-primary)]">
+              Something went wrong
+            </h1>
             <p className="mt-2 text-sm text-[var(--text-muted)]">
               The interface encountered an unexpected rendering issue. Reload to recover cleanly.
             </p>
             {this.state.error?.message && (
-              <pre className="mt-3 max-h-28 overflow-auto rounded-[var(--radius-sm)] bg-[var(--surface-muted)] p-2 text-xs text-[var(--text-muted)]">
+              <pre className="mt-3 max-h-28 overflow-auto rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] p-2 text-xs text-[var(--text-muted)]">
                 {this.state.error.message}
               </pre>
             )}

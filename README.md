@@ -17,9 +17,9 @@ SYNERGIA is a full-stack collaborative innovation platform connecting organizati
 
 ## Core Architecture & Stack
 
-- **Backend**: Java 25 LTS · Spring Boot 4.2.0 (`spring-boot-starter-webmvc`, Spring Security 7 + Nimbus JWT + Argon2id, Spring Data JPA + Hibernate 7, Flyway 12 migrations, WebSocket STOMP + SSE, Springdoc OpenAPI 3.2.1).
-- **Database**: PostgreSQL 17/18 (primary normalized schema across 35 tables with GIN full-text indexes).
-- **Frontend**: React 19 (pure JavaScript `.js`/`.jsx`, zero TypeScript) · Vite 7 (route-level `React.lazy` splitting + vendor chunks) · Tailwind CSS v4 · Radix UI primitives · TanStack Query · React Hook Form + Zod 4 · Recharts · Lucide React · Framer Motion · `@stomp/stompjs`.
+- **Backend**: Java 25 LTS · Spring Boot 4.2.0 (`spring-boot-starter-webmvc`, Spring Security 7 + Nimbus JWT + Argon2id, Spring Data JPA + Hibernate 7, Flyway 12 migrations `V1`–`V3`, WebSocket STOMP + SSE, Springdoc OpenAPI 3.2.1 disabled in `prod`).
+- **Database**: PostgreSQL 17/18 (primary normalized schema across 35 tables with GIN full-text, `pg_trgm` trigram search, and composite query indexes).
+- **Frontend**: React 19 (pure JavaScript `.js`/`.jsx`, zero TypeScript) · Vite 7 (route-level `React.lazy` splitting, lazy Recharts analytics chunk, and vendor chunks) · Tailwind CSS v4 · Radix UI primitives · TanStack Query · React Hook Form + Zod 4 · Recharts · Lucide React · Framer Motion · `@stomp/stompjs`.
 - **Zero-Cost Operation**: Works completely without paid external APIs, paid SaaS dependencies, or payment intermediation.
 
 ---

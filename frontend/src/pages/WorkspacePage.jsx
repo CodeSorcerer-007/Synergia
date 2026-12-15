@@ -45,6 +45,7 @@ import {
   ImpactTab,
 } from '@/components/workspace/DeliveryAndImpactTabs';
 import { formatDate, formatDateTime, humanizeToken } from '@/lib/formatters';
+import { resolveWsBrokerUrl } from '@/lib/utils';
 
 export function WorkspacePage() {
   const { workspaceId } = useParams();
@@ -78,53 +79,62 @@ export function WorkspacePage() {
 
   useEffect(() => {
     let active = true;
+    let retryTimer = null;
+    const brokerUrl = resolveWsBrokerUrl();
 
-    const connectRealtime = async () => {
-      try {
-        const res = await api.post('/auth/ws-ticket');
-        if (!active || !res?.ticket) return;
-
-        const defaultProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const brokerUrl =
-          import.meta.env.VITE_WS_URL || `${defaultProtocol}//${window.location.host}/ws`;
-
-        const client = new Client({
-          brokerURL: brokerUrl,
-          connectHeaders: { 'X-WS-Ticket': res.ticket },
-          reconnectDelay: 5000,
-          onConnect: () => {
-            if (!active) return;
-            setWsConnected(true);
-            client.subscribe(`/topic/workspaces/${workspaceId}`, () => {
-              queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
-              queryClient.invalidateQueries({ queryKey: ['workspace-tasks', workspaceId] });
-              queryClient.invalidateQueries({ queryKey: ['workspace-milestones', workspaceId] });
-              queryClient.invalidateQueries({ queryKey: ['workspace-discussions', workspaceId] });
-              queryClient.invalidateQueries({ queryKey: ['workspace-submissions', workspaceId] });
-            });
-          },
-          onDisconnect: () => {
-            if (active) setWsConnected(false);
-          },
-          onWebSocketClose: () => {
-            if (active) setWsConnected(false);
-          },
+    const client = new Client({
+      brokerURL: brokerUrl,
+      reconnectDelay: 5000,
+      beforeConnect: async () => {
+        try {
+          const res = await api.post('/auth/ws-ticket');
+          if (!active || !res?.ticket) {
+            void client.deactivate();
+            return;
+          }
+          client.connectHeaders = { 'X-WS-Ticket': res.ticket };
+        } catch {
+          if (active) setWsConnected(false);
+          void client.deactivate();
+          if (active && !retryTimer) {
+            retryTimer = window.setTimeout(() => {
+              retryTimer = null;
+              if (active) client.activate();
+            }, 5000);
+          }
+        }
+      },
+      onConnect: () => {
+        if (!active) return;
+        setWsConnected(true);
+        client.subscribe(`/topic/workspaces/${workspaceId}`, () => {
+          queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });
+          queryClient.invalidateQueries({ queryKey: ['workspace-tasks', workspaceId] });
+          queryClient.invalidateQueries({ queryKey: ['workspace-milestones', workspaceId] });
+          queryClient.invalidateQueries({ queryKey: ['workspace-discussions', workspaceId] });
+          queryClient.invalidateQueries({ queryKey: ['workspace-submissions', workspaceId] });
         });
+      },
+      onDisconnect: () => {
+        if (active) setWsConnected(false);
+      },
+      onWebSocketClose: () => {
+        if (active) setWsConnected(false);
+      },
+    });
 
-        client.activate();
-        stompRef.current = client;
-      } catch {
-        setWsConnected(false);
-      }
-    };
-
-    connectRealtime();
+    client.activate();
+    stompRef.current = client;
 
     return () => {
       active = false;
+      if (retryTimer) {
+        window.clearTimeout(retryTimer);
+        retryTimer = null;
+      }
       setWsConnected(false);
       if (stompRef.current) {
-        stompRef.current.deactivate();
+        void stompRef.current.deactivate();
         stompRef.current = null;
       }
     };
@@ -408,7 +418,7 @@ export function WorkspacePage() {
                       ))}
                     </div>
 
-                    {ws.canWriteCollaboration ? (
+                    {ws.workspaceRole === 'TEAM_LEAD' || ws.isOrgManager ? (
                       <form
                         className="border-t border-[var(--border-hairline)] pt-4 space-y-2.5"
                         onSubmit={(e) => {

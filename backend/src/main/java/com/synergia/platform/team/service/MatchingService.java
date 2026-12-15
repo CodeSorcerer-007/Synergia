@@ -66,7 +66,7 @@ public class MatchingService {
             .map(i -> i.getInterest().toLowerCase(Locale.ROOT))
             .collect(Collectors.toSet());
 
-        List<Challenge> published = challengeRepository.findByStatusOrderByCreatedAtAsc("PUBLISHED", PageRequest.of(0, 40)).getContent();
+        List<Challenge> published = challengeRepository.findByStatusOrderByCreatedAtAsc("PUBLISHED", PageRequest.of(0, 100)).getContent();
         if (published.isEmpty()) {
             return List.of();
         }
@@ -144,7 +144,7 @@ public class MatchingService {
         List<ChallengeRequiredSkill> reqSkills = requiredSkillRepository.findByChallengeId(challengeId);
         Set<String> targetSlugs = reqSkills.stream().map(rs -> rs.getSkill().getSlug()).collect(Collectors.toSet());
 
-        List<User> activeUsers = userRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, 60)).getContent().stream()
+        List<User> activeUsers = userRepository.findAllByOrderByCreatedAtDesc(PageRequest.of(0, 120)).getContent().stream()
             .filter(u -> "ACTIVE".equals(u.getStatus()) && !u.isMatchingOptOut() && !u.getId().equals(excludeUserId))
             .toList();
         if (activeUsers.isEmpty()) {
@@ -153,7 +153,10 @@ public class MatchingService {
         List<UUID> userIds = activeUsers.stream().map(u -> u.getId()).toList();
         Map<UUID, UserProfile> profiles = profileRepository.findByUserIdIn(userIds).stream()
             .filter(p -> !"PRIVATE".equals(p.getVisibility()))
-            .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
+            .collect(Collectors.toMap(
+                p -> p.getUserId() != null ? p.getUserId() : p.getUser().getId(),
+                Function.identity()
+            ));
         Map<UUID, List<UserSkill>> skillsByUser = userSkillRepository.findByUserIdIn(userIds).stream()
             .collect(Collectors.groupingBy(us -> us.getUser().getId()));
 

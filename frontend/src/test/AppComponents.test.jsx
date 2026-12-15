@@ -4,13 +4,15 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ErrorState, InlineAlert, ToastProvider } from '@/components/feedback/Feedback';
-import { Badge } from '@/components/ui/primitives';
+import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
+import { Badge, statusToBadgeVariant } from '@/components/ui/primitives';
 import { Input } from '@/components/ui/input';
 import { ChallengeCard } from '@/components/challenges/ChallengeCard';
 import { ChallengesPage } from '@/pages/ChallengesPage';
 import { SolutionsPage } from '@/pages/SolutionsPages';
 import { LoginPage, RecoverPage } from '@/pages/AuthPages';
 import { api } from '@/lib/api/client';
+import { sanitizeRedirectPath } from '@/lib/utils';
 import { challengeSchema, loginSchema, registerSchema } from '@/lib/validation/schemas';
 
 function wrap(ui, initialEntries = ['/']) {
@@ -258,5 +260,75 @@ describe('ChallengesPage search and API integration states', () => {
     });
 
     getSpy.mockRestore();
+  });
+
+  it('sanitizes internal redirect targets and rejects open-redirect schemes', () => {
+    expect(sanitizeRedirectPath('/challenges?q=solar')).toBe('/challenges?q=solar');
+    expect(sanitizeRedirectPath('//evil.com')).toBe('/dashboard');
+    expect(sanitizeRedirectPath('/\\evil.com')).toBe('/dashboard');
+    expect(sanitizeRedirectPath('https://evil.com/phish')).toBe('/dashboard');
+    expect(sanitizeRedirectPath('')).toBe('/dashboard');
+  });
+
+  it('maps severity and moderation statuses cleanly in statusToBadgeVariant', () => {
+    expect(statusToBadgeVariant('NOT_ACCEPTED')).toBe('danger');
+    expect(statusToBadgeVariant('BLOCKED')).toBe('danger');
+    expect(statusToBadgeVariant('URGENT')).toBe('danger');
+    expect(statusToBadgeVariant('HIGH')).toBe('danger');
+    expect(statusToBadgeVariant('UNVERIFIED')).toBe('neutral');
+    expect(statusToBadgeVariant('SELF_REPORTED')).toBe('neutral');
+    expect(statusToBadgeVariant('UNDER_REVIEW')).toBe('warning');
+    expect(statusToBadgeVariant('LIMITED')).toBe('warning');
+    expect(statusToBadgeVariant('ACCEPTED')).toBe('success');
+    expect(statusToBadgeVariant('PUBLISHER_CONFIRMED')).toBe('success');
+  });
+
+  it('renders ErrorBoundary fallback alert when a descendant throws', () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    function BrokenChild() {
+      throw new Error('Synthetic render crash');
+    }
+
+    render(
+      <ErrorBoundary>
+        <BrokenChild />
+      </ErrorBoundary>
+    );
+
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Something went wrong');
+    expect(alert).toHaveTextContent('Synthetic render crash');
+    expect(screen.getByRole('button', { name: 'Reload page' })).toBeInTheDocument();
+    errSpy.mockRestore();
+  });
+
+  it('navigates LoginPage to sanitized ?redirect= path and blocks off-origin redirects', async () => {
+    const user = userEvent.setup();
+    wrap(
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/challenges/river-alert" element={<div>Safe Target Challenge</div>} />
+        <Route path="/dashboard" element={<div>Safe Dashboard Fallback</div>} />
+      </Routes>,
+      ['/login?redirect=%2Fchallenges%2Friver-alert']
+    );
+
+    await user.type(screen.getByLabelText(/Email address/i), 'maya@synergia.local');
+    await user.type(screen.getByLabelText(/Password/i), 'StrongPass123!');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect(await screen.findByText('Safe Target Challenge')).toBeInTheDocument();
+
+    wrap(
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/dashboard" element={<div>Blocked Evil Redirect</div>} />
+      </Routes>,
+      ['/login?redirect=%2F%2Fevil.com']
+    );
+
+    await user.type(screen.getAllByLabelText(/Email address/i)[0], 'maya@synergia.local');
+    await user.type(screen.getAllByLabelText(/Password/i)[0], 'StrongPass123!');
+    await user.click(screen.getAllByRole('button', { name: 'Sign in' })[0]);
+    expect(await screen.findByText('Blocked Evil Redirect')).toBeInTheDocument();
   });
 });

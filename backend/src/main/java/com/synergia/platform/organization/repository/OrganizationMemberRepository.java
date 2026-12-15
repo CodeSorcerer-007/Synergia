@@ -13,4 +13,5 @@ public interface OrganizationMemberRepository extends JpaRepository<Organization
     List<OrganizationMember> findByOrganizationIdInAndStatus(Collection<UUID> organizationIds, String status);
     List<OrganizationMember> findByUserIdAndStatusOrderByJoinedAtDesc(UUID userId, String status);
     long countByOrganizationIdAndRoleAndStatus(UUID organizationId, String role, String status);
+    long countByOrganizationIdAndStatus(UUID organizationId, String status);
 }

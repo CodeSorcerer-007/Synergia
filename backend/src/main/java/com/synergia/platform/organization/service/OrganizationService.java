@@ -368,11 +368,24 @@ public class OrganizationService {
         byUser.forEach(i -> combined.put(i.getId(), i));
         byEmail.forEach(i -> combined.putIfAbsent(i.getId(), i));
 
-        return combined.values().stream()
+        List<Invitation> validInvs = combined.values().stream()
             .filter(i -> !i.isExpired() && "ORGANIZATION".equals(i.getResourceType()))
+            .toList();
+        if (validInvs.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> orgIds = validInvs.stream().map(i -> i.getResourceId()).distinct().toList();
+        Map<UUID, Organization> orgsById = organizationRepository.findByIdIn(orgIds).stream()
+            .collect(Collectors.toMap(o -> o.getId(), Function.identity()));
+        List<UUID> inviterIds = validInvs.stream().map(i -> i.getInviterId()).distinct().toList();
+        Map<UUID, UserProfile> invitersById = inviterIds.isEmpty() ? Map.of() :
+            profileRepository.findByUserIdIn(inviterIds).stream()
+                .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
+
+        return validInvs.stream()
             .map(i -> {
-                Organization org = organizationRepository.findById(i.getResourceId()).orElse(null);
-                UserProfile inviter = profileRepository.findById(i.getInviterId()).orElse(null);
+                Organization org = orgsById.get(i.getResourceId());
+                UserProfile inviter = invitersById.get(i.getInviterId());
                 return new PendingInvitationResponse(
                     i.getId(),
                     i.getResourceType(),

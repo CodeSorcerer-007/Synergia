@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface TeamRepository extends JpaRepository<Team, UUID> {
     List<Team> findByChallengeIdOrderByCreatedAtDesc(UUID challengeId);
+    List<Team> findByChallengeIdIn(Collection<UUID> challengeIds);
     Optional<Team> findByInviteCode(String inviteCode);
     List<Team> findByIdIn(Collection<UUID> ids);
 }

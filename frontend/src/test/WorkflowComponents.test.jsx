@@ -11,6 +11,8 @@ import { EvaluationTab } from '@/components/workspace/DeliveryAndImpactTabs';
 import { AccountSettingsPage } from '@/pages/SettingsPages';
 import { AdminPage } from '@/pages/AdminPage';
 import { BuilderProfilePage } from '@/pages/PublicEntityPages';
+import { BuilderDashboardPage } from '@/pages/BuilderDashboardPage';
+import { WorkspacePage } from '@/pages/WorkspacePage';
 
 function wrap(ui, initialEntries = ['/']) {
   const qc = new QueryClient({
@@ -188,6 +190,127 @@ describe('SYNERGIA workflow components & guardrails', () => {
       await screen.findByRole('heading', { name: /Reject "Pending Flood Sensor Brief"/i })
     ).toBeInTheDocument();
 
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({});
+    await user.type(
+      screen.getByLabelText(/Moderation Feedback Note/i),
+      'Need clearer acceptance tests'
+    );
+    await user.click(screen.getByRole('button', { name: 'Confirm Rejection' }));
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith('/admin/challenges/ch-pending-1/decide', {
+        decision: 'REJECT',
+        note: 'Need clearer acceptance tests',
+      });
+    });
+
+    postSpy.mockRestore();
+    getSpy.mockRestore();
+  });
+
+  it('surfaces unanswered clarification requests cleanly on BuilderDashboardPage', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/users/me/dashboard') {
+        return {
+          profile: {
+            displayName: 'Maya Lin',
+            username: 'maya-lin',
+            availability: 'AVAILABLE',
+            profileCompletion: { completionPercent: 100 },
+          },
+          recommendations: [],
+          applications: [
+            {
+              id: 'app-pending-clarify',
+              challengeTitle: 'Sensor Mesh',
+              clarificationPrompt: 'Provide bench test plan',
+              clarificationResponse: null,
+              status: 'UNDER_REVIEW',
+            },
+            {
+              id: 'app-already-answered',
+              challengeTitle: 'Water Grid',
+              clarificationPrompt: 'Already confirmed?',
+              clarificationResponse: 'Yes confirmed',
+              status: 'UNDER_REVIEW',
+            },
+          ],
+          workspaces: [],
+          assignedTasks: [],
+          contributions: [],
+          unreadNotifications: 0,
+        };
+      }
+      return [];
+    });
+
+    wrap(<BuilderDashboardPage />);
+
+    expect(await screen.findByText('Clarification requested on "Sensor Mesh"')).toBeInTheDocument();
+    expect(screen.getByText('Provide bench test plan')).toBeInTheDocument();
+    expect(screen.queryByText('Clarification requested on "Water Grid"')).not.toBeInTheDocument();
+
+    getSpy.mockRestore();
+  });
+
+  it('shows Invite Collaborator form only to TEAM_LEAD or org managers in WorkspacePage', async () => {
+    let role = 'CONTRIBUTOR';
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/workspaces/ws-role-test') {
+        return {
+          id: 'ws-role-test',
+          title: 'River Telemetry Workspace',
+          challengeId: 'ch-1',
+          challengeTitle: 'River Telemetry',
+          status: 'ACTIVE',
+          workspaceRole: role,
+          isOrgManager: false,
+          canWriteCollaboration: true,
+          overallProgressPercent: 40,
+          totalTasks: 5,
+          doneTasks: 2,
+          blockedTasks: 0,
+          problemStatement: 'Measure river levels offline.',
+          expectedDeliverables: 'Firmware and gateway software.',
+          milestones: [],
+          team: {
+            name: 'Telemetry Crew',
+            inviteCode: null,
+            activeMembers: [{ id: 'm1', username: 'maya-lin', displayName: 'Maya Lin', role }],
+          },
+        };
+      }
+      if (path === '/challenges/ch-1') {
+        return { id: 'ch-1', evaluationCriteria: [] };
+      }
+      return [];
+    });
+    const postSpy = vi.spyOn(api, 'post').mockRejectedValue(new Error('No WS needed in test'));
+
+    const contribView = wrap(
+      <Routes>
+        <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
+      </Routes>,
+      ['/workspaces/ws-role-test']
+    );
+
+    expect(await screen.findByText('River Telemetry Workspace')).toBeInTheDocument();
+    expect(screen.queryByText('Invite Collaborator')).not.toBeInTheDocument();
+    contribView.unmount();
+
+    role = 'TEAM_LEAD';
+    const leadView = wrap(
+      <Routes>
+        <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
+      </Routes>,
+      ['/workspaces/ws-role-test']
+    );
+
+    expect(await screen.findByText('Invite Collaborator')).toBeInTheDocument();
+    expect(screen.getByLabelText('Teammate username or email')).toBeInTheDocument();
+    leadView.unmount();
+
+    postSpy.mockRestore();
     getSpy.mockRestore();
   });
 

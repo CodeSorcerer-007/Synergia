@@ -200,7 +200,7 @@ public class AdminAndDashboardService {
         Organization org = organizationRepository.findById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found."));
         var member = organizationService.requireOrgMembership(orgId, actor.userId());
-        long memberCount = organizationMemberRepository.findByOrganizationIdAndStatusOrderByJoinedAtAsc(orgId, "ACTIVE").size();
+        long memberCount = organizationMemberRepository.countByOrganizationIdAndStatus(orgId, "ACTIVE");
         var summary = organizationService.toSummary(org, member.getRole(), memberCount);
 
         long totalChallenges = challengeRepository.countByOrganizationId(orgId);
@@ -318,6 +318,28 @@ public class AdminAndDashboardService {
     public AdminUserResponse updateUserByAdmin(UUID userId, SynergiaUserPrincipal admin, UpdateUserAdminRequest req) {
         User user = userRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("User not found."));
+
+        String nextRole = req.platformRole() != null ? req.platformRole() : user.getPlatformRole();
+        String nextStatus = req.status() != null ? req.status() : user.getStatus();
+
+        boolean losesAdminAccess = "PLATFORM_ADMIN".equals(user.getPlatformRole())
+            && "ACTIVE".equals(user.getStatus())
+            && (!"PLATFORM_ADMIN".equals(nextRole) || !"ACTIVE".equals(nextStatus));
+
+        if (admin.userId().equals(userId) && losesAdminAccess) {
+            throw new BadRequestException(
+                "SELF_GOVERNANCE_BLOCKED",
+                "Use another active platform admin account to change your own admin role or deactivate yourself."
+            );
+        }
+
+        if (losesAdminAccess && userRepository.countByPlatformRoleAndStatus("PLATFORM_ADMIN", "ACTIVE") <= 1) {
+            throw new BadRequestException(
+                "LAST_PLATFORM_ADMIN",
+                "Cannot demote or disable the last active platform administrator."
+            );
+        }
+
         if (req.platformRole() != null) {
             user.setPlatformRole(req.platformRole());
         }
@@ -360,7 +382,7 @@ public class AdminAndDashboardService {
         organizationRepository.save(org);
         auditService.record("ADMIN_ORG_VERIFICATION_UPDATED", "ORGANIZATION", orgId,
             Map.of("verificationStatus", req.verificationStatus()));
-        long count = organizationMemberRepository.findByOrganizationIdAndStatusOrderByJoinedAtAsc(orgId, "ACTIVE").size();
+        long count = organizationMemberRepository.countByOrganizationIdAndStatus(orgId, "ACTIVE");
         return organizationService.toSummary(org, null, count);
     }
 }

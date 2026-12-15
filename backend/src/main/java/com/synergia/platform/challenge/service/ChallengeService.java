@@ -38,6 +38,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -59,6 +61,7 @@ public class ChallengeService {
     private final UserProfileRepository profileRepository;
     private final ChallengeApplicationRepository applicationRepository;
     private final AuditService auditService;
+    private final boolean requireApprovalOnPublish;
 
     public ChallengeService(
         ChallengeRepository challengeRepository,
@@ -74,6 +77,30 @@ public class ChallengeService {
         ChallengeApplicationRepository applicationRepository,
         AuditService auditService
     ) {
+        this(
+            challengeRepository, categoryRepository, tagRepository, requiredSkillRepository,
+            criterionRepository, organizationRepository, organizationMemberRepository,
+            organizationService, skillRepository, profileRepository, applicationRepository,
+            auditService, false
+        );
+    }
+
+    @Autowired
+    public ChallengeService(
+        ChallengeRepository challengeRepository,
+        ChallengeCategoryRepository categoryRepository,
+        ChallengeTagRepository tagRepository,
+        ChallengeRequiredSkillRepository requiredSkillRepository,
+        EvaluationCriterionRepository criterionRepository,
+        OrganizationRepository organizationRepository,
+        OrganizationMemberRepository organizationMemberRepository,
+        OrganizationService organizationService,
+        SkillRepository skillRepository,
+        UserProfileRepository profileRepository,
+        ChallengeApplicationRepository applicationRepository,
+        AuditService auditService,
+        @Value("${synergia.moderation.require-challenge-approval:false}") boolean requireApprovalOnPublish
+    ) {
         this.challengeRepository = challengeRepository;
         this.categoryRepository = categoryRepository;
         this.tagRepository = tagRepository;
@@ -86,6 +113,7 @@ public class ChallengeService {
         this.profileRepository = profileRepository;
         this.applicationRepository = applicationRepository;
         this.auditService = auditService;
+        this.requireApprovalOnPublish = requireApprovalOnPublish;
     }
 
     @Transactional
@@ -172,6 +200,9 @@ public class ChallengeService {
         if (req.allowResubmission() != null) challenge.setAllowResubmission(req.allowResubmission());
         if (req.maxParticipants() != null) challenge.setMaxParticipants(req.maxParticipants());
         if (req.maxTeamSize() != null) challenge.setMaxTeamSize(req.maxTeamSize());
+        if ("SOLO".equals(challenge.getParticipationMode())) {
+            challenge.setMaxTeamSize(1);
+        }
         if (req.rewardDescription() != null) challenge.setRewardDescription(trimOrNull(req.rewardDescription()));
         if (req.rewardCurrency() != null) challenge.setRewardCurrency(trimOrNull(req.rewardCurrency()));
         if (req.rewardAmountMinor() != null) challenge.setRewardAmountMinor(req.rewardAmountMinor());
@@ -218,6 +249,7 @@ public class ChallengeService {
 
         String current = challenge.getStatus();
         boolean submitOnly = req != null && Boolean.TRUE.equals(req.submitForReviewOnly());
+        boolean requiresApproval = requireApprovalOnPublish && !isMod && "DRAFT".equals(current);
 
         if (!Set.of("DRAFT", "PENDING_REVIEW", "PAUSED").contains(current)) {
             throw new InvalidStateTransitionException("Cannot publish challenge from state " + current);
@@ -229,17 +261,14 @@ public class ChallengeService {
             throw new BadRequestException("INVALID_RUBRIC", "Evaluation criteria weights must total 100% before publishing.");
         }
 
-        if (submitOnly && "DRAFT".equals(current)) {
+        if ((submitOnly || requiresApproval) && "DRAFT".equals(current)) {
             challenge.setStatus("PENDING_REVIEW");
             challengeRepository.save(challenge);
-            auditService.record("CHALLENGE_SUBMITTED_FOR_REVIEW", "CHALLENGE", challengeId, Map.of());
+            auditService.record("CHALLENGE_SUBMITTED_FOR_REVIEW", "CHALLENGE", challengeId,
+                Map.of("enforcedByPolicy", requiresApproval));
             return getById(challengeId, Optional.of(actor));
         }
 
-        if ("DRAFT".equals(current)) {
-            // Explicit lifecycle progression through PENDING_REVIEW -> PUBLISHED under platform policy
-            challenge.setStatus("PENDING_REVIEW");
-        }
         challenge.setStatus("PUBLISHED");
         if (challenge.getPublishedAt() == null) {
             challenge.setPublishedAt(Instant.now());
@@ -332,21 +361,29 @@ public class ChallengeService {
             : "PUBLISHED";
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 40);
-        Sort sort = switch (sortBy != null ? sortBy : "newest") {
-            case "deadline" -> Sort.by(Sort.Order.asc("due_at").nullsLast(), Sort.Order.desc("created_at"));
-            case "popularity", "popular" -> Sort.by(Sort.Order.desc("popularity_score"), Sort.Order.desc("published_at"));
-            default -> Sort.by(Sort.Order.desc("published_at").nullsLast(), Sort.Order.desc("created_at"));
+        String qVal = trimOrNull(q) != null ? trimOrNull(q) : "";
+        String catVal = trimOrNull(categorySlug) != null ? trimOrNull(categorySlug) : "";
+        String skillVal = trimOrNull(skillSlug) != null ? trimOrNull(skillSlug) : "";
+        String diffVal = trimOrNull(difficulty) != null ? trimOrNull(difficulty) : "";
+        String modeVal = trimOrNull(participationMode) != null ? trimOrNull(participationMode) : "";
+        String rewardMode = hasReward == null ? "ALL" : (Boolean.TRUE.equals(hasReward) ? "WITH_REWARD" : "NO_REWARD");
+        String orgIdVal = orgId != null ? orgId.toString() : "";
+        String normalizedSort = switch (sortBy != null ? sortBy : "newest") {
+            case "deadline" -> "deadline";
+            case "popularity", "popular" -> "popular";
+            default -> "newest";
         };
         Page<Challenge> results = challengeRepository.searchPublic(
             effectiveStatus,
-            trimOrNull(q),
-            trimOrNull(categorySlug),
-            trimOrNull(skillSlug),
-            trimOrNull(difficulty),
-            trimOrNull(participationMode),
-            hasReward,
-            orgId,
-            PageRequest.of(safePage, safeSize, sort)
+            qVal,
+            catVal,
+            skillVal,
+            diffVal,
+            modeVal,
+            rewardMode,
+            orgIdVal,
+            normalizedSort,
+            PageRequest.of(safePage, safeSize)
         );
         return PageResponse.from(mapChallengesToCards(results));
     }

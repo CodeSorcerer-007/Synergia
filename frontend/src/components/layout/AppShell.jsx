@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { useTheme } from '@/app/providers/ThemeProvider';
-import { api, setSlowWakeupListener } from '@/lib/api/client';
+import { api } from '@/lib/api/client';
 import { SynergiaLogo } from '@/components/brand/SynergiaLogo';
 import { Button } from '@/components/ui/button';
 import { Avatar } from '@/components/ui/primitives';
@@ -39,31 +39,11 @@ import {
 import { cn } from '@/lib/utils';
 
 export function AppShell({ children }) {
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, user, logout, isSlowWakeup, capabilities } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [slowWakeBanner, setSlowWakeBanner] = useState(false);
-
-  const capabilitiesQuery = useQuery({
-    queryKey: ['system', 'capabilities'],
-    queryFn: async () => {
-      const startedAt = Date.now();
-      const timer = window.setTimeout(() => setSlowWakeBanner(true), 3500);
-      try {
-        const res = await api.get('/system/capabilities');
-        if (Date.now() - startedAt < 3500) {
-          setSlowWakeBanner(false);
-        }
-        return res;
-      } finally {
-        window.clearTimeout(timer);
-      }
-    },
-    staleTime: 5 * 60_000,
-    retry: 1,
-  });
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications', 'unread-count'],
@@ -71,13 +51,6 @@ export function AppShell({ children }) {
     enabled: isAuthenticated,
     staleTime: 30_000,
   });
-
-  useEffect(() => {
-    setSlowWakeupListener((isSlow) => {
-      if (isSlow) setSlowWakeBanner(true);
-    });
-    return () => setSlowWakeupListener(null);
-  }, []);
 
   useEffect(() => {
     setMobileOpen(false);
@@ -95,7 +68,6 @@ export function AppShell({ children }) {
   }, [mobileOpen]);
 
   const unreadCount = notificationsQuery.data?.unreadCount || 0;
-  const capabilities = capabilitiesQuery.data;
   const isModOrAdmin =
     user?.platformRole === 'MODERATOR' || user?.platformRole === 'PLATFORM_ADMIN';
 
@@ -295,16 +267,6 @@ export function AppShell({ children }) {
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
-
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleLogout}
-                    className="hidden lg:inline-flex"
-                  >
-                    Sign out
-                  </Button>
                 </>
               ) : (
                 <div className="hidden sm:flex items-center gap-2">
@@ -336,8 +298,12 @@ export function AppShell({ children }) {
             </div>
           </div>
 
-          {slowWakeBanner ? (
-            <div className="border-t border-[var(--warning-border)] bg-[var(--warning-soft)] px-4 py-1.5 text-center text-xs text-[var(--warning)]">
+          {isSlowWakeup ? (
+            <div
+              role="status"
+              aria-live="polite"
+              className="border-t border-[var(--warning-border)] bg-[var(--warning-soft)] px-4 py-1.5 text-center text-xs text-[var(--warning)]"
+            >
               Waking API instance from cold sleep; initial request may take a few seconds.
             </div>
           ) : null}
@@ -424,17 +390,17 @@ export function AppShell({ children }) {
                   public-interest challenges with multidisciplinary builders and rubric-verified
                   outcomes.
                 </p>
-                {capabilities ? (
-                  <div className="inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-mono text-[var(--text-muted)]">
-                    <span>{capabilities.demoAccountsEnabled ? 'dev-seed' : 'prod'}</span>
-                    <span>·</span>
-                    <span>storage:{capabilities.storageProvider}</span>
-                    <span>·</span>
-                    <span>mail:{capabilities.emailProvider}</span>
-                    <span>·</span>
-                    <span>off-platform awards only</span>
-                  </div>
-                ) : null}
+                <div className="inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
+                  <span>Audited workspaces</span>
+                  <span>·</span>
+                  <span>Off-platform awards only</span>
+                  {capabilities?.demoAccountsEnabled ? (
+                    <>
+                      <span>·</span>
+                      <span className="font-mono text-[var(--accent)]">Local Demo Seed Active</span>
+                    </>
+                  ) : null}
+                </div>
               </div>
 
               <div className="md:col-span-2 space-y-2.5">

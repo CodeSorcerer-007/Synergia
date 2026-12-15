@@ -15,16 +15,34 @@ public interface SolutionRepository extends JpaRepository<Solution, UUID> {
     Optional<Solution> findBySlug(String slug);
     Page<Solution> findByVisibilityOrderByPublishedAtDesc(String visibility, Pageable pageable);
 
-    @Query("""
-        SELECT s FROM Solution s
-        LEFT JOIN Challenge c ON c.id = s.challengeId
-        WHERE s.visibility = 'PUBLIC'
-          AND (:verificationStatus = '' OR s.verificationStatus = :verificationStatus)
-          AND (:q = '' OR LOWER(s.title) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(s.outcomeSummary) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(COALESCE(c.title, '')) LIKE LOWER(CONCAT('%', :q, '%')))
-        ORDER BY s.publishedAt DESC
-        """)
+    @Query(
+        value = """
+            SELECT s.* FROM solutions s
+            LEFT JOIN challenges c ON c.id = s.challenge_id
+            WHERE s.visibility = 'PUBLIC'
+              AND (:verificationStatus = '' OR s.verification_status = :verificationStatus)
+              AND (:q = '' OR
+                   to_tsvector('english', coalesce(s.title, '') || ' ' || coalesce(s.outcome_summary, ''))
+                   @@ plainto_tsquery('english', :q)
+                   OR s.title ILIKE CONCAT('%', :q, '%')
+                   OR s.outcome_summary ILIKE CONCAT('%', :q, '%')
+                   OR COALESCE(c.title, '') ILIKE CONCAT('%', :q, '%'))
+            ORDER BY s.published_at DESC
+            """,
+        countQuery = """
+            SELECT COUNT(s.id) FROM solutions s
+            LEFT JOIN challenges c ON c.id = s.challenge_id
+            WHERE s.visibility = 'PUBLIC'
+              AND (:verificationStatus = '' OR s.verification_status = :verificationStatus)
+              AND (:q = '' OR
+                   to_tsvector('english', coalesce(s.title, '') || ' ' || coalesce(s.outcome_summary, ''))
+                   @@ plainto_tsquery('english', :q)
+                   OR s.title ILIKE CONCAT('%', :q, '%')
+                   OR s.outcome_summary ILIKE CONCAT('%', :q, '%')
+                   OR COALESCE(c.title, '') ILIKE CONCAT('%', :q, '%'))
+            """,
+        nativeQuery = true
+    )
     Page<Solution> searchPublic(
         @Param("q") String q,
         @Param("verificationStatus") String verificationStatus,

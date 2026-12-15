@@ -12,4 +12,5 @@ public interface UserRepository extends JpaRepository<User, UUID> {
     Optional<User> findByEmailVerificationTokenHash(String tokenHash);
     boolean existsByNormalizedEmail(String normalizedEmail);
     Page<User> findAllByOrderByCreatedAtDesc(Pageable pageable);
+    long countByPlatformRoleAndStatus(String platformRole, String status);
 }

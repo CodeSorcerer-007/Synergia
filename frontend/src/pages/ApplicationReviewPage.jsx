@@ -124,7 +124,26 @@ export function ApplicationReviewPage() {
 
   const allApps = appsQuery.data?.content || [];
   const filtered =
-    statusFilter === 'ALL' ? allApps : allApps.filter((a) => a.status === statusFilter);
+    statusFilter === 'ALL'
+      ? allApps
+      : statusFilter === 'CLARIFICATION_NEEDED'
+        ? allApps.filter(
+            (a) =>
+              Boolean(a.clarificationPrompt) &&
+              !a.clarificationResponse &&
+              !['ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(a.status)
+          )
+        : allApps.filter((a) => a.status === statusFilter);
+
+  const filterTabs = [
+    { id: 'ALL', label: 'All' },
+    { id: 'SUBMITTED', label: 'Submitted' },
+    { id: 'UNDER_REVIEW', label: 'Under Review' },
+    { id: 'CLARIFICATION_NEEDED', label: 'Awaiting Reply' },
+    { id: 'SHORTLISTED', label: 'Shortlisted' },
+    { id: 'ACCEPTED', label: 'Accepted' },
+    { id: 'REJECTED', label: 'Rejected' },
+  ];
 
   return (
     <div className="synergia-container py-10 space-y-6">
@@ -148,25 +167,18 @@ export function ApplicationReviewPage() {
           </h1>
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {[
-            'ALL',
-            'SUBMITTED',
-            'SHORTLISTED',
-            'CLARIFICATION_REQUESTED',
-            'ACCEPTED',
-            'REJECTED',
-          ].map((st) => (
+          {filterTabs.map((tab) => (
             <button
-              key={st}
+              key={tab.id}
               type="button"
-              onClick={() => setStatusFilter(st)}
+              onClick={() => setStatusFilter(tab.id)}
               className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
-                statusFilter === st
+                statusFilter === tab.id
                   ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
                   : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
             >
-              {humanizeToken(st)}
+              {tab.label}
             </button>
           ))}
         </div>

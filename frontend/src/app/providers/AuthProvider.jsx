@@ -99,31 +99,57 @@ export function AuthProvider({ children }) {
     };
   }, []);
 
-  // Connect live SSE notification stream using short-lived ticket when authenticated
+  // Connect live SSE notification stream using fresh single-use tickets across reconnects
   useEffect(() => {
-    if (!user?.userId) return undefined;
+    if (!user?.userId || typeof window === 'undefined' || typeof EventSource === 'undefined') {
+      return undefined;
+    }
     let source = null;
+    let reconnectTimer = null;
     let cancelled = false;
+    let attempt = 0;
+    const base = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
-    (async () => {
+    const connectSse = async () => {
+      if (cancelled) return;
       try {
         const res = await api.post('/auth/ws-ticket');
         if (cancelled || !res?.ticket) return;
-        const base = import.meta.env.VITE_API_BASE_URL || '/api/v1';
         source = new EventSource(
           `${base}/notifications/stream?ticket=${encodeURIComponent(res.ticket)}`
         );
-        source.addEventListener('notification', () => {
-          qc.invalidateQueries({ queryKey: ['notifications'] });
-          qc.invalidateQueries({ queryKey: ['dashboard'] });
+        source.addEventListener('connected', () => {
+          attempt = 0;
         });
+        source.addEventListener('notification', () => {
+          attempt = 0;
+          qc.invalidateQueries({ queryKey: ['notifications'] });
+          qc.invalidateQueries({ queryKey: ['builder', 'dashboard'] });
+        });
+        source.onerror = () => {
+          if (source) {
+            source.close();
+            source = null;
+          }
+          if (cancelled) return;
+          attempt += 1;
+          // Re-issue a fresh single-use ticket on reconnect instead of letting EventSource retry a spent ticket
+          const delayMs = Math.min(30_000, 3_000 * 2 ** Math.min(attempt - 1, 3));
+          reconnectTimer = window.setTimeout(connectSse, delayMs);
+        };
       } catch {
-        // Fallback polling handled by query staleTime/refetch
+        if (!cancelled && attempt < 4) {
+          attempt += 1;
+          reconnectTimer = window.setTimeout(connectSse, Math.min(30_000, 4_000 * attempt));
+        }
       }
-    })();
+    };
+
+    connectSse();
 
     return () => {
       cancelled = true;
+      if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       if (source) source.close();
     };
   }, [user?.userId, qc]);

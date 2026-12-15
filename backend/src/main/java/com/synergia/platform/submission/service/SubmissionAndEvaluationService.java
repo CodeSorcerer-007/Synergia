@@ -41,6 +41,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -210,7 +212,7 @@ public class SubmissionAndEvaluationService {
     public List<SubmissionResponse> listForWorkspace(UUID workspaceId, SynergiaUserPrincipal actor) {
         var ctx = accessGuard.requireReadAccess(workspaceId, actor);
         List<Submission> list = submissionRepository.findByWorkspaceIdOrderByVersionNumberDesc(workspaceId);
-        return list.stream().map(s -> buildSubmissionResponse(s, ctx.challenge(), actor, ctx.isOrgManager())).toList();
+        return buildSubmissionResponses(list, ctx.workspace(), ctx.challenge(), actor, ctx.isOrgManager());
     }
 
     @Transactional(readOnly = true)
@@ -218,7 +220,7 @@ public class SubmissionAndEvaluationService {
         Submission s = submissionRepository.findById(submissionId)
             .orElseThrow(() -> new ResourceNotFoundException("Submission not found."));
         var ctx = accessGuard.requireReadAccess(s.getWorkspaceId(), actor);
-        return buildSubmissionResponse(s, ctx.challenge(), actor, ctx.isOrgManager());
+        return buildSubmissionResponses(List.of(s), ctx.workspace(), ctx.challenge(), actor, ctx.isOrgManager()).getFirst();
     }
 
     @Transactional
@@ -486,79 +488,101 @@ public class SubmissionAndEvaluationService {
         });
     }
 
-    private SubmissionResponse buildSubmissionResponse(
-        Submission s,
+    private List<SubmissionResponse> buildSubmissionResponses(
+        List<Submission> submissions,
+        Workspace workspace,
         Challenge ch,
         SynergiaUserPrincipal viewer,
         boolean isOrgManager
     ) {
-        UserProfile submitter = profileRepository.findById(s.getSubmittedBy()).orElse(null);
-        List<SubmissionItemDto> items = itemRepository.findBySubmissionId(s.getId()).stream()
-            .map(i -> new SubmissionItemDto(i.getId(), i.getItemType(), i.getTitle(), i.getDescription(), i.getExternalUrl(), i.getAttachmentId()))
-            .toList();
+        if (submissions.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> subIds = submissions.stream().map(s -> s.getId()).toList();
+        Map<UUID, List<SubmissionItem>> itemsBySub = itemRepository.findBySubmissionIdIn(subIds).stream()
+            .collect(Collectors.groupingBy(i -> i.getSubmissionId()));
 
-        List<Evaluation> allEvals = evaluationRepository.findBySubmissionIdOrderByCreatedAtDesc(s.getId());
-        boolean isTeamNonEvaluator = ch.isBlindEvaluation() && workspaceRepository.findById(s.getWorkspaceId())
-            .map(ws -> teamMemberRepository
-                .findByTeamIdAndUserIdAndStatus(ws.getTeamId(), viewer.userId(), "ACTIVE")
+        List<Evaluation> allEvals = evaluationRepository.findBySubmissionIdIn(subIds);
+        boolean isTeamNonEvaluator = ch.isBlindEvaluation() && workspace != null
+            && teamMemberRepository.findByTeamIdAndUserIdAndStatus(workspace.getTeamId(), viewer.userId(), "ACTIVE")
                 .map(tm -> !"EVALUATOR".equals(tm.getRole()))
-                .orElse(false))
-            .orElse(false);
+                .orElse(false);
 
-        List<Evaluation> visibleEvals = allEvals.stream()
+        Map<UUID, Submission> subById = submissions.stream()
+            .collect(Collectors.toMap(s -> s.getId(), Function.identity()));
+
+        List<Evaluation> allVisibleEvals = allEvals.stream()
             .filter(e -> {
+                Submission s = subById.get(e.getSubmissionId());
                 if (isOrgManager || viewer.isAdmin() || e.getEvaluatorId().equals(viewer.userId())) {
                     return true;
                 }
                 if (ch.isBlindEvaluation()) {
                     return isTeamNonEvaluator && e.isFeedbackReleased();
                 }
-                return e.isFeedbackReleased() || "FINALIZED".equals(s.getStatus());
+                return e.isFeedbackReleased() || (s != null && "FINALIZED".equals(s.getStatus()));
             })
+            .sorted(Comparator.comparing((Evaluation ev) -> ev.getCreatedAt()).reversed())
             .toList();
+
+        Map<UUID, List<Evaluation>> evalsBySub = allVisibleEvals.stream()
+            .collect(Collectors.groupingBy(e -> e.getSubmissionId()));
 
         Map<UUID, EvaluationCriterion> criterionMap = criterionRepository.findByChallengeIdOrderBySortOrderAsc(ch.getId())
             .stream().collect(Collectors.toMap(cr -> cr.getId(), Function.identity()));
-        Map<UUID, List<EvaluationScore>> scoresByEval = visibleEvals.isEmpty() ? Map.of() :
-            scoreRepository.findByEvaluationIdIn(visibleEvals.stream().map(ev -> ev.getId()).toList())
+
+        Map<UUID, List<EvaluationScore>> scoresByEval = allVisibleEvals.isEmpty() ? Map.of() :
+            scoreRepository.findByEvaluationIdIn(allVisibleEvals.stream().map(ev -> ev.getId()).toList())
                 .stream().collect(Collectors.groupingBy(sc -> sc.getEvaluationId()));
-        List<UUID> evaluatorIds = visibleEvals.stream().map(ev -> ev.getEvaluatorId()).distinct().toList();
-        Map<UUID, UserProfile> evaluatorProfiles = evaluatorIds.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(evaluatorIds).stream()
+
+        Set<UUID> profileIds = new HashSet<>();
+        submissions.forEach(s -> profileIds.add(s.getSubmittedBy()));
+        allVisibleEvals.forEach(ev -> profileIds.add(ev.getEvaluatorId()));
+        Map<UUID, UserProfile> profilesById = profileIds.isEmpty() ? Map.of() :
+            profileRepository.findByUserIdIn(profileIds).stream()
                 .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
-        List<EvaluationDto> evalDtos = visibleEvals.stream()
-            .map(e -> mapEvaluation(e, criterionMap, scoresByEval.getOrDefault(e.getId(), List.of()), evaluatorProfiles))
-            .toList();
+        List<SubmissionResponse> out = new ArrayList<>(submissions.size());
+        for (Submission s : submissions) {
+            UserProfile submitter = profilesById.get(s.getSubmittedBy());
+            List<SubmissionItemDto> items = itemsBySub.getOrDefault(s.getId(), List.of()).stream()
+                .map(i -> new SubmissionItemDto(i.getId(), i.getItemType(), i.getTitle(), i.getDescription(), i.getExternalUrl(), i.getAttachmentId()))
+                .toList();
+            List<Evaluation> visibleEvals = evalsBySub.getOrDefault(s.getId(), List.of());
+            List<EvaluationDto> evalDtos = visibleEvals.stream()
+                .map(e -> mapEvaluation(e, criterionMap, scoresByEval.getOrDefault(e.getId(), List.of()), profilesById))
+                .toList();
 
-        BigDecimal avgScore = null;
-        if (!evalDtos.isEmpty()) {
-            BigDecimal sum = evalDtos.stream().map(dto -> dto.weightedScore()).reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
-            avgScore = sum.divide(BigDecimal.valueOf(evalDtos.size()), 2, RoundingMode.HALF_UP);
+            BigDecimal avgScore = null;
+            if (!evalDtos.isEmpty()) {
+                BigDecimal sum = evalDtos.stream().map(dto -> dto.weightedScore()).reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
+                avgScore = sum.divide(BigDecimal.valueOf(evalDtos.size()), 2, RoundingMode.HALF_UP);
+            }
+
+            out.add(new SubmissionResponse(
+                s.getId(),
+                s.getWorkspaceId(),
+                s.getChallengeId(),
+                s.getVersionNumber(),
+                s.getSubmittedBy(),
+                submitter != null ? submitter.getDisplayName() : "Team Lead",
+                s.getTitle(),
+                s.getSummary(),
+                s.getDemoUrl(),
+                s.getRepoUrl(),
+                s.getStatus(),
+                s.getFinalOutcome(),
+                s.getFinalDecisionNote(),
+                s.isExtensionRequested(),
+                s.getExtensionReason(),
+                s.getSubmittedAt(),
+                s.getFinalizedAt(),
+                items,
+                evalDtos,
+                avgScore
+            ));
         }
-
-        return new SubmissionResponse(
-            s.getId(),
-            s.getWorkspaceId(),
-            s.getChallengeId(),
-            s.getVersionNumber(),
-            s.getSubmittedBy(),
-            submitter != null ? submitter.getDisplayName() : "Team Lead",
-            s.getTitle(),
-            s.getSummary(),
-            s.getDemoUrl(),
-            s.getRepoUrl(),
-            s.getStatus(),
-            s.getFinalOutcome(),
-            s.getFinalDecisionNote(),
-            s.isExtensionRequested(),
-            s.getExtensionReason(),
-            s.getSubmittedAt(),
-            s.getFinalizedAt(),
-            items,
-            evalDtos,
-            avgScore
-        );
+        return out;
     }
 
     private EvaluationDto mapEvaluation(

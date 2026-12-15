@@ -8,6 +8,8 @@ import com.synergia.platform.auth.repository.RefreshSessionRepository;
 import com.synergia.platform.common.audit.AuditService;
 import com.synergia.platform.common.config.AppProperties;
 import com.synergia.platform.common.email.EmailDeliveryService;
+import com.synergia.platform.common.events.OutboxEvent;
+import com.synergia.platform.common.events.OutboxEventRepository;
 import com.synergia.platform.common.exception.BadRequestException;
 import com.synergia.platform.common.exception.ConflictException;
 import com.synergia.platform.common.exception.UnauthorizedException;
@@ -28,10 +30,13 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class AuthService {
@@ -49,6 +54,8 @@ public class AuthService {
     private final AuditService auditService;
     private final AppProperties properties;
     private final int registerRateLimit;
+    private final TransactionTemplate transactionTemplate;
+    private final OutboxEventRepository outboxEventRepository;
 
     public AuthService(
         UserRepository userRepository,
@@ -63,6 +70,29 @@ public class AuthService {
         AppProperties properties,
         @Value("${synergia.rate-limit.register-max:10}") int registerRateLimit
     ) {
+        this(
+            userRepository, profileRepository, recoveryCodeRepository, refreshSessionRepository,
+            passwordEncoder, jwtService, rateLimiter, emailDeliveryService, auditService,
+            properties, registerRateLimit, null, null
+        );
+    }
+
+    @Autowired
+    public AuthService(
+        UserRepository userRepository,
+        UserProfileRepository profileRepository,
+        RecoveryCodeRepository recoveryCodeRepository,
+        RefreshSessionRepository refreshSessionRepository,
+        PasswordEncoder passwordEncoder,
+        JwtService jwtService,
+        RateLimiterService rateLimiter,
+        EmailDeliveryService emailDeliveryService,
+        AuditService auditService,
+        AppProperties properties,
+        @Value("${synergia.rate-limit.register-max:10}") int registerRateLimit,
+        TransactionTemplate transactionTemplate,
+        OutboxEventRepository outboxEventRepository
+    ) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.recoveryCodeRepository = recoveryCodeRepository;
@@ -74,11 +104,14 @@ public class AuthService {
         this.auditService = auditService;
         this.properties = properties;
         this.registerRateLimit = Math.max(registerRateLimit, 1);
+        this.transactionTemplate = transactionTemplate;
+        this.outboxEventRepository = outboxEventRepository;
     }
 
     public record AuthSessionResult(AuthResponse response, String rawRefreshToken) {}
 
-    @Transactional
+    private record PendingVerificationSession(AuthSessionResult session, User user, String rawVerificationToken) {}
+
     public AuthSessionResult register(RegisterRequest req, String clientIp, String userAgent) {
         int regLimit = properties.seed() != null && properties.seed().enabled()
             ? Math.max(100, registerRateLimit)
@@ -87,40 +120,59 @@ public class AuthService {
         validatePasswordStrength(req.password());
 
         String normalizedEmail = normalizeEmail(req.email());
-        if (userRepository.existsByNormalizedEmail(normalizedEmail)) {
-            throw new ConflictException("EMAIL_IN_USE", "An account with this email already exists.");
-        }
-
-        UUID userId = UUID.randomUUID();
-        User user = new User(
-            userId,
-            req.email().trim(),
-            normalizedEmail,
-            passwordEncoder.encode(req.password()),
-            "USER"
-        );
-
+        // Perform CPU-heavy Argon2id password encoding outside the DB transaction so connections stay free.
+        String encodedPassword = passwordEncoder.encode(req.password());
         String rawVerificationToken = TokenHashUtil.generateOpaqueToken(32);
-        user.setVerificationToken(
-            TokenHashUtil.sha256Hex(rawVerificationToken),
-            Instant.now().plus(Duration.ofHours(24))
-        );
-        user = userRepository.save(user);
 
-        String username = generateUniqueUsername(req.displayName());
-        UserProfile profile = new UserProfile(user, username, req.displayName().trim());
-        profileRepository.save(profile);
+        PendingVerificationSession pending = executeInTx(() -> {
+            if (userRepository.existsByNormalizedEmail(normalizedEmail)) {
+                throw new ConflictException("EMAIL_IN_USE", "An account with this email already exists.");
+            }
 
-        List<String> plaintextCodes = generateAndStoreRecoveryCodes(userId);
-        String rawRefreshToken = createRefreshSession(userId, UUID.randomUUID(), clientIp, userAgent);
+            UUID userId = UUID.randomUUID();
+            User user = new User(
+                userId,
+                req.email().trim(),
+                normalizedEmail,
+                encodedPassword,
+                "USER"
+            );
+            user.setVerificationToken(
+                TokenHashUtil.sha256Hex(rawVerificationToken),
+                Instant.now().plus(Duration.ofHours(24))
+            );
+            user = userRepository.save(user);
 
-        boolean emailSent = sendVerificationIfAvailable(user, rawVerificationToken);
-        auditService.recordWithActor(
-            userId, normalizedEmail, "USER_REGISTERED", "USER", userId,
-            Map.of("username", username, "emailVerificationSent", emailSent)
-        );
+            String username = generateUniqueUsername(req.displayName());
+            UserProfile profile = new UserProfile(user, username, req.displayName().trim());
+            profileRepository.save(profile);
 
-        return buildAuthSessionResult(user, profile, plaintextCodes, emailSent, rawRefreshToken);
+            List<String> plaintextCodes = generateAndStoreRecoveryCodes(userId);
+            String rawRefreshToken = createRefreshSession(userId, UUID.randomUUID(), clientIp, userAgent);
+
+            auditService.recordWithActor(
+                userId, normalizedEmail, "USER_REGISTERED", "USER", userId,
+                Map.of("username", username, "emailVerificationAvailable", emailDeliveryService.isEmailDeliveryAvailable())
+            );
+            AuthSessionResult baseResult = buildAuthSessionResult(
+                user, profile, plaintextCodes, false, rawRefreshToken
+            );
+            return new PendingVerificationSession(baseResult, user, rawVerificationToken);
+        });
+
+        boolean emailSent = sendVerificationIfAvailable(pending.user(), pending.rawVerificationToken());
+        if (emailSent) {
+            AuthResponse base = pending.session().response();
+            AuthResponse updated = new AuthResponse(
+                base.accessToken(),
+                base.expiresInSeconds(),
+                base.user(),
+                base.recoveryCodes(),
+                true
+            );
+            return new AuthSessionResult(updated, pending.session().rawRefreshToken());
+        }
+        return pending.session();
     }
 
     @Transactional
@@ -305,21 +357,25 @@ public class AuthService {
         auditService.recordWithActor(user.getId(), user.getNormalizedEmail(), "EMAIL_VERIFIED", "USER", user.getId(), Map.of());
     }
 
-    @Transactional
     public boolean resendVerification(SynergiaUserPrincipal principal, String clientIp) {
         rateLimiter.checkLimit("auth-verify-email", principal.userId().toString(), 5, Duration.ofMinutes(15));
-        User user = userRepository.findById(principal.userId())
-            .orElseThrow(() -> new UnauthorizedException("User not found."));
-        if (user.isEmailVerified()) {
+        String rawVerificationToken = TokenHashUtil.generateOpaqueToken(32);
+        User updatedUser = executeInTx(() -> {
+            User user = userRepository.findById(principal.userId())
+                .orElseThrow(() -> new UnauthorizedException("User not found."));
+            if (user.isEmailVerified()) {
+                return null;
+            }
+            user.setVerificationToken(
+                TokenHashUtil.sha256Hex(rawVerificationToken),
+                Instant.now().plus(Duration.ofHours(24))
+            );
+            return userRepository.save(user);
+        });
+        if (updatedUser == null) {
             return false;
         }
-        String rawVerificationToken = TokenHashUtil.generateOpaqueToken(32);
-        user.setVerificationToken(
-            TokenHashUtil.sha256Hex(rawVerificationToken),
-            Instant.now().plus(Duration.ofHours(24))
-        );
-        userRepository.save(user);
-        return sendVerificationIfAvailable(user, rawVerificationToken);
+        return sendVerificationIfAvailable(updatedUser, rawVerificationToken);
     }
 
     private List<String> generateAndStoreRecoveryCodes(UUID userId) {
@@ -362,12 +418,24 @@ public class AuthService {
             ? properties.mail().frontendOrigin()
             : "http://localhost:5173";
         String verifyUrl = origin + "/verify-email?token=" + rawToken;
-        var res = emailDeliveryService.sendTransactionalEmail(
-            user.getEmail(),
-            "Verify your SYNERGIA email address",
-            "Confirm your email address for SYNERGIA by opening:\n\n" + verifyUrl + "\n\nThis link expires in 24 hours."
-        );
+        String subject = "Verify your SYNERGIA email address";
+        String body = "Confirm your email address for SYNERGIA by opening:\n\n" + verifyUrl + "\n\nThis link expires in 24 hours.";
+        var res = emailDeliveryService.sendTransactionalEmail(user.getEmail(), subject, body);
+        if (!res.delivered() && !"SKIPPED_UNCONFIGURED".equals(res.status()) && outboxEventRepository != null) {
+            outboxEventRepository.save(new OutboxEvent(
+                UUID.randomUUID(),
+                "SEND_EMAIL",
+                Map.of("to", user.getEmail(), "subject", subject, "body", body)
+            ));
+        }
         return res.delivered();
+    }
+
+    private <T> T executeInTx(Supplier<T> action) {
+        if (transactionTemplate == null) {
+            return action.get();
+        }
+        return transactionTemplate.execute(_ -> action.get());
     }
 
     private AuthSessionResult buildAuthSessionResult(

@@ -91,6 +91,35 @@ export function Separator({ className, orientation = 'horizontal', ...props }) {
 export function statusToBadgeVariant(status) {
   const s = (status || '').toUpperCase();
   if (
+    s === 'NOT_ACCEPTED' ||
+    s.includes('REJECT') ||
+    s.includes('RESTRICT') ||
+    s.includes('DEACTIVAT') ||
+    s.includes('DISPUT') ||
+    s.includes('HIDDEN') ||
+    s === 'BLOCKED' ||
+    s === 'URGENT' ||
+    s === 'HIGH' ||
+    s === 'DEAD_LETTER' ||
+    s.includes('FAIL')
+  ) {
+    return 'danger';
+  }
+  if (
+    s === 'DRAFT' ||
+    s === 'CLOSED' ||
+    s === 'ARCHIVED' ||
+    s === 'WITHDRAWN' ||
+    s === 'UNAVAILABLE' ||
+    s === 'CANCELLED' ||
+    s === 'LOW'
+  ) {
+    return 'default';
+  }
+  if (s === 'UNVERIFIED' || s === 'SELF_REPORTED' || s === 'NONE') {
+    return 'neutral';
+  }
+  if (
     s.includes('VERIFIED') ||
     s.includes('ACCEPT') ||
     s.includes('CONFIRMED') ||
@@ -100,7 +129,8 @@ export function statusToBadgeVariant(status) {
     s === 'COMPLETED' ||
     s === 'FINALIZED' ||
     s === 'RESOLVED' ||
-    s === 'APPROVED'
+    s === 'APPROVED' ||
+    s === 'AVAILABLE'
   ) {
     return 'success';
   }
@@ -113,24 +143,13 @@ export function statusToBadgeVariant(status) {
     s.includes('REVISION') ||
     s.includes('EVIDENCE') ||
     s === 'UNDER_REVIEW' ||
+    s === 'IN_REVIEW' ||
     s === 'APPEALED' ||
-    s === 'PAUSED'
+    s === 'PAUSED' ||
+    s === 'LIMITED' ||
+    s === 'ESCALATED'
   ) {
     return 'warning';
-  }
-  if (
-    s.includes('REJECT') ||
-    s.includes('RESTRICT') ||
-    s.includes('DEACTIVAT') ||
-    s.includes('DISPUT') ||
-    s.includes('HIDDEN') ||
-    s === 'HIGH' ||
-    s === 'FAILED'
-  ) {
-    return 'danger';
-  }
-  if (s === 'DRAFT' || s === 'CLOSED' || s === 'ARCHIVED' || s === 'WITHDRAWN') {
-    return 'default';
   }
   return 'accent';
 }

@@ -30,7 +30,9 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 class DomainUnitTest {
 
@@ -164,5 +166,28 @@ class DomainUnitTest {
 
         service.listForUser(userId, false, 0, 10);
         verify(repo).findByRecipientIdOrderByCreatedAtDesc(eq(userId), any(Pageable.class));
+    }
+
+    @Test
+    void challengeSearchPublicNormalizesNullFiltersAndUsesUnsortedPageRequestForNativeSort() {
+        ChallengeRepository chRepo = mock();
+        when(chRepo.searchPublic(
+            anyString(), anyString(), anyString(), anyString(), anyString(),
+            anyString(), anyString(), anyString(), anyString(), any(Pageable.class)
+        )).thenReturn(new PageImpl<>(List.of()));
+
+        ChallengeService service = new ChallengeService(
+            chRepo, mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock()
+        );
+
+        service.searchPublic(null, "  ", null, null, null, true, "PUBLISHED", null, "popularity", 0, 12);
+
+        verify(chRepo).searchPublic(
+            "PUBLISHED", "", "", "", "", "", "WITH_REWARD", "", "popular", PageRequest.of(0, 12)
+        );
+        verify(chRepo).searchPublic(
+            eq("PUBLISHED"), eq(""), eq(""), eq(""), eq(""), eq(""), eq("WITH_REWARD"), eq(""), eq("popular"),
+            argThat(p -> p.getSort().equals(Sort.unsorted()))
+        );
     }
 }

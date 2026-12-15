@@ -44,3 +44,5 @@ services:
         value: https://synergia-zeta.vercel.app
       - key: SYNERGIA_WS_ALLOWED_ORIGINS
         value: https://synergia-zeta.vercel.app
+      - key: SYNERGIA_REQUIRE_CHALLENGE_APPROVAL
+        value: "false"

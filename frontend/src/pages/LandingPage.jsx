@@ -201,15 +201,33 @@ export function LandingPage() {
                   role="tablist"
                   aria-label="Challenge to impact lifecycle preview stages"
                   className="grid grid-cols-2 sm:grid-cols-4 border-b border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+                  onKeyDown={(e) => {
+                    const idx = WORKFLOW_STAGES.findIndex((s) => s.id === activeStage.id);
+                    let nextIdx = -1;
+                    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % WORKFLOW_STAGES.length;
+                    else if (e.key === 'ArrowLeft')
+                      nextIdx = (idx - 1 + WORKFLOW_STAGES.length) % WORKFLOW_STAGES.length;
+                    else if (e.key === 'Home') nextIdx = 0;
+                    else if (e.key === 'End') nextIdx = WORKFLOW_STAGES.length - 1;
+                    if (nextIdx >= 0) {
+                      e.preventDefault();
+                      const nextStage = WORKFLOW_STAGES[nextIdx];
+                      setActiveStageId(nextStage.id);
+                      document.getElementById(`workflow-tab-${nextStage.id}`)?.focus();
+                    }
+                  }}
                 >
                   {WORKFLOW_STAGES.map((stage) => {
                     const selected = stage.id === activeStage.id;
                     return (
                       <button
                         key={stage.id}
+                        id={`workflow-tab-${stage.id}`}
                         type="button"
                         role="tab"
                         aria-selected={selected}
+                        aria-controls={`workflow-panel-${stage.id}`}
+                        tabIndex={selected ? 0 : -1}
                         onClick={() => setActiveStageId(stage.id)}
                         className={cn(
                           'flex items-center gap-1.5 border-b-2 px-3 py-2.5 text-left text-xs font-medium transition-colors cursor-pointer',
@@ -227,7 +245,12 @@ export function LandingPage() {
                   })}
                 </div>
 
-                <div className="p-5 space-y-4">
+                <div
+                  id={`workflow-panel-${activeStage.id}`}
+                  role="tabpanel"
+                  aria-labelledby={`workflow-tab-${activeStage.id}`}
+                  className="p-5 space-y-4"
+                >
                   <div className="space-y-1.5">
                     <h2 className="text-base font-semibold text-[var(--text-primary)]">
                       {activeStage.title}

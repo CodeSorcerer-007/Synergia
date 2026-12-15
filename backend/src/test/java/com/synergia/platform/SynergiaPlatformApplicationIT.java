@@ -6,7 +6,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.ResponseEntity;
 
-class SynergiaPlatformApplicationTests extends AbstractIntegrationTest {
+class SynergiaPlatformApplicationIT extends AbstractIntegrationTest {
 
     @Test
     void contextLoadsAndCapabilitiesExposeZeroCostDefaults() {

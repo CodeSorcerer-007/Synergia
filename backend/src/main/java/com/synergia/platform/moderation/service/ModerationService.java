@@ -130,6 +130,7 @@ public class ModerationService {
     @Transactional
     public ReportReceiptResponse createReport(UUID reporterId, CreateReportRequest req) {
         rateLimiter.checkLimit("moderation-report", reporterId.toString(), 10, Duration.ofHours(1));
+        verifyReportTargetExists(req.targetType(), req.targetId());
         Report report = new Report(
             UUID.randomUUID(),
             reporterId,
@@ -288,29 +289,51 @@ public class ModerationService {
                     });
                 }
             }
-            case "RESTRICT_ACCOUNT" -> {
-                if ("PROFILE".equals(report.getTargetType())) {
-                    userRepository.findById(report.getTargetId()).ifPresent(u -> {
-                        u.setStatus("RESTRICTED");
-                        userRepository.save(u);
-                        refreshSessionRepository.revokeAllActiveForUser(u.getId());
-                    });
-                } else if ("CHALLENGE".equals(report.getTargetType())) {
-                    Challenge ch = challengeRepository.findById(report.getTargetId()).orElse(null);
-                    if (ch != null) {
-                        userRepository.findById(ch.getCreatedBy()).ifPresent(u -> {
-                            u.setStatus("RESTRICTED");
-                            userRepository.save(u);
-                            refreshSessionRepository.revokeAllActiveForUser(u.getId());
-                        });
-                    }
-                }
-            }
+            case "RESTRICT_ACCOUNT" -> resolveResponsibleUserId(report)
+                .ifPresent(this::restrictUserAndRevokeSessions);
             default -> {
                 if (!"DISMISS".equals(action) && !"ESCALATE".equals(action)) {
                     throw new BadRequestException("Unsupported moderation action.");
                 }
             }
         }
+    }
+
+    private void verifyReportTargetExists(String targetType, UUID targetId) {
+        boolean exists = switch (targetType) {
+            case "CHALLENGE" -> challengeRepository.existsById(targetId);
+            case "ORGANIZATION" -> organizationRepository.existsById(targetId);
+            case "PROFILE" -> profileRepository.existsById(targetId);
+            case "COMMENT" -> commentRepository.existsById(targetId);
+            case "SOLUTION" -> solutionRepository.existsById(targetId);
+            case "CONTRIBUTION" -> contributionRecordRepository.existsById(targetId);
+            default -> false;
+        };
+        if (!exists) {
+            throw new ResourceNotFoundException("Reported " + targetType.toLowerCase(java.util.Locale.ROOT) + " target was not found.");
+        }
+    }
+
+    private java.util.Optional<UUID> resolveResponsibleUserId(Report report) {
+        UUID targetId = report.getTargetId();
+        return switch (report.getTargetType()) {
+            case "PROFILE" -> java.util.Optional.of(targetId);
+            case "CHALLENGE" -> challengeRepository.findById(targetId).map(c -> c.getCreatedBy());
+            case "ORGANIZATION" -> organizationRepository.findById(targetId).map(o -> o.getCreatedBy());
+            case "COMMENT" -> commentRepository.findById(targetId).map(c -> c.getAuthorId());
+            case "SOLUTION" -> solutionRepository.findById(targetId).map(s -> s.getPublishedBy());
+            case "CONTRIBUTION" -> contributionRecordRepository.findById(targetId).map(cr -> cr.getUserId());
+            default -> java.util.Optional.empty();
+        };
+    }
+
+    private void restrictUserAndRevokeSessions(UUID userId) {
+        userRepository.findById(userId).ifPresent(u -> {
+            if (!"PLATFORM_ADMIN".equals(u.getPlatformRole())) {
+                u.setStatus("RESTRICTED");
+                userRepository.save(u);
+                refreshSessionRepository.revokeAllActiveForUser(u.getId());
+            }
+        });
     }
 }

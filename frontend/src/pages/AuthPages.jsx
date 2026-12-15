@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox, FormField, Input, PasswordInput } from '@/components/ui/input';
 import { Badge, Card } from '@/components/ui/primitives';
 import { InlineAlert, useToast } from '@/components/feedback/Feedback';
+import { sanitizeRedirectPath } from '@/lib/utils';
 
 function AuthSplitShell({ title, subtitle, sideTitle, sidePoints, children }) {
   return (
@@ -62,8 +63,10 @@ function AuthSplitShell({ title, subtitle, sideTitle, sidePoints, children }) {
 export function LoginPage() {
   const { login, demoAccounts } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { notify } = useToast();
   const [serverError, setServerError] = useState(null);
+  const redirectTarget = sanitizeRedirectPath(searchParams.get('redirect'));
 
   const form = useForm({
     resolver: zodResolver(loginSchema),
@@ -75,7 +78,7 @@ export function LoginPage() {
     try {
       await login({ email: values.email, password: values.password });
       notify({ title: 'Signed in', description: 'Welcome back to SYNERGIA.', tone: 'success' });
-      navigate('/dashboard');
+      navigate(redirectTarget, { replace: true });
     } catch (err) {
       setServerError(err.message || 'Sign-in failed. Verify your email and password.');
     }

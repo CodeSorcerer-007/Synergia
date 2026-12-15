@@ -72,7 +72,10 @@ export function BuilderDashboardPage() {
   const completionPct = profile?.profileCompletion?.completionPercent || 0;
   const orgs = myOrgsQuery.data || [];
   const clarifyingApps = (d.applications || []).filter(
-    (a) => a.status === 'CLARIFICATION_REQUESTED'
+    (a) =>
+      Boolean(a.clarificationPrompt) &&
+      !a.clarificationResponse &&
+      !['ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(a.status)
   );
   const blockedOrUrgentTasks = (d.assignedTasks || []).filter(
     (t) => t.status === 'BLOCKED' || t.priority === 'URGENT' || t.priority === 'HIGH'

@@ -8,6 +8,7 @@ import com.synergia.platform.challenge.domain.ChallengeCategory;
 import com.synergia.platform.challenge.domain.ChallengeRequiredSkill;
 import com.synergia.platform.challenge.repository.ChallengeRepository;
 import com.synergia.platform.challenge.repository.ChallengeRequiredSkillRepository;
+import com.synergia.platform.team.api.TeamDtos.BuilderRecommendationResponse;
 import com.synergia.platform.team.api.TeamDtos.ChallengeRecommendationResponse;
 import com.synergia.platform.team.service.MatchingService;
 import com.synergia.platform.user.domain.Skill;
@@ -81,5 +82,64 @@ class MatchingServiceTest {
         assertEquals("java-api-challenge", results.get(0).slug());
         assertTrue(results.get(0).matchScore() > results.get(1).matchScore());
         assertFalse(results.get(0).reasons().isEmpty());
+    }
+
+    @Test
+    void recommendBuildersFiltersOptedOutPrivateAndExcludedAndHidesMaskedAvailability() {
+        ChallengeRepository chRepo = mock();
+        ChallengeRequiredSkillRepository reqSkillRepo = mock();
+        UserRepository userRepo = mock();
+        UserProfileRepository profileRepo = mock();
+        UserSkillRepository userSkillRepo = mock();
+        UserInterestRepository interestRepo = mock();
+
+        MatchingService matching = new MatchingService(chRepo, reqSkillRepo, userRepo, profileRepo, userSkillRepo, interestRepo);
+
+        UUID challengeId = UUID.randomUUID();
+        UUID requesterId = UUID.randomUUID();
+        UUID optOutId = UUID.randomUUID();
+        UUID privateId = UUID.randomUUID();
+        UUID matchedId = UUID.randomUUID();
+        UUID maskedAvailableId = UUID.randomUUID();
+
+        Skill javaSkill = new Skill(UUID.randomUUID(), "java", "Java", "Backend");
+        when(reqSkillRepo.findByChallengeId(challengeId))
+            .thenReturn(List.of(new ChallengeRequiredSkill(UUID.randomUUID(), challengeId, javaSkill, "REQUIRED")));
+
+        User requester = new User(requesterId, "req@synergia.local", "req@synergia.local", "h", "USER");
+        User optedOut = new User(optOutId, "opt@synergia.local", "opt@synergia.local", "h", "USER");
+        optedOut.setMatchingOptOut(true);
+        User privateUser = new User(privateId, "priv@synergia.local", "priv@synergia.local", "h", "USER");
+        User matchedUser = new User(matchedId, "match@synergia.local", "match@synergia.local", "h", "USER");
+        User maskedUser = new User(maskedAvailableId, "mask@synergia.local", "mask@synergia.local", "h", "USER");
+
+        when(userRepo.findAllByOrderByCreatedAtDesc(any(Pageable.class)))
+            .thenReturn(new PageImpl<>(List.of(requester, optedOut, privateUser, matchedUser, maskedUser)));
+
+        UserProfile privProf = new UserProfile(privateUser, "priv-user", "Private Builder");
+        privProf.setVisibility("PRIVATE");
+
+        UserProfile matchedProf = new UserProfile(matchedUser, "java-pro", "Java Pro");
+        matchedProf.setVisibility("PUBLIC");
+        matchedProf.setAvailability("AVAILABLE");
+        matchedProf.setShowAvailability(true);
+
+        UserProfile maskedProf = new UserProfile(maskedUser, "hidden-avail", "Hidden Availability");
+        maskedProf.setVisibility("PUBLIC");
+        maskedProf.setAvailability("LIMITED");
+        maskedProf.setShowAvailability(false);
+
+        when(profileRepo.findByUserIdIn(anyList())).thenReturn(List.of(privProf, matchedProf, maskedProf));
+        when(userSkillRepo.findByUserIdIn(anyList())).thenReturn(List.of(
+            new UserSkill(UUID.randomUUID(), matchedUser, javaSkill, "EXPERT", 6, "Distributed systems")
+        ));
+
+        List<BuilderRecommendationResponse> recs = matching.recommendBuildersForChallenge(challengeId, requesterId);
+        assertEquals(2, recs.size());
+        assertEquals("java-pro", recs.get(0).username());
+        assertEquals("AVAILABLE", recs.get(0).availability());
+        assertTrue(recs.get(0).matchScore() > recs.get(1).matchScore());
+        assertEquals("hidden-avail", recs.get(1).username());
+        assertEquals("HIDDEN", recs.get(1).availability());
     }
 }

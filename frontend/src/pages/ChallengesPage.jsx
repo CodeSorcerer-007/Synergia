@@ -32,17 +32,22 @@ export function ChallengesPage() {
   useEffect(() => {
     if (searchText === qParam) return undefined;
     const handle = window.setTimeout(() => {
-      const next = new URLSearchParams(searchParams);
-      if (searchText.trim()) {
-        next.set('q', searchText.trim());
-      } else {
-        next.delete('q');
-      }
-      next.delete('page');
-      setSearchParams(next, { replace: true });
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (searchText.trim()) {
+            next.set('q', searchText.trim());
+          } else {
+            next.delete('q');
+          }
+          next.delete('page');
+          return next;
+        },
+        { replace: true }
+      );
     }, 180);
     return () => window.clearTimeout(handle);
-  }, [searchText, qParam, searchParams, setSearchParams]);
+  }, [searchText, qParam, setSearchParams]);
 
   const categoriesQuery = useQuery({
     queryKey: ['taxonomy', 'categories'],
@@ -78,14 +83,19 @@ export function ChallengesPage() {
   });
 
   const updateParam = (key, value) => {
-    const next = new URLSearchParams(searchParams);
-    if (value) {
-      next.set(key, value);
-    } else {
-      next.delete(key);
-    }
-    if (key !== 'page') next.delete('page');
-    setSearchParams(next);
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (key !== 'q' && searchText.trim()) {
+        next.set('q', searchText.trim());
+      }
+      if (value) {
+        next.set(key, value);
+      } else {
+        next.delete(key);
+      }
+      if (key !== 'page') next.delete('page');
+      return next;
+    });
   };
 
   const clearAllFilters = () => {

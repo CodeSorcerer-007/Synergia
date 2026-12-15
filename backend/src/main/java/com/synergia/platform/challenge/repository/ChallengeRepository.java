@@ -22,6 +22,7 @@ public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
 
     boolean existsBySlug(String slug);
 
+    @EntityGraph(attributePaths = "category")
     List<Challenge> findByIdIn(Collection<UUID> ids);
 
     @EntityGraph(attributePaths = "category")
@@ -36,52 +37,67 @@ public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
 
     @Query(
         value = """
-            SELECT DISTINCT c.* FROM challenges c
+            SELECT c.* FROM challenges c
             JOIN challenge_categories cat ON cat.id = c.category_id
             LEFT JOIN organizations o ON o.id = c.organization_id
-            LEFT JOIN challenge_tags ct ON ct.challenge_id = c.id
-            LEFT JOIN challenge_required_skills crs ON crs.challenge_id = c.id
-            LEFT JOIN skills s ON s.id = crs.skill_id
             WHERE c.visibility = 'PUBLIC'
               AND c.status = :status
-              AND (:categorySlug IS NULL OR cat.slug = :categorySlug)
-              AND (:skillSlug IS NULL OR s.slug = :skillSlug)
-              AND (:difficulty IS NULL OR c.difficulty = :difficulty)
-              AND (:participationMode IS NULL OR c.participation_mode = :participationMode)
-              AND (:hasReward IS NULL OR (:hasReward = true AND (c.reward_amount_minor IS NOT NULL OR c.reward_description IS NOT NULL))
-                                      OR (:hasReward = false AND c.reward_amount_minor IS NULL AND c.reward_description IS NULL))
-              AND (:orgId IS NULL OR c.organization_id = :orgId)
-              AND (:q IS NULL OR :q = '' OR
+              AND (:categorySlug = '' OR cat.slug = :categorySlug)
+              AND (:skillSlug = '' OR EXISTS (
+                  SELECT 1 FROM challenge_required_skills crs
+                  JOIN skills s ON s.id = crs.skill_id
+                  WHERE crs.challenge_id = c.id AND s.slug = :skillSlug
+              ))
+              AND (:difficulty = '' OR c.difficulty = :difficulty)
+              AND (:participationMode = '' OR c.participation_mode = :participationMode)
+              AND (:rewardMode = 'ALL'
+                   OR (:rewardMode = 'WITH_REWARD' AND (c.reward_amount_minor IS NOT NULL OR c.reward_description IS NOT NULL))
+                   OR (:rewardMode = 'NO_REWARD' AND c.reward_amount_minor IS NULL AND c.reward_description IS NULL))
+              AND (:orgIdText = '' OR c.organization_id = CAST(NULLIF(:orgIdText, '') AS uuid))
+              AND (:q = '' OR
                    to_tsvector('english', coalesce(c.title, '') || ' ' || coalesce(c.summary, '') || ' ' || coalesce(c.problem_statement, ''))
                    @@ plainto_tsquery('english', :q)
-                   OR LOWER(c.title) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.summary) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(coalesce(o.name, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(coalesce(ct.tag, '')) LIKE LOWER(CONCAT('%', :q, '%')))
+                   OR c.title ILIKE CONCAT('%', :q, '%')
+                   OR c.summary ILIKE CONCAT('%', :q, '%')
+                   OR coalesce(o.name, '') ILIKE CONCAT('%', :q, '%')
+                   OR EXISTS (
+                       SELECT 1 FROM challenge_tags ct
+                       WHERE ct.challenge_id = c.id AND ct.tag ILIKE CONCAT('%', :q, '%')
+                   ))
+            ORDER BY
+              CASE WHEN :sortBy = 'deadline' THEN c.due_at END ASC NULLS LAST,
+              CASE WHEN :sortBy = 'popular' THEN c.popularity_score END DESC NULLS LAST,
+              c.published_at DESC NULLS LAST,
+              c.created_at DESC
             """,
         countQuery = """
-            SELECT COUNT(DISTINCT c.id) FROM challenges c
+            SELECT COUNT(c.id) FROM challenges c
             JOIN challenge_categories cat ON cat.id = c.category_id
             LEFT JOIN organizations o ON o.id = c.organization_id
-            LEFT JOIN challenge_tags ct ON ct.challenge_id = c.id
-            LEFT JOIN challenge_required_skills crs ON crs.challenge_id = c.id
-            LEFT JOIN skills s ON s.id = crs.skill_id
             WHERE c.visibility = 'PUBLIC'
               AND c.status = :status
-              AND (:categorySlug IS NULL OR cat.slug = :categorySlug)
-              AND (:skillSlug IS NULL OR s.slug = :skillSlug)
-              AND (:difficulty IS NULL OR c.difficulty = :difficulty)
-              AND (:participationMode IS NULL OR c.participation_mode = :participationMode)
-              AND (:hasReward IS NULL OR (:hasReward = true AND (c.reward_amount_minor IS NOT NULL OR c.reward_description IS NOT NULL))
-                                      OR (:hasReward = false AND c.reward_amount_minor IS NULL AND c.reward_description IS NULL))
-              AND (:orgId IS NULL OR c.organization_id = :orgId)
-              AND (:q IS NULL OR :q = '' OR
+              AND (:categorySlug = '' OR cat.slug = :categorySlug)
+              AND (:skillSlug = '' OR EXISTS (
+                  SELECT 1 FROM challenge_required_skills crs
+                  JOIN skills s ON s.id = crs.skill_id
+                  WHERE crs.challenge_id = c.id AND s.slug = :skillSlug
+              ))
+              AND (:difficulty = '' OR c.difficulty = :difficulty)
+              AND (:participationMode = '' OR c.participation_mode = :participationMode)
+              AND (:rewardMode = 'ALL'
+                   OR (:rewardMode = 'WITH_REWARD' AND (c.reward_amount_minor IS NOT NULL OR c.reward_description IS NOT NULL))
+                   OR (:rewardMode = 'NO_REWARD' AND c.reward_amount_minor IS NULL AND c.reward_description IS NULL))
+              AND (:orgIdText = '' OR c.organization_id = CAST(NULLIF(:orgIdText, '') AS uuid))
+              AND (:q = '' OR
                    to_tsvector('english', coalesce(c.title, '') || ' ' || coalesce(c.summary, '') || ' ' || coalesce(c.problem_statement, ''))
                    @@ plainto_tsquery('english', :q)
-                   OR LOWER(c.title) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(c.summary) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(coalesce(o.name, '')) LIKE LOWER(CONCAT('%', :q, '%'))
-                   OR LOWER(coalesce(ct.tag, '')) LIKE LOWER(CONCAT('%', :q, '%')))
+                   OR c.title ILIKE CONCAT('%', :q, '%')
+                   OR c.summary ILIKE CONCAT('%', :q, '%')
+                   OR coalesce(o.name, '') ILIKE CONCAT('%', :q, '%')
+                   OR EXISTS (
+                       SELECT 1 FROM challenge_tags ct
+                       WHERE ct.challenge_id = c.id AND ct.tag ILIKE CONCAT('%', :q, '%')
+                   ))
             """,
         nativeQuery = true
     )
@@ -92,8 +108,9 @@ public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
         @Param("skillSlug") String skillSlug,
         @Param("difficulty") String difficulty,
         @Param("participationMode") String participationMode,
-        @Param("hasReward") Boolean hasReward,
-        @Param("orgId") UUID orgId,
+        @Param("rewardMode") String rewardMode,
+        @Param("orgIdText") String orgIdText,
+        @Param("sortBy") String sortBy,
         Pageable pageable
     );
 }

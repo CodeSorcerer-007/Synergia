@@ -20,6 +20,7 @@ import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.common.validation.UrlValidator;
 import com.synergia.platform.notification.service.NotificationService;
 import com.synergia.platform.team.domain.Team;
+import com.synergia.platform.team.domain.TeamMember;
 import com.synergia.platform.team.repository.TeamMemberRepository;
 import com.synergia.platform.team.repository.TeamRepository;
 import com.synergia.platform.team.service.TeamService;
@@ -28,6 +29,9 @@ import com.synergia.platform.user.repository.UserProfileRepository;
 import com.synergia.platform.workspace.domain.Workspace;
 import com.synergia.platform.workspace.repository.WorkspaceRepository;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -161,10 +165,10 @@ public class ApplicationService {
         Map<UUID, Challenge> challenges = challengeRepository.findByIdIn(
             apps.stream().map(a -> a.getChallengeId()).distinct().toList()
         ).stream().collect(Collectors.toMap(c -> c.getId(), Function.identity()));
-        return apps.stream()
+        List<ChallengeApplication> validApps = apps.stream()
             .filter(a -> challenges.containsKey(a.getChallengeId()))
-            .map(a -> toDto(a, challenges.get(a.getChallengeId())))
             .toList();
+        return mapApplicationsToDtos(validApps, challenges);
     }
 
     @Transactional(readOnly = true)
@@ -177,7 +181,10 @@ public class ApplicationService {
         Page<ChallengeApplication> apps = applicationRepository.findByChallengeIdOrderByCreatedAtDesc(
             challengeId, PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50))
         );
-        return PageResponse.from(apps.map(a -> toDto(a, challenge)));
+        List<ApplicationResponse> mapped = mapApplicationsToDtos(apps.getContent(), Map.of(challenge.getId(), challenge));
+        Map<UUID, ApplicationResponse> byId = mapped.stream()
+            .collect(Collectors.toMap(r -> r.id(), Function.identity()));
+        return PageResponse.from(apps.map(a -> byId.get(a.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -417,62 +424,107 @@ public class ApplicationService {
     }
 
     private ApplicationResponse toDto(ChallengeApplication app, Challenge challenge) {
-        UserProfile applicantProfile = profileRepository.findById(app.getApplicantId()).orElse(null);
-        List<ApplicationEvent> events = eventRepository.findByApplicationIdOrderByCreatedAtAsc(app.getId());
-        Map<UUID, UserProfile> actorProfiles = events.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(events.stream().map(e -> e.getActorId()).distinct().toList())
-                .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
+        return mapApplicationsToDtos(List.of(app), Map.of(challenge.getId(), challenge)).getFirst();
+    }
 
-        UUID assignedWorkspaceId = null;
-        if ("ACCEPTED".equals(app.getStatus())) {
-            for (Team t : teamRepository.findByChallengeIdOrderByCreatedAtDesc(challenge.getId())) {
-                if (teamMemberRepository.findByTeamIdAndUserIdAndStatus(t.getId(), app.getApplicantId(), "ACTIVE").isPresent()) {
-                    assignedWorkspaceId = workspaceRepository.findByTeamId(t.getId()).map(w -> w.getId()).orElse(null);
-                    break;
+    private List<ApplicationResponse> mapApplicationsToDtos(
+        List<ChallengeApplication> apps,
+        Map<UUID, Challenge> challengesById
+    ) {
+        if (apps.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> appIds = apps.stream().map(a -> a.getId()).toList();
+        List<ApplicationEvent> allEvents = eventRepository.findByApplicationIdInOrderByCreatedAtAsc(appIds);
+        Map<UUID, List<ApplicationEvent>> eventsByApp = allEvents.stream()
+            .collect(Collectors.groupingBy(e -> e.getApplicationId()));
+
+        Set<UUID> profileIds = new HashSet<>();
+        apps.forEach(a -> profileIds.add(a.getApplicantId()));
+        allEvents.forEach(e -> profileIds.add(e.getActorId()));
+        Map<UUID, UserProfile> profilesById = profileIds.isEmpty() ? Map.of() :
+            profileRepository.findByUserIdIn(profileIds).stream()
+                .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
+
+        List<UUID> acceptedChallengeIds = apps.stream()
+            .filter(a -> "ACCEPTED".equals(a.getStatus()))
+            .map(a -> a.getChallengeId())
+            .distinct()
+            .toList();
+
+        Map<UUID, Map<UUID, UUID>> workspaceByChallengeAndUser = new HashMap<>();
+        if (!acceptedChallengeIds.isEmpty()) {
+            List<Team> teams = teamRepository.findByChallengeIdIn(acceptedChallengeIds);
+            if (!teams.isEmpty()) {
+                List<UUID> teamIds = teams.stream().map(t -> t.getId()).toList();
+                Map<UUID, UUID> challengeByTeamId = teams.stream()
+                    .collect(Collectors.toMap(t -> t.getId(), t -> t.getChallengeId()));
+                Map<UUID, UUID> workspaceByTeamId = workspaceRepository.findByTeamIdIn(teamIds).stream()
+                    .collect(Collectors.toMap(w -> w.getTeamId(), w -> w.getId()));
+                for (TeamMember tm : teamMemberRepository.findByTeamIdInAndStatus(teamIds, "ACTIVE")) {
+                    UUID chId = challengeByTeamId.get(tm.getTeamId());
+                    UUID wsId = workspaceByTeamId.get(tm.getTeamId());
+                    if (chId != null && wsId != null) {
+                        workspaceByChallengeAndUser
+                            .computeIfAbsent(chId, _ -> new HashMap<>())
+                            .putIfAbsent(tm.getUserId(), wsId);
+                    }
                 }
             }
         }
 
-        List<ApplicationEventDto> eventDtos = events.stream().map(e -> {
-            UserProfile p = actorProfiles.get(e.getActorId());
-            return new ApplicationEventDto(
-                e.getId(),
-                e.getActorId(),
-                p != null ? p.getDisplayName() : "User",
-                e.getEventType(),
-                e.getFromStatus(),
-                e.getToStatus(),
-                e.getNote(),
-                e.getCreatedAt()
-            );
-        }).toList();
+        List<ApplicationResponse> out = new ArrayList<>(apps.size());
+        for (ChallengeApplication app : apps) {
+            Challenge challenge = challengesById.get(app.getChallengeId());
+            UserProfile applicantProfile = profilesById.get(app.getApplicantId());
+            List<ApplicationEvent> events = eventsByApp.getOrDefault(app.getId(), List.of());
 
-        return new ApplicationResponse(
-            app.getId(),
-            app.getChallengeId(),
-            challenge.getSlug(),
-            challenge.getTitle(),
-            app.getApplicantId(),
-            applicantProfile != null ? applicantProfile.getUsername() : "builder",
-            applicantProfile != null ? applicantProfile.getDisplayName() : "Builder",
-            applicantProfile != null ? applicantProfile.getHeadline() : null,
-            app.getMotivation(),
-            app.getRelevantExperience(),
-            app.getProposedContribution(),
-            app.getAvailabilityNote(),
-            app.getPortfolioLinks(),
-            app.getPreferredTeamId(),
-            app.getStatus(),
-            app.getClarificationPrompt(),
-            app.getClarificationResponse(),
-            app.getReviewNote(),
-            app.getReviewedAt(),
-            assignedWorkspaceId,
-            app.getVersion(),
-            app.getCreatedAt(),
-            app.getUpdatedAt(),
-            eventDtos
-        );
+            UUID assignedWorkspaceId = "ACCEPTED".equals(app.getStatus())
+                ? workspaceByChallengeAndUser.getOrDefault(app.getChallengeId(), Map.of()).get(app.getApplicantId())
+                : null;
+
+            List<ApplicationEventDto> eventDtos = events.stream().map(e -> {
+                UserProfile p = profilesById.get(e.getActorId());
+                return new ApplicationEventDto(
+                    e.getId(),
+                    e.getActorId(),
+                    p != null ? p.getDisplayName() : "User",
+                    e.getEventType(),
+                    e.getFromStatus(),
+                    e.getToStatus(),
+                    e.getNote(),
+                    e.getCreatedAt()
+                );
+            }).toList();
+
+            out.add(new ApplicationResponse(
+                app.getId(),
+                app.getChallengeId(),
+                challenge != null ? challenge.getSlug() : "",
+                challenge != null ? challenge.getTitle() : "Challenge",
+                app.getApplicantId(),
+                applicantProfile != null ? applicantProfile.getUsername() : "builder",
+                applicantProfile != null ? applicantProfile.getDisplayName() : "Builder",
+                applicantProfile != null ? applicantProfile.getHeadline() : null,
+                app.getMotivation(),
+                app.getRelevantExperience(),
+                app.getProposedContribution(),
+                app.getAvailabilityNote(),
+                app.getPortfolioLinks(),
+                app.getPreferredTeamId(),
+                app.getStatus(),
+                app.getClarificationPrompt(),
+                app.getClarificationResponse(),
+                app.getReviewNote(),
+                app.getReviewedAt(),
+                assignedWorkspaceId,
+                app.getVersion(),
+                app.getCreatedAt(),
+                app.getUpdatedAt(),
+                eventDtos
+            ));
+        }
+        return out;
     }
 
     private String trimOrNull(String s) {

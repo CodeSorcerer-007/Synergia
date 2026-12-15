@@ -44,7 +44,14 @@ public class OutboxProcessor {
                     String subject = String.valueOf(event.getPayload().getOrDefault("subject", ""));
                     String body = String.valueOf(event.getPayload().getOrDefault("body", ""));
                     if (!to.isBlank()) {
-                        emailDeliveryService.sendTransactionalEmail(to, subject, body);
+                        var result = emailDeliveryService.sendTransactionalEmail(to, subject, body);
+                        if (result != null && !result.delivered() && !"SKIPPED_UNCONFIGURED".equals(result.status())) {
+                            String reason = "Transactional email delivery returned status " + result.status();
+                            log.warn("Outbox event {} retry scheduled: {}", event.getId(), reason);
+                            event.markRetry(reason);
+                            outboxRepository.save(event);
+                            continue;
+                        }
                     }
                 }
                 event.markProcessed();

@@ -386,13 +386,30 @@ public class TeamService {
     public List<TeamInvitationResponse> listPendingTeamInvitations(UUID userId) {
         userRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("User not found."));
-        List<Invitation> invs = invitationRepository.findByInviteeUserIdAndStatusOrderByCreatedAtDesc(userId, "PENDING");
-        return invs.stream()
+        List<Invitation> validInvs = invitationRepository.findByInviteeUserIdAndStatusOrderByCreatedAtDesc(userId, "PENDING")
+            .stream()
             .filter(i -> !i.isExpired() && "TEAM".equals(i.getResourceType()))
+            .toList();
+        if (validInvs.isEmpty()) {
+            return List.of();
+        }
+        List<UUID> teamIds = validInvs.stream().map(i -> i.getResourceId()).distinct().toList();
+        Map<UUID, Team> teamsById = teamRepository.findByIdIn(teamIds).stream()
+            .collect(Collectors.toMap(t -> t.getId(), Function.identity()));
+        List<UUID> challengeIds = teamsById.values().stream().map(t -> t.getChallengeId()).distinct().toList();
+        Map<UUID, Challenge> challengesById = challengeIds.isEmpty() ? Map.of() :
+            challengeRepository.findByIdIn(challengeIds).stream()
+                .collect(Collectors.toMap(c -> c.getId(), Function.identity()));
+        List<UUID> inviterIds = validInvs.stream().map(i -> i.getInviterId()).distinct().toList();
+        Map<UUID, UserProfile> invitersById = inviterIds.isEmpty() ? Map.of() :
+            profileRepository.findByUserIdIn(inviterIds).stream()
+                .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
+
+        return validInvs.stream()
             .map(i -> {
-                Team t = teamRepository.findById(i.getResourceId()).orElse(null);
-                Challenge c = t != null ? challengeRepository.findById(t.getChallengeId()).orElse(null) : null;
-                UserProfile inviter = profileRepository.findById(i.getInviterId()).orElse(null);
+                Team t = teamsById.get(i.getResourceId());
+                Challenge c = t != null ? challengesById.get(t.getChallengeId()) : null;
+                UserProfile inviter = invitersById.get(i.getInviterId());
                 return new TeamInvitationResponse(
                     i.getId(),
                     i.getResourceId(),

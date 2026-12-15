@@ -174,18 +174,33 @@ export function ChallengeEditorPage() {
   });
 
   const lifecycleMutation = useMutation({
-    mutationFn: (action) =>
-      api.post(
+    mutationFn: (action) => {
+      if (action === 'submit-review') {
+        return api.post(`/challenges/${challengeId}/publish`, { submitForReviewOnly: true });
+      }
+      if (action === 'reopen-draft') {
+        return api.post(`/challenges/${challengeId}/reopen-draft`, {});
+      }
+      return api.post(
         `/challenges/${challengeId}/${action}`,
         action === 'publish' ? { submitForReviewOnly: false } : {}
-      ),
+      );
+    },
     onSuccess: (updated, action) => {
       setLifecycleConfirm(null);
       if (updated) {
         queryClient.setQueryData(['challenge-edit', challengeId], updated);
       }
+      const message =
+        action === 'publish'
+          ? 'Challenge published live'
+          : action === 'submit-review'
+            ? 'Submitted to moderation review queue'
+            : action === 'reopen-draft'
+              ? 'Challenge returned to draft'
+              : `Status updated (${action})`;
       notify({
-        title: action === 'publish' ? 'Challenge published live' : `Status updated (${action})`,
+        title: message,
         tone: 'success',
       });
       queryClient.invalidateQueries({ queryKey: ['challenge-edit', challengeId] });
@@ -249,6 +264,17 @@ export function ChallengeEditorPage() {
 
         {isEditing && ch ? (
           <div className="flex flex-wrap items-center gap-2">
+            {ch.status === 'DRAFT' ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={lifecycleMutation.isPending}
+                onClick={() => lifecycleMutation.mutate('submit-review')}
+              >
+                Submit for Review
+              </Button>
+            ) : null}
             {ch.status === 'DRAFT' || ch.status === 'PAUSED' ? (
               <Button
                 type="button"
@@ -257,6 +283,16 @@ export function ChallengeEditorPage() {
                 onClick={() => lifecycleMutation.mutate('publish')}
               >
                 Publish Live
+              </Button>
+            ) : null}
+            {ch.status === 'REJECTED' ? (
+              <Button
+                type="button"
+                size="sm"
+                loading={lifecycleMutation.isPending}
+                onClick={() => lifecycleMutation.mutate('reopen-draft')}
+              >
+                Reopen as Draft
               </Button>
             ) : null}
             {ch.status === 'PUBLISHED' ? (
@@ -288,6 +324,14 @@ export function ChallengeEditorPage() {
           </div>
         ) : null}
       </header>
+
+      {ch?.moderationNote ? (
+        <InlineAlert
+          tone={ch.status === 'REJECTED' ? 'danger' : 'warning'}
+          title="Moderation Review Note"
+          description={ch.moderationNote}
+        />
+      ) : null}
 
       <div className="grid gap-8 lg:grid-cols-12">
         <form
@@ -418,7 +462,13 @@ export function ChallengeEditorPage() {
                   <SelectNative
                     id="ch-mode"
                     value={participationMode}
-                    onChange={(e) => setParticipationMode(e.target.value)}
+                    onChange={(e) => {
+                      const nextMode = e.target.value;
+                      setParticipationMode(nextMode);
+                      if (nextMode === 'SOLO') {
+                        setMaxTeamSize(1);
+                      }
+                    }}
                   >
                     <option value="SOLO">Solo</option>
                     <option value="TEAM">Team</option>
@@ -431,7 +481,8 @@ export function ChallengeEditorPage() {
                     type="number"
                     min={1}
                     max={20}
-                    value={maxTeamSize}
+                    disabled={participationMode === 'SOLO'}
+                    value={participationMode === 'SOLO' ? 1 : maxTeamSize}
                     onChange={(e) => setMaxTeamSize(e.target.value)}
                   />
                 </FormField>

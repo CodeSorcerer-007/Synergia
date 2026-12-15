@@ -91,7 +91,8 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
     await expect(page.getByText('Profile updated')).toBeVisible();
 
     // Sign out and recover via single-use code
-    await page.getByRole('button', { name: 'Sign out' }).click();
+    await page.getByRole('button', { name: 'Open account menu' }).click();
+    await page.getByRole('menuitem', { name: /Sign out/i }).click();
     await page.goto('/recover');
     await page.getByLabel('Email address').fill(email);
     await page.getByLabel('Single-use recovery code').fill(codeText);
@@ -295,7 +296,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
 
     await orgPage.goto(`/workspaces/${wsId}?tab=impact`);
     await orgPage.getByRole('button', { name: /Confirm Solution/i }).click();
-    await expect(orgPage.getByText('PUBLISHER_CONFIRMED').first()).toBeVisible();
+    await expect(orgPage.getByText('Publisher Confirmed').first()).toBeVisible();
 
     // Journey 10 (Public visitor): Verified graduated solution appears in Public Impact Registry
     const visitorContext = await browser.newContext();

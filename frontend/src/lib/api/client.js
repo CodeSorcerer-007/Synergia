@@ -3,6 +3,13 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 let inMemoryAccessToken = null;
 let refreshPromise = null;
 let slowWakeupListener = null;
+let activeSlowRequests = 0;
+
+function notifySlowState() {
+  if (slowWakeupListener) {
+    slowWakeupListener(activeSlowRequests > 0);
+  }
+}
 
 export class ApiError extends Error {
   /**
@@ -149,9 +156,12 @@ export async function apiRequest(path, options = {}) {
   };
 
   let slowTimer = null;
+  let markedSlow = false;
   if (slowWakeupListener) {
     slowTimer = window.setTimeout(() => {
-      slowWakeupListener(true);
+      markedSlow = true;
+      activeSlowRequests += 1;
+      notifySlowState();
     }, 4500);
   }
 
@@ -179,7 +189,10 @@ export async function apiRequest(path, options = {}) {
   } finally {
     if (slowTimer !== null) {
       window.clearTimeout(slowTimer);
-      if (slowWakeupListener) slowWakeupListener(false);
+    }
+    if (markedSlow) {
+      activeSlowRequests = Math.max(0, activeSlowRequests - 1);
+      notifySlowState();
     }
   }
 }

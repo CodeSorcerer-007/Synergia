@@ -43,6 +43,7 @@ export function AdminPage() {
   const [resolveNotes, setResolveNotes] = useState('');
 
   const [confirmDecision, setConfirmDecision] = useState(null);
+  const [rejectReason, setRejectReason] = useState('');
 
   const overviewQuery = useQuery({
     queryKey: ['admin', 'overview'],
@@ -87,10 +88,11 @@ export function AdminPage() {
   };
 
   const challengeDecisionMutation = useMutation({
-    mutationFn: ({ challengeId, action, reason }) =>
-      api.post(`/admin/challenges/${challengeId}/decide`, { action, reason }),
+    mutationFn: ({ challengeId, decision, note }) =>
+      api.post(`/admin/challenges/${challengeId}/decide`, { decision, note }),
     onSuccess: () => {
       setConfirmDecision(null);
+      setRejectReason('');
       notify({ title: 'Challenge moderation recorded', tone: 'success' });
       refreshAll();
     },
@@ -259,8 +261,8 @@ export function AdminPage() {
                       onClick={() =>
                         challengeDecisionMutation.mutate({
                           challengeId: ch.id,
-                          action: 'APPROVE',
-                          reason: 'Approved by moderator.',
+                          decision: 'APPROVE',
+                          note: 'Approved by moderator.',
                         })
                       }
                     >
@@ -271,14 +273,15 @@ export function AdminPage() {
                       type="button"
                       size="sm"
                       variant="danger"
-                      onClick={() =>
+                      onClick={() => {
+                        setRejectReason('');
                         setConfirmDecision({
                           kind: 'challenge-reject',
                           challengeId: ch.id,
                           title: `Reject "${ch.title}"?`,
                           desc: 'The organization will receive a formal rejection notification and the challenge will remain hidden.',
-                        })
-                      }
+                        });
+                      }}
                     >
                       <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
                       Reject
@@ -451,7 +454,6 @@ export function AdminPage() {
                       className="h-8 w-40 text-xs py-0"
                     >
                       <option value="UNVERIFIED">Unverified</option>
-                      <option value="PENDING">Pending Review</option>
                       <option value="VERIFIED">Verified</option>
                     </SelectNative>
                   </div>
@@ -501,49 +503,55 @@ export function AdminPage() {
 
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge variant={statusToBadgeVariant(u.status)}>{u.status}</Badge>
-                      <SelectNative
-                        aria-label={`Platform role for ${u.username}`}
-                        value={u.platformRole}
-                        onChange={(e) =>
-                          updateUserMutation.mutate({
-                            userId: u.userId,
-                            payload: { platformRole: e.target.value, status: u.status },
-                          })
-                        }
-                        className="h-7 w-auto text-xs py-0 px-2"
-                      >
-                        <option value="USER">USER</option>
-                        <option value="MODERATOR">MODERATOR</option>
-                        <option value="PLATFORM_ADMIN">PLATFORM_ADMIN</option>
-                      </SelectNative>
+                      {u.userId === user?.userId ? (
+                        <Badge variant="accent">Current Admin Session</Badge>
+                      ) : (
+                        <>
+                          <SelectNative
+                            aria-label={`Platform role for ${u.username}`}
+                            value={u.platformRole}
+                            onChange={(e) =>
+                              updateUserMutation.mutate({
+                                userId: u.userId,
+                                payload: { platformRole: e.target.value, status: u.status },
+                              })
+                            }
+                            className="h-7 w-auto text-xs py-0 px-2"
+                          >
+                            <option value="USER">USER</option>
+                            <option value="MODERATOR">MODERATOR</option>
+                            <option value="PLATFORM_ADMIN">PLATFORM_ADMIN</option>
+                          </SelectNative>
 
-                      <SelectNative
-                        aria-label={`Account status for ${u.username}`}
-                        value={u.status}
-                        onChange={(e) => {
-                          const nextStatus = e.target.value;
-                          if (nextStatus === 'RESTRICTED' || nextStatus === 'DEACTIVATED') {
-                            setConfirmDecision({
-                              kind: 'user-status',
-                              userId: u.userId,
-                              platformRole: u.platformRole,
-                              nextStatus,
-                              title: `Set @${u.username} to ${nextStatus}?`,
-                              desc: 'Restricting or deactivating revokes active refresh sessions immediately.',
-                            });
-                          } else {
-                            updateUserMutation.mutate({
-                              userId: u.userId,
-                              payload: { platformRole: u.platformRole, status: nextStatus },
-                            });
-                          }
-                        }}
-                        className="h-7 w-auto text-xs py-0 px-2"
-                      >
-                        <option value="ACTIVE">ACTIVE</option>
-                        <option value="RESTRICTED">RESTRICTED</option>
-                        <option value="DEACTIVATED">DEACTIVATED</option>
-                      </SelectNative>
+                          <SelectNative
+                            aria-label={`Account status for ${u.username}`}
+                            value={u.status}
+                            onChange={(e) => {
+                              const nextStatus = e.target.value;
+                              if (nextStatus === 'RESTRICTED' || nextStatus === 'DEACTIVATED') {
+                                setConfirmDecision({
+                                  kind: 'user-status',
+                                  userId: u.userId,
+                                  platformRole: u.platformRole,
+                                  nextStatus,
+                                  title: `Set @${u.username} to ${nextStatus}?`,
+                                  desc: 'Restricting or deactivating revokes active refresh sessions immediately.',
+                                });
+                              } else {
+                                updateUserMutation.mutate({
+                                  userId: u.userId,
+                                  payload: { platformRole: u.platformRole, status: nextStatus },
+                                });
+                              }
+                            }}
+                            className="h-7 w-auto text-xs py-0 px-2"
+                          >
+                            <option value="ACTIVE">ACTIVE</option>
+                            <option value="RESTRICTED">RESTRICTED</option>
+                            <option value="DEACTIVATED">DEACTIVATED</option>
+                          </SelectNative>
+                        </>
+                      )}
                     </div>
                   </div>
                 ))}
@@ -618,23 +626,70 @@ export function AdminPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Destructive Guardrail Confirm Dialog */}
+      {/* Challenge Reject & Destructive User Guardrail Dialogs */}
+      <Dialog
+        open={confirmDecision?.kind === 'challenge-reject'}
+        onOpenChange={(o) => {
+          if (!o) {
+            setConfirmDecision(null);
+            setRejectReason('');
+          }
+        }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>{confirmDecision?.title}</DialogTitle>
+            <DialogDescription>{confirmDecision?.desc}</DialogDescription>
+          </DialogHeader>
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!confirmDecision) return;
+              challengeDecisionMutation.mutate({
+                challengeId: confirmDecision.challengeId,
+                decision: 'REJECT',
+                note: rejectReason.trim() || 'Rejected during moderation review.',
+              });
+            }}
+          >
+            <FormField label="Moderation Feedback Note" htmlFor="reject-challenge-note">
+              <Textarea
+                id="reject-challenge-note"
+                value={rejectReason}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Explain what needs clarification or correction before resubmission..."
+                maxLength={600}
+              />
+            </FormField>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setConfirmDecision(null);
+                  setRejectReason('');
+                }}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" variant="danger" loading={challengeDecisionMutation.isPending}>
+                Confirm Rejection
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDialog
-        open={Boolean(confirmDecision)}
+        open={confirmDecision?.kind === 'user-status'}
         onOpenChange={(o) => !o && setConfirmDecision(null)}
         title={confirmDecision?.title}
         description={confirmDecision?.desc}
         confirmLabel="Confirm Action"
-        loading={challengeDecisionMutation.isPending || updateUserMutation.isPending}
+        loading={updateUserMutation.isPending}
         onConfirm={() => {
-          if (!confirmDecision) return;
-          if (confirmDecision.kind === 'challenge-reject') {
-            challengeDecisionMutation.mutate({
-              challengeId: confirmDecision.challengeId,
-              action: 'REJECT',
-              reason: 'Rejected during moderation review.',
-            });
-          } else if (confirmDecision.kind === 'user-status') {
+          if (confirmDecision?.kind === 'user-status') {
             updateUserMutation.mutate({
               userId: confirmDecision.userId,
               payload: {
