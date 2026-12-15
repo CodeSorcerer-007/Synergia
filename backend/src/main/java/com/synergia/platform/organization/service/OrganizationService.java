@@ -109,8 +109,8 @@ public class OrganizationService {
             return List.of();
         }
         Map<UUID, Organization> orgMap = organizationRepository.findByIdIn(
-            memberships.stream().map(OrganizationMember::getOrganizationId).toList()
-        ).stream().collect(Collectors.toMap(Organization::getId, Function.identity()));
+            memberships.stream().map(m -> m.getOrganizationId()).toList()
+        ).stream().collect(Collectors.toMap(o -> o.getId(), Function.identity()));
 
         return memberships.stream()
             .filter(m -> orgMap.containsKey(m.getOrganizationId()))
@@ -166,8 +166,8 @@ public class OrganizationService {
 
         List<OrganizationMember> members = memberRepository.findByOrganizationIdAndStatusOrderByJoinedAtAsc(orgId, "ACTIVE");
         Map<UUID, UserProfile> profiles = profileRepository.findByUserIdIn(
-            members.stream().map(OrganizationMember::getUserId).toList()
-        ).stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            members.stream().map(m -> m.getUserId()).toList()
+        ).stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         return members.stream()
             .map(m -> {
@@ -197,8 +197,8 @@ public class OrganizationService {
             : profileRepository.findByUsername(identifier.toLowerCase(Locale.ROOT))
                 .flatMap(p -> userRepository.findById(p.getUserId()));
 
-        UUID inviteeUserId = targetUser.map(User::getId).orElse(null);
-        String inviteeEmail = targetUser.map(User::getNormalizedEmail)
+        UUID inviteeUserId = targetUser.map(u -> u.getId()).orElse(null);
+        String inviteeEmail = targetUser.map(u -> u.getNormalizedEmail())
             .orElse(identifier.contains("@") ? identifier.toLowerCase(Locale.ROOT) : null);
 
         if (inviteeEmail == null && inviteeUserId == null) {
@@ -447,12 +447,12 @@ public class OrganizationService {
 
     private String resolveViewerRole(UUID orgId, Optional<SynergiaUserPrincipal> viewer) {
         return viewer.flatMap(v -> memberRepository.findByOrganizationIdAndUserIdAndStatus(orgId, v.userId(), "ACTIVE"))
-            .map(OrganizationMember::getRole)
+            .map(m -> m.getRole())
             .orElse(null);
     }
 
     private void enforceOrgVisibility(Organization org, String myRole, Optional<SynergiaUserPrincipal> viewer) {
-        boolean isAdmin = viewer.map(SynergiaUserPrincipal::isAdmin).orElse(false);
+        boolean isAdmin = viewer.map(p -> p.isAdmin()).orElse(false);
         if ("PRIVATE".equals(org.getVisibility()) && myRole == null && !isAdmin) {
             throw new ResourceNotFoundException("Organization not found.");
         }

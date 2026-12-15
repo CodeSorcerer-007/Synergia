@@ -71,9 +71,9 @@ public class MatchingService {
             return List.of();
         }
         Map<UUID, List<ChallengeRequiredSkill>> skillsByChallenge = requiredSkillRepository
-            .findByChallengeIdIn(published.stream().map(Challenge::getId).toList())
+            .findByChallengeIdIn(published.stream().map(c -> c.getId()).toList())
             .stream()
-            .collect(Collectors.groupingBy(ChallengeRequiredSkill::getChallengeId));
+            .collect(Collectors.groupingBy(rs -> rs.getChallengeId()));
 
         List<ChallengeRecommendationResponse> scored = new ArrayList<>();
         for (Challenge c : published) {
@@ -135,7 +135,7 @@ public class MatchingService {
             ));
         }
 
-        scored.sort(Comparator.comparingInt(ChallengeRecommendationResponse::matchScore).reversed());
+        scored.sort(Comparator.comparingInt((ChallengeRecommendationResponse r) -> r.matchScore()).reversed());
         return scored.stream().limit(6).toList();
     }
 
@@ -150,10 +150,10 @@ public class MatchingService {
         if (activeUsers.isEmpty()) {
             return List.of();
         }
-        List<UUID> userIds = activeUsers.stream().map(User::getId).toList();
+        List<UUID> userIds = activeUsers.stream().map(u -> u.getId()).toList();
         Map<UUID, UserProfile> profiles = profileRepository.findByUserIdIn(userIds).stream()
             .filter(p -> !"PRIVATE".equals(p.getVisibility()))
-            .collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         Map<UUID, List<UserSkill>> skillsByUser = userSkillRepository.findByUserIdIn(userIds).stream()
             .collect(Collectors.groupingBy(us -> us.getUser().getId()));
 
@@ -196,7 +196,7 @@ public class MatchingService {
             ));
         }
 
-        results.sort(Comparator.comparingInt(BuilderRecommendationResponse::matchScore).reversed());
+        results.sort(Comparator.comparingInt((BuilderRecommendationResponse r) -> r.matchScore()).reversed());
         return results.stream().limit(8).toList();
     }
 }

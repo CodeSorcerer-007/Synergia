@@ -285,8 +285,8 @@ public class SubmissionAndEvaluationService {
         }
         List<EvaluatorAssignment> list = assignmentRepository.findByChallengeId(challengeId);
         Map<UUID, UserProfile> profiles = list.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(list.stream().map(EvaluatorAssignment::getEvaluatorId).distinct().toList())
-                .stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            profileRepository.findByUserIdIn(list.stream().map(ea -> ea.getEvaluatorId()).distinct().toList())
+                .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return list.stream().map(ea -> {
             UserProfile p = profiles.get(ea.getEvaluatorId());
             return new EvaluatorAssignmentResponse(
@@ -323,7 +323,7 @@ public class SubmissionAndEvaluationService {
 
         List<EvaluationCriterion> criteria = criterionRepository.findByChallengeIdOrderBySortOrderAsc(ch.getId());
         Map<UUID, EvaluationCriterion> criterionMap = criteria.stream()
-            .collect(Collectors.toMap(EvaluationCriterion::getId, Function.identity()));
+            .collect(Collectors.toMap(cr -> cr.getId(), Function.identity()));
 
         if (req.scores().size() != criteria.size()) {
             throw new BadRequestException("INCOMPLETE_SCORES", "Please score all " + criteria.size() + " evaluation criteria.");
@@ -518,14 +518,14 @@ public class SubmissionAndEvaluationService {
             .toList();
 
         Map<UUID, EvaluationCriterion> criterionMap = criterionRepository.findByChallengeIdOrderBySortOrderAsc(ch.getId())
-            .stream().collect(Collectors.toMap(EvaluationCriterion::getId, Function.identity()));
+            .stream().collect(Collectors.toMap(cr -> cr.getId(), Function.identity()));
         Map<UUID, List<EvaluationScore>> scoresByEval = visibleEvals.isEmpty() ? Map.of() :
-            scoreRepository.findByEvaluationIdIn(visibleEvals.stream().map(Evaluation::getId).toList())
-                .stream().collect(Collectors.groupingBy(EvaluationScore::getEvaluationId));
-        List<UUID> evaluatorIds = visibleEvals.stream().map(Evaluation::getEvaluatorId).distinct().toList();
+            scoreRepository.findByEvaluationIdIn(visibleEvals.stream().map(ev -> ev.getId()).toList())
+                .stream().collect(Collectors.groupingBy(sc -> sc.getEvaluationId()));
+        List<UUID> evaluatorIds = visibleEvals.stream().map(ev -> ev.getEvaluatorId()).distinct().toList();
         Map<UUID, UserProfile> evaluatorProfiles = evaluatorIds.isEmpty() ? Map.of() :
             profileRepository.findByUserIdIn(evaluatorIds).stream()
-                .collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+                .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         List<EvaluationDto> evalDtos = visibleEvals.stream()
             .map(e -> mapEvaluation(e, criterionMap, scoresByEval.getOrDefault(e.getId(), List.of()), evaluatorProfiles))
@@ -533,7 +533,7 @@ public class SubmissionAndEvaluationService {
 
         BigDecimal avgScore = null;
         if (!evalDtos.isEmpty()) {
-            BigDecimal sum = evalDtos.stream().map(EvaluationDto::weightedScore).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal sum = evalDtos.stream().map(dto -> dto.weightedScore()).reduce(BigDecimal.ZERO, (a, b) -> a.add(b));
             avgScore = sum.divide(BigDecimal.valueOf(evalDtos.size()), 2, RoundingMode.HALF_UP);
         }
 

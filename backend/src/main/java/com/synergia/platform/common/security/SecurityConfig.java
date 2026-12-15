@@ -160,7 +160,7 @@ public class SecurityConfig {
         List<String> rawOrigins = (properties.cors() != null && properties.cors().allowedOrigins() != null)
             ? properties.cors().allowedOrigins()
             : List.of("http://localhost:5173");
-        List<String> origins = rawOrigins.stream().map(String::trim).filter(s -> !s.isBlank()).toList();
+        List<String> origins = rawOrigins.stream().map(s -> s.trim()).filter(s -> !s.isBlank()).toList();
         config.setAllowedOriginPatterns(origins.isEmpty() ? List.of("http://localhost:5173") : origins);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Trace-Id", "Idempotency-Key"));

@@ -159,8 +159,8 @@ public class ApplicationService {
         List<ChallengeApplication> apps = applicationRepository.findByApplicantIdOrderByCreatedAtDesc(applicantId);
         if (apps.isEmpty()) return List.of();
         Map<UUID, Challenge> challenges = challengeRepository.findByIdIn(
-            apps.stream().map(ChallengeApplication::getChallengeId).distinct().toList()
-        ).stream().collect(Collectors.toMap(Challenge::getId, Function.identity()));
+            apps.stream().map(a -> a.getChallengeId()).distinct().toList()
+        ).stream().collect(Collectors.toMap(c -> c.getId(), Function.identity()));
         return apps.stream()
             .filter(a -> challenges.containsKey(a.getChallengeId()))
             .map(a -> toDto(a, challenges.get(a.getChallengeId())))
@@ -420,14 +420,14 @@ public class ApplicationService {
         UserProfile applicantProfile = profileRepository.findById(app.getApplicantId()).orElse(null);
         List<ApplicationEvent> events = eventRepository.findByApplicationIdOrderByCreatedAtAsc(app.getId());
         Map<UUID, UserProfile> actorProfiles = events.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(events.stream().map(ApplicationEvent::getActorId).distinct().toList())
-                .stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            profileRepository.findByUserIdIn(events.stream().map(e -> e.getActorId()).distinct().toList())
+                .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         UUID assignedWorkspaceId = null;
         if ("ACCEPTED".equals(app.getStatus())) {
             for (Team t : teamRepository.findByChallengeIdOrderByCreatedAtDesc(challenge.getId())) {
                 if (teamMemberRepository.findByTeamIdAndUserIdAndStatus(t.getId(), app.getApplicantId(), "ACTIVE").isPresent()) {
-                    assignedWorkspaceId = workspaceRepository.findByTeamId(t.getId()).map(Workspace::getId).orElse(null);
+                    assignedWorkspaceId = workspaceRepository.findByTeamId(t.getId()).map(w -> w.getId()).orElse(null);
                     break;
                 }
             }

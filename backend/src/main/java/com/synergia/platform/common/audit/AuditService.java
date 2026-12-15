@@ -22,8 +22,8 @@ public class AuditService {
     @Transactional(propagation = Propagation.REQUIRED)
     public void record(String action, String resourceType, UUID resourceId, Map<String, Object> metadata) {
         var current = SynergiaUserPrincipal.currentOptional();
-        UUID actorId = current.map(SynergiaUserPrincipal::userId).orElse(null);
-        String actorEmail = current.map(SynergiaUserPrincipal::email).orElse(null);
+        UUID actorId = current.map(p -> p.userId()).orElse(null);
+        String actorEmail = current.map(p -> p.email()).orElse(null);
         recordWithActor(actorId, actorEmail, action, resourceType, resourceId, metadata);
     }
 

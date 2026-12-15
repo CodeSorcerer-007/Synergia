@@ -224,7 +224,7 @@ public class ChallengeService {
         }
 
         List<EvaluationCriterion> criteria = criterionRepository.findByChallengeIdOrderBySortOrderAsc(challengeId);
-        int weightSum = criteria.stream().mapToInt(EvaluationCriterion::getWeightPercent).sum();
+        int weightSum = criteria.stream().mapToInt(cr -> cr.getWeightPercent()).sum();
         if (criteria.isEmpty() || weightSum != 100) {
             throw new BadRequestException("INVALID_RUBRIC", "Evaluation criteria weights must total 100% before publishing.");
         }
@@ -399,7 +399,7 @@ public class ChallengeService {
             : null;
         UserProfile creator = profileRepository.findById(challenge.getCreatedBy()).orElse(null);
 
-        List<String> tags = tagRepository.findByChallengeId(challenge.getId()).stream().map(ChallengeTag::getTag).sorted().toList();
+        List<String> tags = tagRepository.findByChallengeId(challenge.getId()).stream().map(tag -> tag.getTag()).sorted().toList();
         List<RequiredSkillDto> reqSkills = requiredSkillRepository.findByChallengeId(challenge.getId()).stream()
             .map(rs -> new RequiredSkillDto(rs.getSkill().getId(), rs.getSkill().getSlug(), rs.getSkill().getName(), rs.getSkill().getCategory(), rs.getImportance()))
             .toList();
@@ -464,7 +464,7 @@ public class ChallengeService {
 
     public Page<ChallengeCardResponse> mapChallengesToCards(Page<Challenge> page) {
         List<ChallengeCardResponse> cards = mapChallengeListToCards(page.getContent());
-        Map<UUID, ChallengeCardResponse> map = cards.stream().collect(Collectors.toMap(ChallengeCardResponse::id, Function.identity()));
+        Map<UUID, ChallengeCardResponse> map = cards.stream().collect(Collectors.toMap(card -> card.id(), Function.identity()));
         return page.map(c -> map.get(c.getId()));
     }
 
@@ -472,22 +472,22 @@ public class ChallengeService {
         if (challenges.isEmpty()) {
             return List.of();
         }
-        List<UUID> ids = challenges.stream().map(Challenge::getId).toList();
-        List<UUID> orgIds = challenges.stream().map(Challenge::getOrganizationId).filter(java.util.Objects::nonNull).distinct().toList();
-        List<UUID> creatorIds = challenges.stream().map(Challenge::getCreatedBy).distinct().toList();
+        List<UUID> ids = challenges.stream().map(c -> c.getId()).toList();
+        List<UUID> orgIds = challenges.stream().map(c -> c.getOrganizationId()).filter(java.util.Objects::nonNull).distinct().toList();
+        List<UUID> creatorIds = challenges.stream().map(c -> c.getCreatedBy()).distinct().toList();
         List<UUID> categoryIds = challenges.stream().map(c -> c.getCategory().getId()).distinct().toList();
 
         Map<UUID, Organization> orgMap = orgIds.isEmpty() ? Map.of() :
-            organizationRepository.findByIdIn(orgIds).stream().collect(Collectors.toMap(Organization::getId, Function.identity()));
+            organizationRepository.findByIdIn(orgIds).stream().collect(Collectors.toMap(o -> o.getId(), Function.identity()));
         Map<UUID, UserProfile> creatorMap = profileRepository.findByUserIdIn(creatorIds).stream()
-            .collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         Map<UUID, ChallengeCategory> catMap = categoryRepository.findAllById(categoryIds).stream()
-            .collect(Collectors.toMap(ChallengeCategory::getId, Function.identity()));
+            .collect(Collectors.toMap(cat -> cat.getId(), Function.identity()));
 
         Map<UUID, List<String>> tagMap = tagRepository.findByChallengeIdIn(ids).stream()
-            .collect(Collectors.groupingBy(ChallengeTag::getChallengeId, Collectors.mapping(ChallengeTag::getTag, Collectors.toList())));
+            .collect(Collectors.groupingBy(t -> t.getChallengeId(), Collectors.mapping(t -> t.getTag(), Collectors.toList())));
         Map<UUID, List<RequiredSkillDto>> skillMap = requiredSkillRepository.findByChallengeIdIn(ids).stream()
-            .collect(Collectors.groupingBy(ChallengeRequiredSkill::getChallengeId,
+            .collect(Collectors.groupingBy(rs -> rs.getChallengeId(),
                 Collectors.mapping(rs -> new RequiredSkillDto(rs.getSkill().getId(), rs.getSkill().getSlug(), rs.getSkill().getName(), rs.getSkill().getCategory(), rs.getImportance()), Collectors.toList())));
 
         return challenges.stream().map(c -> {
@@ -553,7 +553,7 @@ public class ChallengeService {
         if (criteria == null || criteria.isEmpty()) {
             throw new BadRequestException("INVALID_RUBRIC", "At least one evaluation criterion is required.");
         }
-        int total = criteria.stream().mapToInt(EvaluationCriterionInput::weightPercent).sum();
+        int total = criteria.stream().mapToInt(c -> c.weightPercent()).sum();
         if (total != 100) {
             throw new BadRequestException("INVALID_RUBRIC", "Evaluation criteria weights must sum to exactly 100% (got " + total + "%).");
         }
@@ -584,7 +584,7 @@ public class ChallengeService {
 
     private void saveRequiredSkills(UUID challengeId, List<RequiredSkillInput> skills) {
         if (skills == null || skills.isEmpty()) return;
-        List<String> slugs = skills.stream().map(RequiredSkillInput::skillSlug).distinct().toList();
+        List<String> slugs = skills.stream().map(s -> s.skillSlug()).distinct().toList();
         Map<String, Skill> skillMap = new LinkedHashMap<>();
         skillRepository.findBySlugIn(slugs).forEach(s -> skillMap.put(s.getSlug(), s));
 

@@ -117,7 +117,7 @@ public class UserService {
             profile.setExperienceLevel(req.experienceLevel());
         }
         if (req.preferredRoles() != null) {
-            profile.setPreferredRoles(req.preferredRoles().stream().map(String::trim).distinct().toList());
+            profile.setPreferredRoles(req.preferredRoles().stream().map(r -> r.trim()).distinct().toList());
         }
         if (req.portfolioLinks() != null) {
             List<PortfolioLink> validated = req.portfolioLinks().stream()
@@ -144,7 +144,7 @@ public class UserService {
         if (req.interests() != null) {
             userInterestRepository.deleteByUserId(userId);
             List<String> distinctInterests = req.interests().stream()
-                .map(String::trim)
+                .map(i -> i.trim())
                 .filter(s -> !s.isBlank())
                 .distinct()
                 .toList();
@@ -156,7 +156,7 @@ public class UserService {
         if (req.skills() != null) {
             userSkillRepository.deleteByUserId(userId);
             if (!req.skills().isEmpty()) {
-                List<String> slugs = req.skills().stream().map(UpdateSkillItem::skillSlug).distinct().toList();
+                List<String> slugs = req.skills().stream().map(item -> item.skillSlug()).distinct().toList();
                 Map<String, Skill> skillMap = new LinkedHashMap<>();
                 for (Skill s : skillRepository.findBySlugIn(slugs)) {
                     skillMap.put(s.getSlug(), s);
@@ -267,7 +267,7 @@ public class UserService {
 
     private List<String> loadInterests(UUID userId) {
         return userInterestRepository.findByUserId(userId).stream()
-            .map(UserInterest::getInterest)
+            .map(ui -> ui.getInterest())
             .sorted()
             .toList();
     }
@@ -291,7 +291,7 @@ public class UserService {
             new CompletionStep("links", "Attach at least one portfolio, repository, or work sample link",
                 profile.getPortfolioLinks() != null && !profile.getPortfolioLinks().isEmpty())
         );
-        long done = steps.stream().filter(CompletionStep::completed).count();
+        long done = steps.stream().filter(step -> step.completed()).count();
         int pct = (int) Math.round((done * 100.0) / steps.size());
         return new ProfileCompletionResponse(pct, steps);
     }

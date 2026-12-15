@@ -59,7 +59,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         List<String> rawOrigins = (properties.ws() != null && properties.ws().allowedOrigins() != null)
             ? properties.ws().allowedOrigins()
             : List.of("http://localhost:5173");
-        List<String> origins = rawOrigins.stream().map(String::trim).filter(s -> !s.isBlank()).toList();
+        List<String> origins = rawOrigins.stream().map(s -> s.trim()).filter(s -> !s.isBlank()).toList();
         List<String> resolved = origins.isEmpty() ? List.of("http://localhost:5173") : origins;
         registry.addEndpoint("/ws")
             .setAllowedOriginPatterns(resolved.toArray(String[]::new));

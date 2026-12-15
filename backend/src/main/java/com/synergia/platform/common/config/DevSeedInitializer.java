@@ -208,9 +208,9 @@ public class DevSeedInitializer implements ApplicationRunner {
 
         String hash = passwordEncoder.encode(DEV_PASSWORD);
         Map<String, Skill> skills = skillRepository.findAll().stream()
-            .collect(java.util.stream.Collectors.toMap(Skill::getSlug, s -> s));
+            .collect(java.util.stream.Collectors.toMap(s -> s.getSlug(), s -> s));
         Map<String, ChallengeCategory> cats = categoryRepository.findAll().stream()
-            .collect(java.util.stream.Collectors.toMap(ChallengeCategory::getSlug, c -> c));
+            .collect(java.util.stream.Collectors.toMap(c -> c.getSlug(), c -> c));
 
         // 1. Seed Users (Platform Admin, Moderator, Org Publishers, 8 Builders)
         User admin = saveUser("admin@synergia.local", "PLATFORM_ADMIN", "platform-admin", "Nadia Vance",

@@ -119,7 +119,7 @@ public class WorkspaceCollaborationService {
     public List<MyWorkspaceSummaryResponse> listMyWorkspaces(UUID userId) {
         List<TeamMember> memberships = teamMemberRepository.findByUserIdAndStatusOrderByJoinedAtDesc(userId, "ACTIVE");
         Map<UUID, String> roleByTeam = memberships.stream()
-            .collect(Collectors.toMap(TeamMember::getTeamId, TeamMember::getRole, (a, _) -> a));
+            .collect(Collectors.toMap(m -> m.getTeamId(), m -> m.getRole(), (a, _) -> a));
 
         Map<UUID, Workspace> wsMap = new LinkedHashMap<>();
         if (!roleByTeam.isEmpty()) {
@@ -143,18 +143,18 @@ public class WorkspaceCollaborationService {
 
         List<Workspace> workspaces = new ArrayList<>(wsMap.values());
         Map<UUID, Challenge> challenges = challengeRepository.findByIdIn(
-            workspaces.stream().map(Workspace::getChallengeId).distinct().toList()
-        ).stream().collect(Collectors.toMap(Challenge::getId, Function.identity()));
+            workspaces.stream().map(w -> w.getChallengeId()).distinct().toList()
+        ).stream().collect(Collectors.toMap(c -> c.getId(), Function.identity()));
         Map<UUID, Team> teams = teamRepository.findByIdIn(
-            workspaces.stream().map(Workspace::getTeamId).distinct().toList()
-        ).stream().collect(Collectors.toMap(Team::getId, Function.identity()));
+            workspaces.stream().map(w -> w.getTeamId()).distinct().toList()
+        ).stream().collect(Collectors.toMap(t -> t.getId(), Function.identity()));
 
-        List<UUID> workspaceIds = workspaces.stream().map(Workspace::getId).toList();
+        List<UUID> workspaceIds = workspaces.stream().map(w -> w.getId()).toList();
         Map<UUID, List<Task>> tasksByWs = taskRepository.findByWorkspaceIdInOrderByDueAtAsc(workspaceIds)
-            .stream().collect(Collectors.groupingBy(Task::getWorkspaceId));
+            .stream().collect(Collectors.groupingBy(t -> t.getWorkspaceId()));
         Map<UUID, List<Milestone>> milestonesByWs = milestoneRepository
             .findByWorkspaceIdInOrderBySortOrderAscCreatedAtAsc(workspaceIds)
-            .stream().collect(Collectors.groupingBy(Milestone::getWorkspaceId));
+            .stream().collect(Collectors.groupingBy(m -> m.getWorkspaceId()));
 
         List<MyWorkspaceSummaryResponse> out = new ArrayList<>();
         for (Workspace w : workspaces) {
@@ -296,8 +296,8 @@ public class WorkspaceCollaborationService {
         );
         if (tasks.isEmpty()) return List.of();
         Map<UUID, Milestone> msMap = milestoneRepository.findAllById(
-            tasks.stream().map(Task::getMilestoneId).filter(Objects::nonNull).distinct().toList()
-        ).stream().collect(Collectors.toMap(Milestone::getId, Function.identity()));
+            tasks.stream().map(t -> t.getMilestoneId()).filter(Objects::nonNull).distinct().toList()
+        ).stream().collect(Collectors.toMap(m -> m.getId(), Function.identity()));
         UserProfile me = profileRepository.findById(userId).orElse(null);
 
         return tasks.stream().map(t -> new TaskResponse(
@@ -436,7 +436,7 @@ public class WorkspaceCollaborationService {
             task.setDueAt(req.dueAt());
         }
         if (req.labels() != null) {
-            task.setLabels(req.labels().stream().map(String::trim).distinct().toList());
+            task.setLabels(req.labels().stream().map(l -> l.trim()).distinct().toList());
         }
 
         taskRepository.saveAndFlush(task);
@@ -451,8 +451,8 @@ public class WorkspaceCollaborationService {
         accessGuard.requireReadAccess(task.getWorkspaceId(), actor);
         List<TaskHistory> history = taskHistoryRepository.findByTaskIdOrderByCreatedAtDesc(taskId);
         Map<UUID, UserProfile> profiles = history.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(history.stream().map(TaskHistory::getActorId).distinct().toList())
-                .stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            profileRepository.findByUserIdIn(history.stream().map(h -> h.getActorId()).distinct().toList())
+                .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return history.stream().map(h -> new TaskHistoryResponse(
             h.getId(),
             h.getActorId(),
@@ -497,8 +497,8 @@ public class WorkspaceCollaborationService {
         accessGuard.requireReadAccess(workspaceId, actor);
         List<ResearchItem> items = researchRepository.findByWorkspaceIdOrderByCreatedAtDesc(workspaceId);
         Map<UUID, UserProfile> profiles = items.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(items.stream().map(ResearchItem::getAddedBy).distinct().toList())
-                .stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            profileRepository.findByUserIdIn(items.stream().map(r -> r.getAddedBy()).distinct().toList())
+                .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return items.stream().map(r -> new ResearchItemResponse(
             r.getId(),
             r.getWorkspaceId(),
@@ -538,7 +538,7 @@ public class WorkspaceCollaborationService {
             req.attachmentId(),
             trimOrNull(req.summary()),
             req.sourceType(),
-            req.tags() != null ? req.tags().stream().map(String::trim).distinct().toList() : List.of(),
+            req.tags() != null ? req.tags().stream().map(t -> t.trim()).distinct().toList() : List.of(),
             trimOrNull(req.notes()),
             actor.userId()
         );
@@ -557,8 +557,8 @@ public class WorkspaceCollaborationService {
         accessGuard.requireReadAccess(workspaceId, actor);
         List<DecisionRecord> list = decisionRepository.findByWorkspaceIdOrderByDecidedAtDesc(workspaceId);
         Map<UUID, UserProfile> profiles = list.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(list.stream().map(DecisionRecord::getOwnerId).distinct().toList())
-                .stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            profileRepository.findByUserIdIn(list.stream().map(d -> d.getOwnerId()).distinct().toList())
+                .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return list.stream().map(d -> new DecisionRecordResponse(
             d.getId(),
             d.getWorkspaceId(),
@@ -631,7 +631,7 @@ public class WorkspaceCollaborationService {
 
         Map<UUID, String> names = actorIds.isEmpty() ? Map.of() :
             profileRepository.findByUserIdIn(actorIds).stream()
-                .collect(Collectors.toMap(UserProfile::getUserId, UserProfile::getDisplayName));
+                .collect(Collectors.toMap(p -> p.getUserId(), p -> p.getDisplayName()));
 
         List<ActivityEventItem> items = new ArrayList<>();
         milestones.forEach(m -> items.add(new ActivityEventItem("MILESTONE", "Milestone: " + m.getTitle(), names.getOrDefault(m.getCreatedBy(), "Member"), m.getCreatedAt())));
@@ -640,7 +640,7 @@ public class WorkspaceCollaborationService {
         decisions.forEach(d -> items.add(new ActivityEventItem("DECISION", "Decision [" + d.getStatus() + "]: " + d.getTitle(), names.getOrDefault(d.getOwnerId(), "Member"), d.getDecidedAt())));
         comments.stream().filter(c -> !c.isHidden()).forEach(c -> items.add(new ActivityEventItem("DISCUSSION", "Posted a workspace update", names.getOrDefault(c.getAuthorId(), "Member"), c.getCreatedAt())));
 
-        items.sort(Comparator.comparing(ActivityEventItem::timestamp).reversed());
+        items.sort(Comparator.comparing((ActivityEventItem item) -> item.timestamp()).reversed());
         return items.stream().limit(40).toList();
     }
 
@@ -699,8 +699,8 @@ public class WorkspaceCollaborationService {
     private List<CommentResponse> mapComments(List<TaskComment> comments) {
         if (comments.isEmpty()) return List.of();
         Map<UUID, UserProfile> profiles = profileRepository.findByUserIdIn(
-            comments.stream().map(TaskComment::getAuthorId).distinct().toList()
-        ).stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            comments.stream().map(c -> c.getAuthorId()).distinct().toList()
+        ).stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         return comments.stream().map(c -> {
             UserProfile p = profiles.get(c.getAuthorId());
@@ -722,7 +722,7 @@ public class WorkspaceCollaborationService {
     private List<MilestoneResponse> buildMilestoneResponses(List<Milestone> milestones, List<Task> tasks) {
         Map<UUID, List<Task>> tasksByMs = tasks.stream()
             .filter(t -> t.getMilestoneId() != null)
-            .collect(Collectors.groupingBy(Task::getMilestoneId));
+            .collect(Collectors.groupingBy(t -> t.getMilestoneId()));
         return milestones.stream().map(m -> {
             List<Task> list = tasksByMs.getOrDefault(m.getId(), List.of());
             long total = list.size();
@@ -740,10 +740,10 @@ public class WorkspaceCollaborationService {
     private List<TaskResponse> mapTaskResponses(UUID workspaceId, List<Task> tasks) {
         if (tasks.isEmpty()) return List.of();
         Map<UUID, Milestone> msMap = milestoneRepository.findByWorkspaceIdOrderBySortOrderAscCreatedAtAsc(workspaceId)
-            .stream().collect(Collectors.toMap(Milestone::getId, Function.identity()));
-        List<UUID> assigneeIds = tasks.stream().map(Task::getAssigneeId).filter(Objects::nonNull).distinct().toList();
+            .stream().collect(Collectors.toMap(m -> m.getId(), Function.identity()));
+        List<UUID> assigneeIds = tasks.stream().map(t -> t.getAssigneeId()).filter(Objects::nonNull).distinct().toList();
         Map<UUID, UserProfile> profiles = assigneeIds.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(assigneeIds).stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            profileRepository.findByUserIdIn(assigneeIds).stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         return tasks.stream().map(t -> {
             Milestone ms = t.getMilestoneId() != null ? msMap.get(t.getMilestoneId()) : null;

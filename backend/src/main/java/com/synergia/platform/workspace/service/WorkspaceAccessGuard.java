@@ -62,7 +62,7 @@ public class WorkspaceAccessGuard {
             || evaluatorAssignmentRepository.findByChallengeIdAndWorkspaceIdAndEvaluatorId(
                 challenge.getId(), null, actor.userId()).isPresent();
 
-        String teamRole = tm.map(TeamMember::getRole).orElse(null);
+        String teamRole = tm.map(m -> m.getRole()).orElse(null);
         boolean isTeamEvaluator = "EVALUATOR".equals(teamRole);
         boolean isEvaluator = isAssignedEvaluator || isTeamEvaluator;
 

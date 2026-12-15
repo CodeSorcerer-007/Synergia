@@ -445,8 +445,8 @@ public class TeamService {
         Workspace ws = workspaceRepository.findByTeamId(team.getId()).orElse(null);
         List<TeamMember> allHistory = teamMemberRepository.findByTeamIdOrderByJoinedAtAsc(team.getId());
         Map<UUID, UserProfile> profiles = profileRepository.findByUserIdIn(
-            allHistory.stream().map(TeamMember::getUserId).distinct().toList()
-        ).stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            allHistory.stream().map(m -> m.getUserId()).distinct().toList()
+        ).stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         List<TeamMemberResponse> active = allHistory.stream()
             .filter(m -> "ACTIVE".equals(m.getStatus()))

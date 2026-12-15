@@ -101,8 +101,8 @@ public class AttachmentService {
         workspaceAccessGuard.requireReadAccess(workspaceId, actor);
         List<Attachment> list = attachmentRepository.findByResourceTypeAndResourceIdOrderByCreatedAtDesc("WORKSPACE", workspaceId);
         Map<UUID, UserProfile> profiles = list.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(list.stream().map(Attachment::getUploaderId).distinct().toList())
-                .stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            profileRepository.findByUserIdIn(list.stream().map(a -> a.getUploaderId()).distinct().toList())
+                .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return list.stream().map(a -> toDto(a, profiles.get(a.getUploaderId()))).toList();
     }
 

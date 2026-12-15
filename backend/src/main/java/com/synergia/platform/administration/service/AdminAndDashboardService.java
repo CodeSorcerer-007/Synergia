@@ -228,8 +228,8 @@ public class AdminAndDashboardService {
         List<Workspace> workspaces = workspaceRepository.findAllForOrganization(orgId);
         if (workspaces.isEmpty()) return List.of();
         Map<UUID, Challenge> chMap = challengeRepository.findByIdIn(
-            workspaces.stream().map(Workspace::getChallengeId).distinct().toList()
-        ).stream().collect(Collectors.toMap(Challenge::getId, Function.identity()));
+            workspaces.stream().map(w -> w.getChallengeId()).distinct().toList()
+        ).stream().collect(Collectors.toMap(c -> c.getId(), Function.identity()));
 
         return workspaces.stream().map(w -> {
             Challenge c = chMap.get(w.getChallengeId());
@@ -303,8 +303,8 @@ public class AdminAndDashboardService {
             PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50))
         );
         Map<UUID, UserProfile> profiles = profileRepository.findByUserIdIn(
-            users.getContent().stream().map(User::getId).toList()
-        ).stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            users.getContent().stream().map(u -> u.getId()).toList()
+        ).stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return PageResponse.from(users.map(u -> {
             UserProfile p = profiles.get(u.getId());
             return new AdminUserResponse(
@@ -342,7 +342,7 @@ public class AdminAndDashboardService {
         Page<Organization> orgs = organizationRepository.findAllByOrderByCreatedAtDesc(
             PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50))
         );
-        List<UUID> orgIds = orgs.getContent().stream().map(Organization::getId).toList();
+        List<UUID> orgIds = orgs.getContent().stream().map(o -> o.getId()).toList();
         Map<UUID, Long> countsByOrg = orgIds.isEmpty()
             ? Map.of()
             : organizationMemberRepository.findByOrganizationIdInAndStatus(orgIds, "ACTIVE").stream()

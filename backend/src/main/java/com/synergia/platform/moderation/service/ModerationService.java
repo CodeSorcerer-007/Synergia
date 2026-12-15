@@ -150,11 +150,11 @@ public class ModerationService {
         Page<Report> res = (status != null && !status.isBlank())
             ? reportRepository.findByStatusOrderByCreatedAtDesc(status, pr)
             : reportRepository.findAllByOrderByCreatedAtDesc(pr);
-        List<UUID> reporterIds = res.getContent().stream().map(Report::getReporterId).distinct().toList();
+        List<UUID> reporterIds = res.getContent().stream().map(r -> r.getReporterId()).distinct().toList();
         Map<UUID, UserProfile> profiles = reporterIds.isEmpty()
             ? Map.of()
             : profileRepository.findByUserIdIn(reporterIds).stream()
-                .collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+                .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return PageResponse.from(res.map(r -> {
             UserProfile p = profiles.get(r.getReporterId());
             return new ReportAdminResponse(

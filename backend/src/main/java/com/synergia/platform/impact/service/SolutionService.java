@@ -261,15 +261,15 @@ public class SolutionService {
         if (list.isEmpty()) {
             return new PageResponse<>(List.of(), res.getNumber(), res.getSize(), res.getTotalElements(), res.getTotalPages(), res.hasNext(), res.hasPrevious());
         }
-        Map<UUID, Challenge> chMap = challengeRepository.findByIdIn(list.stream().map(Solution::getChallengeId).distinct().toList())
-            .stream().collect(Collectors.toMap(Challenge::getId, Function.identity()));
-        List<UUID> orgIds = chMap.values().stream().map(Challenge::getOrganizationId).filter(java.util.Objects::nonNull).distinct().toList();
+        Map<UUID, Challenge> chMap = challengeRepository.findByIdIn(list.stream().map(s -> s.getChallengeId()).distinct().toList())
+            .stream().collect(Collectors.toMap(c -> c.getId(), Function.identity()));
+        List<UUID> orgIds = chMap.values().stream().map(c -> c.getOrganizationId()).filter(java.util.Objects::nonNull).distinct().toList();
         Map<UUID, Organization> orgMap = orgIds.isEmpty() ? Map.of() :
-            organizationRepository.findByIdIn(orgIds).stream().collect(Collectors.toMap(Organization::getId, Function.identity()));
-        Map<UUID, Team> teamMap = teamRepository.findByIdIn(list.stream().map(Solution::getTeamId).distinct().toList())
-            .stream().collect(Collectors.toMap(Team::getId, Function.identity()));
-        Map<UUID, List<ImpactMetric>> metricMap = metricRepository.findBySolutionIdIn(list.stream().map(Solution::getId).toList())
-            .stream().collect(Collectors.groupingBy(ImpactMetric::getSolutionId));
+            organizationRepository.findByIdIn(orgIds).stream().collect(Collectors.toMap(o -> o.getId(), Function.identity()));
+        Map<UUID, Team> teamMap = teamRepository.findByIdIn(list.stream().map(s -> s.getTeamId()).distinct().toList())
+            .stream().collect(Collectors.toMap(t -> t.getId(), Function.identity()));
+        Map<UUID, List<ImpactMetric>> metricMap = metricRepository.findBySolutionIdIn(list.stream().map(s -> s.getId()).toList())
+            .stream().collect(Collectors.groupingBy(m -> m.getSolutionId()));
 
         return PageResponse.from(res.map(s -> {
             Challenge ch = chMap.get(s.getChallengeId());
@@ -324,8 +324,8 @@ public class SolutionService {
         List<ContributionRecord> records = contributionRepository.findByUserIdOrderByCreatedAtDesc(profile.getUserId());
         if (records.isEmpty()) return List.of();
         Map<UUID, Challenge> chMap = challengeRepository.findByIdIn(
-            records.stream().map(ContributionRecord::getChallengeId).distinct().toList()
-        ).stream().collect(Collectors.toMap(Challenge::getId, Function.identity()));
+            records.stream().map(r -> r.getChallengeId()).distinct().toList()
+        ).stream().collect(Collectors.toMap(c -> c.getId(), Function.identity()));
 
         return records.stream().map(r -> {
             Challenge c = chMap.get(r.getChallengeId());
@@ -384,8 +384,8 @@ public class SolutionService {
         Team team = teamRepository.findById(sol.getTeamId()).orElse(null);
         List<TeamMember> members = teamMemberRepository.findByTeamIdAndStatusOrderByJoinedAtAsc(sol.getTeamId(), "ACTIVE");
         Map<UUID, UserProfile> profiles = members.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(members.stream().map(TeamMember::getUserId).distinct().toList())
-                .stream().collect(Collectors.toMap(UserProfile::getUserId, Function.identity()));
+            profileRepository.findByUserIdIn(members.stream().map(m -> m.getUserId()).distinct().toList())
+                .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         List<SolutionTeamMemberDto> memberDtos = members.stream().map(m -> {
             UserProfile p = profiles.get(m.getUserId());
