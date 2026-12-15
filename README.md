@@ -58,7 +58,9 @@ cd frontend && npm install && npm run dev
 - **Swagger / OpenAPI**: `http://localhost:8080/swagger-ui.html` (disabled in `prod`)
 - **Health Check**: `http://localhost:8080/actuator/health`
 
-Under `-Dspring-boot.run.profiles=dev` (`synergia.seed.enabled=true`), local sample demo accounts are available via `GET /api/v1/system/demo-accounts` and the quick-fill buttons on `/login` (`maya@synergia.local`, `arjun@synergia.local`, `civic@synergia.local`, `mod@synergia.local`, `admin@synergia.local`). Seeding is blocked outside `dev` by `ConfigurationValidator`.
+Under `-Dspring-boot.run.profiles=dev` (`synergia.seed.enabled=true`), `DevSeedInitializer` + `PlatformCatalogSeedSupport` populate interactive sample accounts via `GET /api/v1/system/demo-accounts` and quick-fill buttons on `/login` (`maya@synergia.local`, `arjun@synergia.local`, `civic@synergia.local`, `mod@synergia.local`, `admin@synergia.local`). Interactive demo seeding is blocked outside `dev` by `ConfigurationValidator`.
+
+For public/production deployments (`SYNERGIA_SHOWCASE_SEED_ENABLED=true`, default `true` in `application-prod.properties` and `render.yaml`), `ShowcaseCatalogInitializer` seeds the same non-empty showcase catalog (6 organizations, 24 challenges across all 6 categories, 3 multi-stage workspaces, and 6 graduated solutions) using `.invalid` addresses and CSPRNG non-loginable password hashes with zero admin/moderator accounts or demo quick-fill exposure.
 
 ---
 

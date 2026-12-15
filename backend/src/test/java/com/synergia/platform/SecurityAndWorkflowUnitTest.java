@@ -17,8 +17,12 @@ import com.synergia.platform.challenge.domain.ChallengeCategory;
 import com.synergia.platform.challenge.domain.EvaluationCriterion;
 import com.synergia.platform.challenge.repository.*;
 import com.synergia.platform.challenge.service.ChallengeService;
+import com.synergia.platform.auth.api.DevDemoController;
 import com.synergia.platform.common.audit.AuditService;
 import com.synergia.platform.common.config.AppProperties;
+import com.synergia.platform.common.config.DevSeedInitializer;
+import com.synergia.platform.common.config.PlatformCatalogSeedSupport;
+import com.synergia.platform.common.config.ShowcaseCatalogInitializer;
 import com.synergia.platform.common.email.EmailDeliveryService;
 import com.synergia.platform.common.email.EmailDeliveryService.DeliveryResult;
 import com.synergia.platform.common.events.OutboxEvent;
@@ -52,6 +56,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 class SecurityAndWorkflowUnitTest {
 
@@ -97,7 +102,7 @@ class SecurityAndWorkflowUnitTest {
         AppProperties props = new AppProperties(
             null, null, null, null, null, null,
             new AppProperties.StorageProperties("local", "E:/tmp/synergia", 10_485_760L, null),
-            null
+            null, null
         );
         AttachmentService service = new AttachmentService(
             attachmentRepo, storageAdapter, accessGuard, profileRepo, props, auditService
@@ -289,5 +294,52 @@ class SecurityAndWorkflowUnitTest {
         challenge.setStatus("REJECTED");
         service.reopenDraftFromRejected(challengeId, creatorPrincipal);
         assertEquals("DRAFT", challenge.getStatus());
+    }
+
+    @Test
+    void seedInitializersDelegateAppropriatelyAndGuardIdempotency() {
+        PlatformCatalogSeedSupport seedSupport = mock();
+        when(seedSupport.seedCatalog(true, DevSeedInitializer.DEV_PASSWORD)).thenReturn(true);
+        when(seedSupport.seedCatalog(false, null)).thenReturn(true);
+
+        DevSeedInitializer devInitializer = new DevSeedInitializer(seedSupport);
+        ShowcaseCatalogInitializer showcaseInitializer = new ShowcaseCatalogInitializer(seedSupport);
+
+        devInitializer.run(null);
+        showcaseInitializer.run(null);
+
+        verify(seedSupport).seedCatalog(true, DevSeedInitializer.DEV_PASSWORD);
+        verify(seedSupport).seedCatalog(false, null);
+
+        UserRepository userRepo = mock();
+        OrganizationRepository orgRepo = mock();
+        ChallengeRepository chRepo = mock();
+        PasswordEncoder encoder = mock();
+        PlatformCatalogSeedSupport guarded = new PlatformCatalogSeedSupport(
+            userRepo, mock(), mock(), mock(), mock(), orgRepo, mock(), mock(), chRepo,
+            mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(),
+            mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(), mock(),
+            mock(), mock(), mock(), mock(), mock(), mock(), encoder
+        );
+
+        when(orgRepo.count()).thenReturn(1L);
+        assertFalse(guarded.seedCatalog(false, null));
+        verifyNoInteractions(encoder);
+
+        when(orgRepo.count()).thenReturn(0L);
+        when(chRepo.count()).thenReturn(3L);
+        assertFalse(guarded.seedCatalog(false, null));
+        verifyNoInteractions(encoder);
+
+        when(chRepo.count()).thenReturn(0L);
+        when(userRepo.count()).thenReturn(2L);
+        assertFalse(guarded.seedCatalog(true, DevSeedInitializer.DEV_PASSWORD));
+        verifyNoInteractions(encoder);
+
+        var demoController = new DevDemoController();
+        var demoAccounts = demoController.demoAccounts();
+        assertEquals(DevSeedInitializer.DEV_PASSWORD, demoAccounts.password());
+        assertEquals(5, demoAccounts.accounts().size());
+        assertTrue(demoAccounts.accounts().stream().anyMatch(a -> "civic@synergia.local".equals(a.email()) && a.label().contains("Metro Housing")));
     }
 }

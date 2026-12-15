@@ -12,9 +12,12 @@ public record AppProperties(
     CookieProperties cookie,
     RedisProperties redis,
     StorageProperties storage,
-    MailProperties mail
+    MailProperties mail,
+    ShowcaseProperties showcase
 ) {
     public record SeedProperties(boolean enabled) {}
+
+    public record ShowcaseProperties(boolean enabled) {}
 
     public record CorsProperties(List<String> allowedOrigins) {}
 

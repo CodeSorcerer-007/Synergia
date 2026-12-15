@@ -52,11 +52,12 @@ public class ConfigurationValidator implements ApplicationRunner {
             }
         }
         log.info(
-            "SYNERGIA configuration validated: storageMode={}, mailMode={}, redisEnabled={}, devSeed={}",
+            "SYNERGIA configuration validated: storageMode={}, mailMode={}, redisEnabled={}, devSeed={}, showcaseSeed={}",
             storageMode,
             properties.mail() != null ? properties.mail().mode() : "none",
             properties.redis() != null && properties.redis().enabled(),
-            properties.seed() != null && properties.seed().enabled()
+            properties.seed() != null && properties.seed().enabled(),
+            properties.showcase() != null && properties.showcase().enabled()
         );
     }
 
