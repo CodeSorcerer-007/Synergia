@@ -1,7 +1,6 @@
 package com.synergia.platform.common.events;
 
 import com.synergia.platform.common.email.EmailDeliveryService;
-import java.time.Instant;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

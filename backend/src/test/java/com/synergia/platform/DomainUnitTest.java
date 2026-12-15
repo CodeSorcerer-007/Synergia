@@ -21,7 +21,6 @@ import com.synergia.platform.notification.repository.NotificationRepository;
 import com.synergia.platform.notification.service.NotificationService;
 import com.synergia.platform.organization.repository.OrganizationRepository;
 import com.synergia.platform.organization.service.OrganizationService;
-import com.synergia.platform.user.domain.Skill;
 import com.synergia.platform.user.repository.SkillRepository;
 import com.synergia.platform.user.repository.UserProfileRepository;
 import java.time.Duration;

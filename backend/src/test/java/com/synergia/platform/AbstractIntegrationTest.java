@@ -6,11 +6,14 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeAll;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -80,6 +83,20 @@ public abstract class AbstractIntegrationTest {
         }
     }
 
+    protected static final ParameterizedTypeReference<Map<String, Object>> MAP_TYPE =
+        new ParameterizedTypeReference<>() {};
+
+    protected static Map<String, Object> requireMap(@Nullable Map<String, Object> body) {
+        if (body == null) {
+            throw new AssertionError("Expected non-null JSON map response body.");
+        }
+        return body;
+    }
+
+    protected static Map<String, Object> requireBody(ResponseEntity<Map<String, Object>> response) {
+        return requireMap(response.getBody());
+    }
+
     protected RestClient client() {
         return RestClient.builder()
             .baseUrl("http://localhost:" + port + "/api/v1")
@@ -93,10 +110,22 @@ public abstract class AbstractIntegrationTest {
             .build();
     }
 
+    protected RestClient.ResponseSpec get(String uri) {
+        return client().method(HttpMethod.GET).uri(uri).retrieve();
+    }
+
+    protected RestClient.ResponseSpec get(String accessToken, String uri) {
+        return authedClient(accessToken).method(HttpMethod.GET).uri(uri).retrieve();
+    }
+
+    protected RestClient.ResponseSpec delete(String accessToken, String uri) {
+        return authedClient(accessToken).method(HttpMethod.DELETE).uri(uri).retrieve();
+    }
+
     @SuppressWarnings("unchecked")
     protected RegisteredActor registerUser(String displayName, String emailPrefix) {
         String email = emailPrefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@synergia.test";
-        ResponseEntity<Map> res = client().post()
+        ResponseEntity<Map<String, Object>> res = client().post()
             .uri("/auth/register")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -106,10 +135,10 @@ public abstract class AbstractIntegrationTest {
                 "termsAccepted", true
             ))
             .retrieve()
-            .toEntity(Map.class);
+            .toEntity(MAP_TYPE);
 
-        Map<String, Object> body = res.getBody();
-        Map<String, Object> userMap = (Map<String, Object>) body.get("user");
+        Map<String, Object> body = requireBody(res);
+        Map<String, Object> userMap = requireMap((Map<String, Object>) body.get("user"));
         List<String> cookies = res.getHeaders().get(HttpHeaders.SET_COOKIE);
         String cookiePair = cookies != null && !cookies.isEmpty() ? cookies.get(0).split(";")[0] : "";
         return new RegisteredActor(
@@ -122,14 +151,13 @@ public abstract class AbstractIntegrationTest {
         );
     }
 
-    @SuppressWarnings("unchecked")
     protected String loginUser(String email, String password) {
-        ResponseEntity<Map> res = client().post()
+        ResponseEntity<Map<String, Object>> res = client().post()
             .uri("/auth/login")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("email", email, "password", password))
             .retrieve()
-            .toEntity(Map.class);
-        return (String) res.getBody().get("accessToken");
+            .toEntity(MAP_TYPE);
+        return (String) requireBody(res).get("accessToken");
     }
 }

@@ -83,9 +83,9 @@ public class SecurityConfig {
                 ))
             )
             .exceptionHandling(ex -> ex
-                .authenticationEntryPoint((req, res, authEx) ->
+                .authenticationEntryPoint((req, res, _) ->
                     writeProblem(res, HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Authentication is required.", req.getRequestURI()))
-                .accessDeniedHandler((req, res, deniedEx) ->
+                .accessDeniedHandler((req, res, _) ->
                     writeProblem(res, HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to perform this action.", req.getRequestURI()))
             )
             .authorizeHttpRequests(auth -> auth

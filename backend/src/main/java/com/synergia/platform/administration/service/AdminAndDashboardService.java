@@ -15,7 +15,6 @@ import com.synergia.platform.common.exception.BadRequestException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
 import com.synergia.platform.common.pagination.PageResponse;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
-import com.synergia.platform.contribution.repository.ContributionRecordRepository;
 import com.synergia.platform.impact.api.SolutionDtos.ContributionResponse;
 import com.synergia.platform.impact.repository.SolutionRepository;
 import com.synergia.platform.impact.service.SolutionService;

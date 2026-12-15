@@ -33,6 +33,7 @@ public class UserInterest {
     public String getInterest() { return interest; }
 
     public static class Key implements Serializable {
+        private static final long serialVersionUID = 1L;
         private UUID userId;
         private String interest;
 

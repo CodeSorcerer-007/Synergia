@@ -11,7 +11,10 @@ public class StorageConfiguration {
     @Bean
     FileStorageAdapter fileStorageAdapter(AppProperties properties) {
         var storage = properties.storage();
-        String mode = storage != null && storage.mode() != null ? storage.mode().trim().toLowerCase() : "disabled";
+        if (storage == null || storage.mode() == null) {
+            return new DisabledFileStorageAdapter();
+        }
+        String mode = storage.mode().trim().toLowerCase();
         return switch (mode) {
             case "local" -> new LocalFileStorageAdapter(Path.of(storage.localRoot()));
             case "r2" -> new S3CompatibleStorageAdapter(storage.r2());

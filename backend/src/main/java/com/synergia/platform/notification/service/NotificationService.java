@@ -165,10 +165,10 @@ public class NotificationService {
 
     public SseEmitter registerEmitter(UUID userId) {
         SseEmitter emitter = new SseEmitter(180_000L);
-        emitters.computeIfAbsent(userId, id -> new CopyOnWriteArrayList<>()).add(emitter);
+        emitters.computeIfAbsent(userId, _ -> new CopyOnWriteArrayList<>()).add(emitter);
         emitter.onCompletion(() -> removeEmitter(userId, emitter));
         emitter.onTimeout(() -> removeEmitter(userId, emitter));
-        emitter.onError(ex -> removeEmitter(userId, emitter));
+        emitter.onError(_ -> removeEmitter(userId, emitter));
         try {
             emitter.send(SseEmitter.event().name("connected").data("ok"));
         } catch (IOException ex) {

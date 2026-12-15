@@ -30,11 +30,11 @@ public class RateLimiterService {
         String composedKey = "rl:" + bucket + ":" + key;
         if (redisTemplate != null) {
             try {
-                Long count = redisTemplate.opsForValue().increment(composedKey);
-                if (count != null && count == 1L) {
+                long count = redisTemplate.opsForValue().increment(composedKey);
+                if (count == 1L) {
                     redisTemplate.expire(composedKey, window);
                 }
-                if (count != null && count > maxAttempts) {
+                if (count > maxAttempts) {
                     throw new RateLimitExceededException("Too many requests. Please wait before trying again.");
                 }
                 return;
@@ -47,7 +47,7 @@ public class RateLimiterService {
 
         long now = System.currentTimeMillis();
         long windowMillis = window.toMillis();
-        WindowCounter counter = localCounters.get(composedKey, k -> new WindowCounter(now));
+        WindowCounter counter = localCounters.get(composedKey, _ -> new WindowCounter(now));
         if (counter == null) {
             return;
         }

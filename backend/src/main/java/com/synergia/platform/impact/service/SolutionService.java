@@ -18,7 +18,6 @@ import com.synergia.platform.impact.domain.ImpactMetric;
 import com.synergia.platform.impact.domain.Solution;
 import com.synergia.platform.impact.repository.ImpactMetricRepository;
 import com.synergia.platform.impact.repository.SolutionRepository;
-import com.synergia.platform.milestone.domain.Milestone;
 import com.synergia.platform.milestone.repository.MilestoneRepository;
 import com.synergia.platform.organization.domain.Organization;
 import com.synergia.platform.organization.repository.OrganizationRepository;
@@ -260,7 +259,7 @@ public class SolutionService {
         );
         List<Solution> list = res.getContent();
         if (list.isEmpty()) {
-            return PageResponse.from(res.map(s -> null));
+            return new PageResponse<>(List.of(), res.getNumber(), res.getSize(), res.getTotalElements(), res.getTotalPages(), res.hasNext(), res.hasPrevious());
         }
         Map<UUID, Challenge> chMap = challengeRepository.findByIdIn(list.stream().map(Solution::getChallengeId).distinct().toList())
             .stream().collect(Collectors.toMap(Challenge::getId, Function.identity()));

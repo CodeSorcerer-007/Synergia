@@ -119,7 +119,7 @@ public class WorkspaceCollaborationService {
     public List<MyWorkspaceSummaryResponse> listMyWorkspaces(UUID userId) {
         List<TeamMember> memberships = teamMemberRepository.findByUserIdAndStatusOrderByJoinedAtDesc(userId, "ACTIVE");
         Map<UUID, String> roleByTeam = memberships.stream()
-            .collect(Collectors.toMap(TeamMember::getTeamId, TeamMember::getRole, (a, b) -> a));
+            .collect(Collectors.toMap(TeamMember::getTeamId, TeamMember::getRole, (a, _) -> a));
 
         Map<UUID, Workspace> wsMap = new LinkedHashMap<>();
         if (!roleByTeam.isEmpty()) {

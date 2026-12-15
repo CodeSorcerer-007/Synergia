@@ -160,7 +160,7 @@ public class OrganizationService {
 
     @Transactional(readOnly = true)
     public List<OrganizationMemberResponse> listMembers(UUID orgId, UUID actorId) {
-        Organization org = organizationRepository.findById(orgId)
+        organizationRepository.findById(orgId)
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found."));
         requireOrgMembership(orgId, actorId);
 

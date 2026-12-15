@@ -16,10 +16,10 @@ class SecurityAndAuthIT extends AbstractIntegrationTest {
     @Test
     void privateEndpointsRequireAuthentication() {
         assertThrows(HttpClientErrorException.Unauthorized.class, () ->
-            client().get().uri("/users/me").retrieve().toBodilessEntity()
+            get("/users/me").toBodilessEntity()
         );
         assertThrows(HttpClientErrorException.Unauthorized.class, () ->
-            client().get().uri("/users/me/dashboard").retrieve().toBodilessEntity()
+            get("/users/me/dashboard").toBodilessEntity()
         );
     }
 
@@ -31,15 +31,18 @@ class SecurityAndAuthIT extends AbstractIntegrationTest {
         assertTrue(actor.refreshCookieHeader().contains("synergia_refresh="));
 
         // 1. Rotate refresh token once -> succeeds and issues new cookie
-        ResponseEntity<Map> refreshed = client().post()
+        ResponseEntity<Map<String, Object>> refreshed = client().post()
             .uri("/auth/refresh")
             .header(HttpHeaders.COOKIE, actor.refreshCookieHeader())
             .retrieve()
-            .toEntity(Map.class);
+            .toEntity(MAP_TYPE);
         assertEquals(200, refreshed.getStatusCode().value());
-        String newAccessToken = (String) refreshed.getBody().get("accessToken");
+        String newAccessToken = (String) requireBody(refreshed).get("accessToken");
         assertNotNull(newAccessToken);
         List<String> newCookies = refreshed.getHeaders().get(HttpHeaders.SET_COOKIE);
+        if (newCookies == null || newCookies.isEmpty()) {
+            throw new AssertionError("Expected Set-Cookie header on refresh.");
+        }
         String newCookiePair = newCookies.get(0).split(";")[0];
         assertNotEquals(actor.refreshCookieHeader(), newCookiePair);
 
@@ -68,7 +71,7 @@ class SecurityAndAuthIT extends AbstractIntegrationTest {
         String singleUseCode = actor.recoveryCodes().get(0);
 
         // Reset password via recovery code
-        ResponseEntity<Map> recovered = client().post()
+        ResponseEntity<Map<String, Object>> recovered = client().post()
             .uri("/auth/recover")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -77,9 +80,9 @@ class SecurityAndAuthIT extends AbstractIntegrationTest {
                 "newPassword", "RecoveredPass999!"
             ))
             .retrieve()
-            .toEntity(Map.class);
+            .toEntity(MAP_TYPE);
         assertEquals(200, recovered.getStatusCode().value());
-        String freshToken = (String) recovered.getBody().get("accessToken");
+        String freshToken = (String) requireBody(recovered).get("accessToken");
 
         // Reusing same code must fail
         assertThrows(HttpClientErrorException.Unauthorized.class, () ->

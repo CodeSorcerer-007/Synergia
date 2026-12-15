@@ -27,15 +27,15 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
         RegisteredActor outsider = registerUser("Random Outsider", "ws-out");
 
         String slug = "ws-lab-" + UUID.randomUUID().toString().substring(0, 8);
-        Map<String, Object> org = authedClient(owner.accessToken()).post()
+        Map<String, Object> org = requireMap(authedClient(owner.accessToken()).post()
             .uri("/organizations")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("name", "WS Lab " + slug, "slug", slug, "description", "Testing workspace security boundaries.", "orgType", "CIVIC", "visibility", "PUBLIC"))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID orgId = UUID.fromString((String) org.get("id"));
 
-        Map<String, Object> ch = authedClient(owner.accessToken()).post()
+        Map<String, Object> ch = requireMap(authedClient(owner.accessToken()).post()
             .uri("/challenges")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.ofEntries(
@@ -58,13 +58,13 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
                 ))
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID challengeId = UUID.fromString((String) ch.get("id"));
         List<Map<String, Object>> criteria = (List<Map<String, Object>>) ch.get("evaluationCriteria");
 
         authedClient(owner.accessToken()).post().uri("/challenges/" + challengeId + "/publish").retrieve().toBodilessEntity();
 
-        Map<String, Object> app = authedClient(builder.accessToken()).post()
+        Map<String, Object> app = requireMap(authedClient(builder.accessToken()).post()
             .uri("/challenges/" + challengeId + "/applications")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -73,22 +73,22 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
                 "availabilityNote", "20 hrs/week"
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
 
-        Map<String, Object> accepted = authedClient(owner.accessToken()).post()
+        Map<String, Object> accepted = requireMap(authedClient(owner.accessToken()).post()
             .uri("/applications/" + app.get("id") + "/accept")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("createTeamName", "Secret Squad"))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID workspaceId = UUID.fromString((String) accepted.get("assignedWorkspaceId"));
 
         // 1. Outsider is strictly blocked from private workspace endpoints (403 Forbidden)
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
-            authedClient(outsider.accessToken()).get().uri("/workspaces/" + workspaceId).retrieve().toBodilessEntity()
+            get(outsider.accessToken(), "/workspaces/" + workspaceId).toBodilessEntity()
         );
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
-            authedClient(outsider.accessToken()).get().uri("/workspaces/" + workspaceId + "/tasks").retrieve().toBodilessEntity()
+            get(outsider.accessToken(), "/workspaces/" + workspaceId + "/tasks").toBodilessEntity()
         );
 
         // 2. Assign evaluator -> can read workspace overview, CANNOT create/modify team tasks
@@ -99,9 +99,9 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             .retrieve()
             .toBodilessEntity();
 
-        ResponseEntity<Map> evalWsRes = authedClient(evaluator.accessToken()).get().uri("/workspaces/" + workspaceId).retrieve().toEntity(Map.class);
+        ResponseEntity<Map<String, Object>> evalWsRes = get(evaluator.accessToken(), "/workspaces/" + workspaceId).toEntity(MAP_TYPE);
         assertEquals(200, evalWsRes.getStatusCode().value());
-        Map<String, Object> maskedTeam = (Map<String, Object>) evalWsRes.getBody().get("team");
+        Map<String, Object> maskedTeam = requireMap((Map<String, Object>) requireBody(evalWsRes).get("team"));
         assertEquals("Blind Evaluation Team", maskedTeam.get("name"));
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
             authedClient(evaluator.accessToken()).post()
@@ -122,12 +122,12 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             public String getFilename() { return "report.pdf"; }
         }, partHeaders));
 
-        Map<String, Object> uploaded = authedClient(builder.accessToken()).post()
+        Map<String, Object> uploaded = requireMap(authedClient(builder.accessToken()).post()
             .uri("/workspaces/" + workspaceId + "/attachments")
             .contentType(MediaType.MULTIPART_FORM_DATA)
             .body(validForm)
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID attId = UUID.fromString((String) uploaded.get("id"));
 
         // Spoofed PNG bytes claiming PDF MIME must be rejected (400 Bad Request)
@@ -148,11 +148,11 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
 
         // Outsider cannot download workspace attachment
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
-            authedClient(outsider.accessToken()).get().uri("/attachments/" + attId + "/download").retrieve().toBodilessEntity()
+            get(outsider.accessToken(), "/attachments/" + attId + "/download").toBodilessEntity()
         );
 
         // 4. Versioned Submission v1 -> Revision Request -> Submission v2 -> Evaluation -> Finalization -> Public Solution
-        Map<String, Object> subV1 = authedClient(builder.accessToken()).post()
+        Map<String, Object> subV1 = requireMap(authedClient(builder.accessToken()).post()
             .uri("/workspaces/" + workspaceId + "/submissions")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -162,7 +162,7 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
                 "items", List.of(Map.of("itemType", "DOCUMENT", "title", "Spec PDF", "attachmentId", attId))
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         assertEquals(1, ((Number) subV1.get("versionNumber")).intValue());
 
         authedClient(owner.accessToken()).post()
@@ -172,7 +172,7 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             .retrieve()
             .toBodilessEntity();
 
-        Map<String, Object> subV2 = authedClient(builder.accessToken()).post()
+        Map<String, Object> subV2 = requireMap(authedClient(builder.accessToken()).post()
             .uri("/workspaces/" + workspaceId + "/submissions")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -183,14 +183,14 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
                 "items", List.of(Map.of("itemType", "PROTOTYPE", "title", "Live Demo", "externalUrl", "https://example.org/demo-v2"))
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         assertEquals(2, ((Number) subV2.get("versionNumber")).intValue());
 
         // Evaluate v2
         List<Map<String, Object>> scoreInputs = criteria.stream()
             .map(c -> Map.<String, Object>of("criterionId", c.get("id"), "score", 9, "comment", "Strong execution."))
             .toList();
-        Map<String, Object> eval = authedClient(evaluator.accessToken()).post()
+        Map<String, Object> eval = requireMap(authedClient(evaluator.accessToken()).post()
             .uri("/submissions/" + subV2.get("id") + "/evaluate")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -200,7 +200,7 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
                 "releaseFeedbackToTeam", true
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         assertEquals(0, new java.math.BigDecimal("90.00").compareTo(new java.math.BigDecimal(eval.get("weightedScore").toString())));
 
         // Finalize v2 & graduate to Public Solution
@@ -211,7 +211,7 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             .retrieve()
             .toBodilessEntity();
 
-        Map<String, Object> solution = authedClient(builder.accessToken()).post()
+        Map<String, Object> solution = requireMap(authedClient(builder.accessToken()).post()
             .uri("/workspaces/" + workspaceId + "/complete-solution")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -229,34 +229,30 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
                 ))
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         assertNotNull(solution.get("id"));
         List<Map<String, Object>> metrics = (List<Map<String, Object>>) solution.get("impactMetrics");
 
-        Map<String, Object> confirmed = authedClient(owner.accessToken()).post()
+        Map<String, Object> confirmed = requireMap(authedClient(owner.accessToken()).post()
             .uri("/solutions/" + solution.get("id") + "/confirm")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("verificationStatus", "PUBLISHER_CONFIRMED", "confirmedMetricIds", List.of(metrics.get(0).get("id"))))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         assertEquals("PUBLISHER_CONFIRMED", confirmed.get("verificationStatus"));
 
         // 5. Public solutions search & verificationStatus filter + challenges sort=popular
-        Map<String, Object> filteredSolutions = client().get()
-            .uri("/solutions?q=Offline&verificationStatus=PUBLISHER_CONFIRMED")
-            .retrieve()
-            .body(Map.class);
+        Map<String, Object> filteredSolutions = requireMap(get("/solutions?q=Offline&verificationStatus=PUBLISHER_CONFIRMED")
+            .body(MAP_TYPE));
         List<Map<String, Object>> matchingSolutions = (List<Map<String, Object>>) filteredSolutions.get("content");
         assertTrue(matchingSolutions.stream().anyMatch(s -> "Offline Queue Engine Solution".equals(s.get("title"))));
 
-        Map<String, Object> nonMatchingStatus = client().get()
-            .uri("/solutions?verificationStatus=PLATFORM_VERIFIED")
-            .retrieve()
-            .body(Map.class);
+        Map<String, Object> nonMatchingStatus = requireMap(get("/solutions?verificationStatus=PLATFORM_VERIFIED")
+            .body(MAP_TYPE));
         List<Map<String, Object>> platformOnly = (List<Map<String, Object>>) nonMatchingStatus.get("content");
         assertTrue(platformOnly.stream().noneMatch(s -> "Offline Queue Engine Solution".equals(s.get("title"))));
 
-        assertEquals(200, client().get().uri("/challenges?status=PUBLISHED&sort=popular").retrieve().toBodilessEntity().getStatusCode().value());
+        assertEquals(200, get("/challenges?status=PUBLISHED&sort=popular").toBodilessEntity().getStatusCode().value());
 
         // 6. Contribution dispute BOLA protection
         UUID contributionId = jdbcTemplate.queryForObject(
@@ -272,21 +268,21 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
                 .retrieve()
                 .toBodilessEntity()
         );
-        Map<String, Object> disputed = authedClient(builder.accessToken()).post()
+        Map<String, Object> disputed = requireMap(authedClient(builder.accessToken()).post()
             .uri("/contributions/" + contributionId + "/dispute")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("reason", "Clarifying commit scope before verification."))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         assertEquals("DISPUTED", disputed.get("verificationStatus"));
 
         // 7. Team single-membership invariant enforced on joinByInviteCode
-        Map<String, Object> secondTeam = authedClient(owner.accessToken()).post()
+        Map<String, Object> secondTeam = requireMap(authedClient(owner.accessToken()).post()
             .uri("/teams")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("challengeId", challengeId, "name", "Second Squad " + slug))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         String secondInviteCode = (String) secondTeam.get("inviteCode");
         assertThrows(HttpClientErrorException.Conflict.class, () ->
             authedClient(builder.accessToken()).post()

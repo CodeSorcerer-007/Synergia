@@ -7,7 +7,6 @@ import com.synergia.platform.challenge.repository.ChallengeRequiredSkillReposito
 import com.synergia.platform.team.api.TeamDtos.BuilderRecommendationResponse;
 import com.synergia.platform.team.api.TeamDtos.ChallengeRecommendationResponse;
 import com.synergia.platform.user.domain.User;
-import com.synergia.platform.user.domain.UserInterest;
 import com.synergia.platform.user.domain.UserProfile;
 import com.synergia.platform.user.domain.UserSkill;
 import com.synergia.platform.user.repository.UserInterestRepository;

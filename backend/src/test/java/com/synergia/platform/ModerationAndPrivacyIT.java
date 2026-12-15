@@ -13,7 +13,6 @@ import org.springframework.web.client.HttpClientErrorException;
 class ModerationAndPrivacyIT extends AbstractIntegrationTest {
 
     @Test
-    @SuppressWarnings("unchecked")
     void moderationWorkflowProtectsConfidentialReporterAndRestrictsAdminEndpoints() {
         RegisteredActor owner = registerUser("Org Lead", "mod-own");
         RegisteredActor reporter = registerUser("Confidential Reporter", "mod-rep");
@@ -26,14 +25,14 @@ class ModerationAndPrivacyIT extends AbstractIntegrationTest {
         String adminToken = loginUser(admin.email(), "TestPassword123!");
 
         String orgSlug = "mod-org-" + UUID.randomUUID().toString().substring(0, 8);
-        Map<String, Object> org = authedClient(owner.accessToken()).post()
+        Map<String, Object> org = requireMap(authedClient(owner.accessToken()).post()
             .uri("/organizations")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("name", "Mod Org " + orgSlug, "slug", orgSlug, "description", "Testing moderation controls.", "orgType", "COMMUNITY", "visibility", "PUBLIC"))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
 
-        Map<String, Object> ch = authedClient(owner.accessToken()).post()
+        Map<String, Object> ch = requireMap(authedClient(owner.accessToken()).post()
             .uri("/challenges")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.ofEntries(
@@ -53,17 +52,17 @@ class ModerationAndPrivacyIT extends AbstractIntegrationTest {
                 Map.entry("evaluationCriteria", List.of(Map.of("name", "Clarity", "description", "Clear problem", "maxScore", 10, "weightPercent", 100)))
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID chId = UUID.fromString((String) ch.get("id"));
         authedClient(owner.accessToken()).post().uri("/challenges/" + chId + "/publish").retrieve().toBodilessEntity();
 
         // Submit confidential safety report as regular user
-        Map<String, Object> receipt = authedClient(reporter.accessToken()).post()
+        Map<String, Object> receipt = requireMap(authedClient(reporter.accessToken()).post()
             .uri("/challenges/" + chId + "/report")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("reason", "Unverified external link claim", "details", "Challenge body references unverified external prize claim."))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID reportId = UUID.fromString((String) receipt.get("reportId"));
 
         RegisteredActor outsider = registerUser("Unrelated Outsider", "mod-out");
@@ -76,35 +75,35 @@ class ModerationAndPrivacyIT extends AbstractIntegrationTest {
                 .toBodilessEntity()
         );
 
-        Map<String, Object> appealRes = authedClient(owner.accessToken()).post()
+        Map<String, Object> appealRes = requireMap(authedClient(owner.accessToken()).post()
             .uri("/reports/" + reportId + "/appeal")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("appealNote", "Challenge documentation includes official rubric link."))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         assertEquals(Boolean.TRUE, appealRes.get("appealed"));
 
         // Non-moderator cannot access admin moderation endpoints
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
-            authedClient(owner.accessToken()).get().uri("/admin/moderation/reports").retrieve().toBodilessEntity()
+            get(owner.accessToken(), "/admin/moderation/reports").toBodilessEntity()
         );
 
         // Moderator can read reports (including APPEALED status) and resolve, but cannot access PLATFORM_ADMIN-only /admin/users
-        assertEquals(200, authedClient(modToken).get().uri("/admin/moderation/reports?status=APPEALED").retrieve().toBodilessEntity().getStatusCode().value());
+        assertEquals(200, get(modToken, "/admin/moderation/reports?status=APPEALED").toBodilessEntity().getStatusCode().value());
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
-            authedClient(modToken).get().uri("/admin/users").retrieve().toBodilessEntity()
+            get(modToken, "/admin/users").toBodilessEntity()
         );
 
-        Map<String, Object> resolved = authedClient(modToken).post()
+        Map<String, Object> resolved = requireMap(authedClient(modToken).post()
             .uri("/admin/moderation/reports/" + reportId + "/resolve")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("action", "REQUEST_CHANGES", "resolutionNotes", "Clarify deliverables description before further promotion."))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         assertEquals("RESOLVED", resolved.get("status"));
 
         // Platform admin can list users & verify organizations
-        Map<String, Object> usersPage = authedClient(adminToken).get().uri("/admin/users").retrieve().body(Map.class);
+        Map<String, Object> usersPage = requireMap(get(adminToken, "/admin/users").body(MAP_TYPE));
         assertTrue(((List<?>) usersPage.get("content")).size() >= 4);
 
         // Restricting an account immediately revokes active refresh sessions
@@ -125,10 +124,8 @@ class ModerationAndPrivacyIT extends AbstractIntegrationTest {
         );
 
         // Notifications unreadOnly filter returns 200 cleanly
-        Map<String, Object> notifFeed = authedClient(owner.accessToken()).get()
-            .uri("/notifications?unreadOnly=true&size=10")
-            .retrieve()
-            .body(Map.class);
+        Map<String, Object> notifFeed = requireMap(get(owner.accessToken(), "/notifications?unreadOnly=true&size=10")
+            .body(MAP_TYPE));
         assertNotNull(notifFeed.get("notifications"));
     }
 }

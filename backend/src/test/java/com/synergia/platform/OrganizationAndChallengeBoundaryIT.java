@@ -12,7 +12,6 @@ import org.springframework.web.client.HttpClientErrorException;
 class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
 
     @Test
-    @SuppressWarnings("unchecked")
     void orgRolesChallengeCreationDuplicateApplicationAndAcceptanceTransactionWork() {
         RegisteredActor owner = registerUser("Org Owner", "org-own");
         RegisteredActor member = registerUser("Org Member", "org-mem");
@@ -20,7 +19,7 @@ class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
 
         // 1. Create Organization
         String orgSlug = "org-" + UUID.randomUUID().toString().substring(0, 8);
-        Map<String, Object> org = authedClient(owner.accessToken()).post()
+        Map<String, Object> org = requireMap(authedClient(owner.accessToken()).post()
             .uri("/organizations")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -31,16 +30,16 @@ class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
                 "visibility", "PUBLIC"
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID orgId = UUID.fromString((String) org.get("id"));
 
         // 2. Invite member as MEMBER and accept
-        Map<String, Object> invite = authedClient(owner.accessToken()).post()
+        Map<String, Object> invite = requireMap(authedClient(owner.accessToken()).post()
             .uri("/organizations/" + orgId + "/invitations")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("identifier", member.email(), "role", "MEMBER"))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID invId = UUID.fromString((String) invite.get("invitationId"));
         authedClient(member.accessToken()).post()
             .uri("/organization-invitations/" + invId + "/accept")
@@ -59,14 +58,12 @@ class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
 
         // Last owner cannot remove self
         assertThrows(HttpClientErrorException.BadRequest.class, () ->
-            authedClient(owner.accessToken()).delete()
-                .uri("/organizations/" + orgId + "/members/" + owner.userId())
-                .retrieve()
+            delete(owner.accessToken(), "/organizations/" + orgId + "/members/" + owner.userId())
                 .toBodilessEntity()
         );
 
         // 3. Create & Publish Challenge
-        Map<String, Object> challenge = authedClient(owner.accessToken()).post()
+        Map<String, Object> challenge = requireMap(authedClient(owner.accessToken()).post()
             .uri("/challenges")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.ofEntries(
@@ -89,7 +86,7 @@ class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
                 ))
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID challengeId = UUID.fromString((String) challenge.get("id"));
         assertEquals("DRAFT", challenge.get("status"));
 
@@ -99,7 +96,7 @@ class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
             .toBodilessEntity();
 
         // 4. Submit Application & verify duplicate blocked (409 Conflict)
-        Map<String, Object> app = authedClient(builder.accessToken()).post()
+        Map<String, Object> app = requireMap(authedClient(builder.accessToken()).post()
             .uri("/challenges/" + challengeId + "/applications")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of(
@@ -108,7 +105,7 @@ class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
                 "availabilityNote", "15 hrs/week"
             ))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
         UUID appId = UUID.fromString((String) app.get("id"));
 
         assertThrows(HttpClientErrorException.Conflict.class, () ->
@@ -144,12 +141,12 @@ class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
             .retrieve()
             .toBodilessEntity();
 
-        Map<String, Object> accepted = authedClient(owner.accessToken()).post()
+        Map<String, Object> accepted = requireMap(authedClient(owner.accessToken()).post()
             .uri("/applications/" + appId + "/accept")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("note", "Welcome aboard!", "createTeamName", "Sync Pioneers"))
             .retrieve()
-            .body(Map.class);
+            .body(MAP_TYPE));
 
         assertEquals("ACCEPTED", accepted.get("status"));
         assertNotNull(accepted.get("assignedWorkspaceId"));

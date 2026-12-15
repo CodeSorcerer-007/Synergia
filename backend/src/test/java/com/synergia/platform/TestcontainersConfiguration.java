@@ -19,8 +19,10 @@ public class TestcontainersConfiguration {
     @Bean
     @ServiceConnection(name = "redis")
     GenericContainer<?> valkeyContainer() {
-        return new GenericContainer<>(
+        GenericContainer<?> container = new GenericContainer<>(
             DockerImageName.parse("valkey/valkey:8-alpine").asCompatibleSubstituteFor("redis")
-        ).withExposedPorts(6379);
+        );
+        container.addExposedPort(6379);
+        return container;
     }
 }

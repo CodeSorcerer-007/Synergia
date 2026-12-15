@@ -3,6 +3,7 @@ package com.synergia.platform.common.exception;
 import com.synergia.platform.common.config.CorrelationIdFilter;
 import java.net.URI;
 import java.util.List;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -43,10 +44,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
-        MethodArgumentNotValidException ex,
-        HttpHeaders headers,
-        HttpStatusCode status,
-        WebRequest request
+        @NonNull MethodArgumentNotValidException ex,
+        @NonNull HttpHeaders headers,
+        @NonNull HttpStatusCode status,
+        @NonNull WebRequest request
     ) {
         List<FieldErrorDetail> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
             .map(this::toFieldErrorDetail)
@@ -62,10 +63,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override
     protected ResponseEntity<Object> handleHandlerMethodValidationException(
-        HandlerMethodValidationException ex,
-        HttpHeaders headers,
-        HttpStatusCode status,
-        WebRequest request
+        @NonNull HandlerMethodValidationException ex,
+        @NonNull HttpHeaders headers,
+        @NonNull HttpStatusCode status,
+        @NonNull WebRequest request
     ) {
         List<FieldErrorDetail> fieldErrors = ex.getParameterValidationResults().stream()
             .flatMap(r -> r.getResolvableErrors().stream()
@@ -87,10 +88,10 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     @Override
     protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
-        MaxUploadSizeExceededException ex,
-        HttpHeaders headers,
-        HttpStatusCode status,
-        WebRequest request
+        @NonNull MaxUploadSizeExceededException ex,
+        @NonNull HttpHeaders headers,
+        @NonNull HttpStatusCode status,
+        @NonNull WebRequest request
     ) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(
             HttpStatus.CONTENT_TOO_LARGE,

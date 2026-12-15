@@ -45,6 +45,7 @@ public class NotificationPreference {
     public void setEmailEnabled(boolean emailEnabled) { this.emailEnabled = emailEnabled; }
 
     public static class Key implements Serializable {
+        private static final long serialVersionUID = 1L;
         private UUID userId;
         private String category;
 

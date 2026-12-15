@@ -72,6 +72,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -199,7 +200,7 @@ public class DevSeedInitializer implements ApplicationRunner {
 
     @Override
     @Transactional
-    public void run(ApplicationArguments args) {
+    public void run(@NonNull ApplicationArguments args) {
         if (userRepository.count() > 0) {
             return;
         }
@@ -217,7 +218,7 @@ public class DevSeedInitializer implements ApplicationRunner {
             List.of("Architecture", "Security"), List.of("software-systems", "public-services"),
             List.of(skills.get("java"), skills.get("postgresql"), skills.get("security-appsec")));
 
-        User mod = saveUser("mod@synergia.local", "MODERATOR", "trust-moderator", "David Chen",
+        saveUser("mod@synergia.local", "MODERATOR", "trust-moderator", "David Chen",
             "Trust, Safety & Challenge Quality Reviewer", "AVAILABLE", 25, "SENIOR", hash,
             List.of("Review", "Research"), List.of("accessibility", "public-services"),
             List.of(skills.get("accessibility-wcag"), skills.get("ux-research"), skills.get("technical-writing")));
@@ -336,7 +337,7 @@ public class DevSeedInitializer implements ApplicationRunner {
             37
         );
 
-        Challenge ch3 = saveChallenge(
+        saveChallenge(
             eduOrg.getId(), orgLead3.getId(), cats.get("accessibility"),
             "screen-reader-chemistry-diagram-navigator",
             "Keyboard & Screen-Reader Chemistry Equation Explorer",
@@ -354,7 +355,7 @@ public class DevSeedInitializer implements ApplicationRunner {
             33
         );
 
-        Challenge ch4 = saveChallenge(
+        saveChallenge(
             verdantOrg.getId(), orgLead2.getId(), cats.get("sustainability"),
             "urban-canopy-heat-island-audit",
             "Neighborhood Heat-Island & Shade Equity Audit Pipeline",
@@ -372,7 +373,7 @@ public class DevSeedInitializer implements ApplicationRunner {
             29
         );
 
-        Challenge ch5 = saveChallenge(
+        saveChallenge(
             civicOrg.getId(), orgLead1.getId(), cats.get("software-systems"),
             "municipal-permit-queue-bottleneck-analyzer",
             "Open Municipal Permit Bottleneck & SLA Diagnostics",
@@ -390,7 +391,7 @@ public class DevSeedInitializer implements ApplicationRunner {
             24
         );
 
-        Challenge ch6 = saveChallenge(
+        saveChallenge(
             eduOrg.getId(), orgLead3.getId(), cats.get("education"),
             "bilingual-vocational-lab-checklists",
             "Bilingual Offline Trade-School Lab Assessment Kit",

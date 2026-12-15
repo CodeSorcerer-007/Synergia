@@ -5,6 +5,7 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -27,7 +28,7 @@ public class WsTicketService {
         if (ticket == null || ticket.isBlank()) {
             return Optional.empty();
         }
-        TicketPayload payload = tickets.asMap().remove(ticket);
+        @Nullable TicketPayload payload = tickets.asMap().remove(ticket);
         return Optional.ofNullable(payload);
     }
 }

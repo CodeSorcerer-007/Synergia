@@ -10,13 +10,12 @@ class SynergiaPlatformApplicationTests extends AbstractIntegrationTest {
 
     @Test
     void contextLoadsAndCapabilitiesExposeZeroCostDefaults() {
-        ResponseEntity<Map> res = client().get()
-            .uri("/system/capabilities")
-            .retrieve()
-            .toEntity(Map.class);
+        ResponseEntity<Map<String, Object>> res = get("/system/capabilities")
+            .toEntity(MAP_TYPE);
         assertEquals(200, res.getStatusCode().value());
-        assertEquals("local", res.getBody().get("storageProvider"));
-        assertEquals(Boolean.TRUE, res.getBody().get("uploadsEnabled"));
-        assertEquals(Boolean.FALSE, res.getBody().get("paymentsEnabled"));
+        Map<String, Object> body = requireBody(res);
+        assertEquals("local", body.get("storageProvider"));
+        assertEquals(Boolean.TRUE, body.get("uploadsEnabled"));
+        assertEquals(Boolean.FALSE, body.get("paymentsEnabled"));
     }
 }

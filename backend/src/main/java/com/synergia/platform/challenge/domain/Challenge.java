@@ -1,6 +1,5 @@
 package com.synergia.platform.challenge.domain;
 
-import com.synergia.platform.challenge.domain.ChallengeCategory;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;

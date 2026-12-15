@@ -1,6 +1,7 @@
 package com.synergia.platform.common.config;
 
 import java.nio.charset.StandardCharsets;
+import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
@@ -21,7 +22,7 @@ public class ConfigurationValidator implements ApplicationRunner {
     }
 
     @Override
-    public void run(ApplicationArguments args) {
+    public void run(@NonNull ApplicationArguments args) {
         boolean isDev = environment.matchesProfiles("dev");
         String secret = properties.jwt() != null ? properties.jwt().secret() : null;
         if (secret == null || secret.isBlank() || secret.getBytes(StandardCharsets.UTF_8).length < 32) {

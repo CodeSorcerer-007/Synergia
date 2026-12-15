@@ -20,7 +20,6 @@ import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.common.validation.UrlValidator;
 import com.synergia.platform.notification.service.NotificationService;
 import com.synergia.platform.team.domain.Team;
-import com.synergia.platform.team.domain.TeamMember;
 import com.synergia.platform.team.repository.TeamMemberRepository;
 import com.synergia.platform.team.repository.TeamRepository;
 import com.synergia.platform.team.service.TeamService;

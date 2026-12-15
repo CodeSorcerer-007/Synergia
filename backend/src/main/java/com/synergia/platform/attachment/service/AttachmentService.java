@@ -171,7 +171,8 @@ public class AttachmentService {
             throw new BadRequestException("UNSUPPORTED_FILE_TYPE", "File extension '." + ext + "' is not permitted.");
         }
 
-        String mime = file.getContentType() != null ? file.getContentType().toLowerCase(Locale.ROOT) : "application/octet-stream";
+        String contentType = file.getContentType();
+        String mime = contentType != null ? contentType.toLowerCase(Locale.ROOT) : "application/octet-stream";
         if (!ALLOWED_MIME_TYPES.contains(mime)) {
             throw new BadRequestException("UNSUPPORTED_MIME_TYPE", "File MIME type '" + mime + "' is not permitted.");
         }

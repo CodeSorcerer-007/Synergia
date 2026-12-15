@@ -384,7 +384,7 @@ public class TeamService {
 
     @Transactional(readOnly = true)
     public List<TeamInvitationResponse> listPendingTeamInvitations(UUID userId) {
-        User user = userRepository.findById(userId)
+        userRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException("User not found."));
         List<Invitation> invs = invitationRepository.findByInviteeUserIdAndStatusOrderByCreatedAtDesc(userId, "PENDING");
         return invs.stream()

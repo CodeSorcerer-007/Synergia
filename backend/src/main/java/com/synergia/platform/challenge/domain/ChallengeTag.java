@@ -33,6 +33,7 @@ public class ChallengeTag {
     public String getTag() { return tag; }
 
     public static class Key implements Serializable {
+        private static final long serialVersionUID = 1L;
         private UUID challengeId;
         private String tag;
 
