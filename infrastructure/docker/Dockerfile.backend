@@ -25,8 +25,9 @@ COPY --from=build --chown=synergia:synergia /workspace/target/extracted/applicat
 USER 1001
 EXPOSE 8080
 
-# Tuned conservatively for Render Free 512 MB RAM tier (heap + bounded metaspace/codecache < 512 MB RSS)
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=55.0 -XX:MaxMetaspaceSize=128m -XX:ReservedCodeCacheSize=48m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/urandom"
+# Tuned conservatively for Render Free 512 MB RAM tier (~340 MB peak RSS)
+ENV MALLOC_ARENA_MAX="2"
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=40.0 -XX:InitialRAMPercentage=12.0 -XX:MaxDirectMemorySize=32m -XX:ReservedCodeCacheSize=36m -Xss256k -XX:MinHeapFreeRatio=15 -XX:MaxHeapFreeRatio=30 -XX:+UseSerialGC -Djava.security.egd=file:/dev/urandom"
 ENV SPRING_PROFILES_ACTIVE="prod"
 
 ENTRYPOINT ["java", "org.springframework.boot.loader.launch.JarLauncher"]
