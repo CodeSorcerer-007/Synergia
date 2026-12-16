@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { PageSkeleton } from '@/components/feedback/Feedback';
+import { usePageMeta } from '@/lib/seo';
 import { LandingPage } from '@/pages/LandingPage';
 
 function lazyNamed(loader, exportName) {
@@ -15,6 +16,7 @@ const ForOrganizationsPage = lazyNamed(
 );
 const TrustAndSafetyPage = lazyNamed(() => import('@/pages/StaticInfoPages'), 'TrustAndSafetyPage');
 const LegalPage = lazyNamed(() => import('@/pages/StaticInfoPages'), 'LegalPage');
+const NotFoundPage = lazyNamed(() => import('@/pages/StaticInfoPages'), 'NotFoundPage');
 const LoginPage = lazyNamed(() => import('@/pages/AuthPages'), 'LoginPage');
 const RegisterPage = lazyNamed(() => import('@/pages/AuthPages'), 'RegisterPage');
 const RecoverPage = lazyNamed(() => import('@/pages/AuthPages'), 'RecoverPage');
@@ -89,6 +91,116 @@ function ProtectedRoute({ children, roles }) {
   return children;
 }
 
+const ROUTE_META = {
+  '/': {
+    title: null,
+    description:
+      'SYNERGIA connects organizations facing real engineering, civic, climate, healthcare, and education challenges with multidisciplinary teams who collaborate in structured workspaces and publish verified outcomes.',
+  },
+  '/challenges': {
+    title: 'Challenge Directory',
+    description:
+      'Browse open civic, climate, healthcare, accessibility, and education problem briefs with upfront scoring rules.',
+  },
+  '/solutions': {
+    title: 'Public Impact Registry',
+    description:
+      'Explore completed solutions with transparent validation methods, baselines, and verification tiers.',
+  },
+  '/how-it-works': {
+    title: 'How It Works',
+    description:
+      'Learn how organizations and builders move from a clear problem brief to a private workspace and verified case study.',
+  },
+  '/for-organizations': {
+    title: 'For Organizations',
+    description:
+      'Publish structured problem briefs, review applicants side by side, and verify completed team work.',
+  },
+  '/trust-and-safety': {
+    title: 'Trust, Safety & Verification Policy',
+    description:
+      'Understand SYNERGIA verification tiers, workspace privacy protections, confidential reporting, and off-platform grant rules.',
+  },
+  '/privacy': {
+    title: 'Privacy Notice',
+    description:
+      'How SYNERGIA protects member data, profile visibility controls, and full account export rights.',
+  },
+  '/terms': {
+    title: 'Terms of Participation',
+    description:
+      'Participation guidelines, attribution integrity, and off-platform grant disclosures on SYNERGIA.',
+  },
+  '/login': {
+    title: 'Sign In',
+    description: 'Sign in to your SYNERGIA account to manage applications, workspaces, and teams.',
+  },
+  '/register': {
+    title: 'Join SYNERGIA',
+    description:
+      'Create a free account to join challenge teams or publish briefs for your organization.',
+  },
+  '/recover': {
+    title: 'Recover Account',
+    description: 'Reset your SYNERGIA password using one of your saved recovery codes.',
+  },
+  '/verify-email': {
+    title: 'Verify Email',
+    description: 'Confirm your SYNERGIA account email address.',
+  },
+  '/dashboard': {
+    title: 'Builder Dashboard',
+    description: 'Track your matched challenges, active applications, and team tasks.',
+  },
+  '/applications': {
+    title: 'My Applications',
+    description: 'Review challenge application statuses, clarifications, and team invitations.',
+  },
+  '/workspaces': {
+    title: 'Team Workspaces',
+    description: 'Access your private team workspaces, tasks, files, and evaluations.',
+  },
+  '/notifications': {
+    title: 'Notifications',
+    description: 'View updates from your teams, applications, and review cycles.',
+  },
+  '/settings/profile': {
+    title: 'Profile Settings',
+    description: 'Update your skills, availability, matching preferences, and public profile.',
+  },
+  '/settings/account': {
+    title: 'Account & Security Settings',
+    description: 'Manage password, recovery codes, data exports, and account controls.',
+  },
+  '/organizations/new': {
+    title: 'Create Organization',
+    description: 'Set up an organization console to publish challenges and collaborate with teams.',
+  },
+  '/admin': {
+    title: 'Moderation Console',
+    description: 'Review pending challenges, confidential reports, and platform governance.',
+  },
+};
+
+function resolveRouteMeta(pathname) {
+  if (ROUTE_META[pathname]) return ROUTE_META[pathname];
+  if (pathname.startsWith('/challenges/')) return { title: 'Challenge Brief' };
+  if (pathname.startsWith('/solutions/')) return { title: 'Solution Case Study' };
+  if (pathname.startsWith('/organizations/')) return { title: 'Organization Profile' };
+  if (pathname.startsWith('/builders/')) return { title: 'Builder Profile' };
+  if (pathname.startsWith('/workspaces/')) return { title: 'Team Workspace' };
+  if (pathname.startsWith('/org/')) return { title: 'Organization Console' };
+  return { title: 'Page Not Found' };
+}
+
+function RouteMetaSync() {
+  const { pathname } = useLocation();
+  const meta = resolveRouteMeta(pathname);
+  usePageMeta({ title: meta.title, description: meta.description, path: pathname });
+  return null;
+}
+
 export function AppRouter() {
   return (
     <Suspense
@@ -98,6 +210,7 @@ export function AppRouter() {
         </div>
       }
     >
+      <RouteMetaSync />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/how-it-works" element={<HowItWorksPage />} />
@@ -225,7 +338,7 @@ export function AppRouter() {
           }
         />
 
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
     </Suspense>
   );

@@ -340,6 +340,6 @@ class SecurityAndWorkflowUnitTest {
         var demoAccounts = demoController.demoAccounts();
         assertEquals(DevSeedInitializer.DEV_PASSWORD, demoAccounts.password());
         assertEquals(5, demoAccounts.accounts().size());
-        assertTrue(demoAccounts.accounts().stream().anyMatch(a -> "civic@synergia.local".equals(a.email()) && a.label().contains("Metro Housing")));
+        assertTrue(demoAccounts.accounts().stream().anyMatch(a -> "civic@synergia.local".equals(a.email()) && a.label().contains("Kerala Relief")));
     }
 }

@@ -25,7 +25,8 @@ import {
   useToast,
 } from '@/components/feedback/Feedback';
 import { cn } from '@/lib/utils';
-import { formatDate, humanizeToken } from '@/lib/formatters';
+import { formatDate, formatMetricValue, humanizeToken } from '@/lib/formatters';
+import { usePageMeta } from '@/lib/seo';
 
 const VERIFICATION_FILTER_OPTIONS = [
   { key: '', label: 'ALL PROVENANCE' },
@@ -275,7 +276,7 @@ export function SolutionsPage() {
                               {m.metricName}
                             </span>
                             <span className="font-mono font-semibold text-[var(--text-primary)] tnum">
-                              {m.metricValue} {m.unit}
+                              {formatMetricValue(m.metricValue, m.unit)}
                             </span>
                           </div>
                           {m.baselineValue ? (
@@ -353,6 +354,12 @@ export function SolutionDetailPage() {
     },
   });
 
+  const sol = solQuery.data;
+  usePageMeta({
+    title: sol?.title || 'Solution Case Study',
+    description: sol?.outcomeSummary,
+  });
+
   if (solQuery.isLoading) {
     return (
       <div className="synergia-container py-10">
@@ -372,8 +379,6 @@ export function SolutionDetailPage() {
       </div>
     );
   }
-
-  const sol = solQuery.data;
 
   return (
     <div className="synergia-container py-10 space-y-8">
@@ -540,8 +545,14 @@ export function SolutionDetailPage() {
                       <VerificationBadge status={m.verificationStatus} showIcon={false} />
                     </div>
                     <p className="font-mono text-xl font-semibold text-[var(--accent)] tnum">
-                      {m.metricValue}{' '}
-                      <span className="text-xs font-normal text-[var(--text-muted)]">{m.unit}</span>
+                      {String(m.metricValue ?? '').replace(/\+-/g, '±')}
+                      {m.unit ? (
+                        <span className="text-xs font-normal text-[var(--text-muted)]">
+                          {String(m.unit).trim().startsWith('%')
+                            ? m.unit.trim()
+                            : ` ${m.unit.trim()}`}
+                        </span>
+                      ) : null}
                     </p>
                     {m.baselineValue ? (
                       <p className="text-xs text-[var(--text-muted)]">

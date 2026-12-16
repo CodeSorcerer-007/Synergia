@@ -19,8 +19,8 @@ export function ChallengeCard({ challenge }) {
   return (
     <Card variant="interactive" className="group flex h-full flex-col justify-between p-5">
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 min-h-[22px]">
             <Badge variant={statusToBadgeVariant(challenge.status)}>
               {humanizeToken(challenge.status)}
             </Badge>
@@ -31,9 +31,9 @@ export function ChallengeCard({ challenge }) {
               </Badge>
             ) : null}
           </div>
-          <span className="text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--text-muted)]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.04em] text-[var(--text-muted)] truncate">
             {challenge.categoryName}
-          </span>
+          </p>
         </div>
 
         <div className="space-y-1.5">

@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/overlay';
 import { ErrorState, InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
 import { formatDate, formatMoneyMinor, humanizeToken } from '@/lib/formatters';
+import { usePageMeta } from '@/lib/seo';
 
 export function ChallengeDetailPage() {
   const { idOrSlug } = useParams();
@@ -55,6 +56,10 @@ export function ChallengeDetailPage() {
   });
 
   const challenge = challengeQuery.data;
+  usePageMeta({
+    title: challenge?.title || 'Challenge Brief',
+    description: challenge?.summary,
+  });
 
   const myTeamsQuery = useQuery({
     queryKey: ['teams', 'mine', 'for-apply'],

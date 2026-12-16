@@ -86,6 +86,64 @@ public class PlatformCatalogSeedSupport {
 
     private static final Logger log = LoggerFactory.getLogger(PlatformCatalogSeedSupport.class);
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final Map<String, String> FIELD_CONTEXT_BY_SLUG = Map.ofEntries(
+        Map.entry(
+            "monsoon-relief-shelter-intake-roster",
+            "District school relief camps typically operate on shared 10-inch Android tablets rotated across 8-hour volunteer shifts during monsoon outages."
+        ),
+        Map.entry(
+            "lorawan-storm-drain-silt-probe",
+            "Check-dam silt builds rapidly during first monsoon runoff; village water committees inspect upstream chambers weekly using hand tools."
+        ),
+        Map.entry(
+            "keyboard-chemistry-diagram-navigator",
+            "NCERT Class 11-12 Chemistry assessments commonly rely on raster images of reaction mechanisms that screen readers cannot traverse element by element."
+        ),
+        Map.entry(
+            "bus-stop-shade-heat-exposure-map",
+            "Ward transit audits combine municipal tree-canopy inventories with peak afternoon commuter waiting times along exposed arterial bus corridors."
+        ),
+        Map.entry(
+            "coastal-building-plan-sla-analyzer",
+            "Single-window municipal permit desks across coastal districts juggle CRZ setbacks, storm-drainage NOCs, and fire-safety clearances on shared tracking sheets."
+        ),
+        Map.entry(
+            "bilingual-trade-shop-signoff-sheets",
+            "Evening ITI cohorts rotate between English and regional-language shop bays where floor Wi-Fi is unavailable."
+        ),
+        Map.entry(
+            "clinic-interpreter-shift-matrix",
+            "Neighborhood mohalla clinics rely on part-time language volunteers across morning and evening OPD blocks without centralized HR software."
+        ),
+        Map.entry(
+            "library-daisy-audiobook-repair-tracker",
+            "Public talking-book lending benches circulate tactile MP3 and DAISY players across elderly patrons with limited spare-parts tracking."
+        ),
+        Map.entry(
+            "village-milk-cooler-defrost-logger",
+            "Primary dairy co-op collection centres experience frequent rural voltage dips and unattended overnight compressor trips."
+        ),
+        Map.entry(
+            "ward-nala-photo-exif-stripper",
+            "Pre-monsoon drain cleanups involve field volunteers photographing choked culverts on personal smartphones."
+        ),
+        Map.entry(
+            "physics-usb-oscilloscope-csv-cleaner",
+            "Undergraduate teaching labs often run 15-20 low-cost USB scopes on shared offline lab PCs with inconsistent CSV encodings."
+        ),
+        Map.entry(
+            "storefront-ramp-door-clearance-registry",
+            "Commuters using wheelchairs or walkers frequently lack exact centimetre step and entrance-width data before visiting neighborhood shops."
+        ),
+        Map.entry(
+            "depot-ev-van-charger-load-balancer",
+            "Municipal feeder depots face steep DISCOM Time-of-Day peak surcharges when utility vans plug in simultaneously at shift handover."
+        ),
+        Map.entry(
+            "scanned-invoice-high-contrast-table-reader",
+            "Gram panchayat and small NGO treasurers frequently receive thermal or flatbed-scanned vendor bills containing sensitive bank and tax identifiers."
+        )
+    );
 
     private final UserRepository userRepository;
     private final UserProfileRepository profileRepository;
@@ -223,7 +281,7 @@ public class PlatformCatalogSeedSupport {
                 "admin@synergia.local", "PLATFORM_ADMIN", "platform-admin", "Kavita Deshpande",
                 "Platform operations and security oversight lead",
                 "Managed urban local body e-Governance migrations in Karnataka before stepping into governance review.",
-                "Bengaluru, KA", "Asia/Kolkata", "GitHub Notes", "https://github.com/synergia-demo/ops",
+                "Bengaluru, KA", "Asia/Kolkata", null, null,
                 "AVAILABLE", 20, "PRINCIPAL", hash,
                 List.of("Architecture", "Security"), List.of("software-systems", "public-services"),
                 List.of(
@@ -236,7 +294,7 @@ public class PlatformCatalogSeedSupport {
                 "mod@synergia.local", "MODERATOR", "trust-reviewer", "Rohan Kulkarni",
                 "Community standards and brief clarity reviewer",
                 "Former civic procurement reviewer checking challenge rubrics, DPDP data clauses, and safety reports.",
-                "Pune, MH", "Asia/Kolkata", "Review Notes", "https://rohan-kulkarni.notes.invalid",
+                "Pune, MH", "Asia/Kolkata", null, null,
                 "AVAILABLE", 25, "SENIOR", hash,
                 List.of("Review", "Research"), List.of("accessibility", "public-services"),
                 List.of(
@@ -248,11 +306,11 @@ public class PlatformCatalogSeedSupport {
         }
 
         User orgLeadHousing = saveUser(
-            emailFor(interactiveDevMode, "civic@synergia.local", "housing-ops"), "USER",
-            "rachel-morales", "Meera Nair",
+            emailFor(interactiveDevMode, "civic@synergia.local", "relief-ops"), "USER",
+            "meera-nair", "Meera Nair",
             "Disaster preparedness coordinator for coastal flood relief camps",
             "Twelve years coordinating monsoon school shelter camps, relief ration stock, and volunteer intake desks.",
-            "Kochi, KL", "Asia/Kolkata", "Relief Cell", "https://keralarelief.example.in",
+            "Kochi, KL", "Asia/Kolkata", null, null,
             "AVAILABLE", 15, "SENIOR", hash,
             List.of("Product Lead", "Evaluator"), List.of("software-systems", "public-services"),
             List.of(
@@ -264,10 +322,10 @@ public class PlatformCatalogSeedSupport {
 
         User orgLeadWater = saveUser(
             emailFor(interactiveDevMode, "verdant@synergia.local", "water-ops"), "USER",
-            "kenji-takahashi", "Dr. Rajeshwar Kulkarni",
+            "rajeshwar-kulkarni", "Dr. Rajeshwar Kulkarni",
             "Field hydrology engineer for rain-fed check-dam gauging stations",
             "Maintains 28 nala silt and water-level loggers across Sahyadri watersheds and trains panchayat monitors.",
-            "Pune, MH", "Asia/Kolkata", "Basin Logs", "https://sahyadri-gauges.example.in",
+            "Pune, MH", "Asia/Kolkata", null, null,
             "AVAILABLE", 20, "PRINCIPAL", hash,
             List.of("Hardware Lead", "Evaluator"), List.of("sustainability", "hardware-iot"),
             List.of(
@@ -282,7 +340,7 @@ public class PlatformCatalogSeedSupport {
             "deepa-subramanian", "Dr. Deepa Subramanian",
             "Assistive technology coordinator for VidyaSetu schools",
             "Helps Class 11-12 teachers turn static NCERT science diagrams into tactile and keyboard-navigable study aids.",
-            "Chennai, TN", "Asia/Kolkata", "School Lab", "https://vidyasetu.example.in",
+            "Chennai, TN", "Asia/Kolkata", null, null,
             "LIMITED", 10, "PRINCIPAL", hash,
             List.of("Curriculum Lead", "Mentor"), List.of("education", "accessibility"),
             List.of(
@@ -294,10 +352,10 @@ public class PlatformCatalogSeedSupport {
 
         User orgLeadTransit = saveUser(
             emailFor(interactiveDevMode, "transit@synergia.local", "transit-ops"), "USER",
-            "owen-gallagher", "Karthik Hegde",
+            "karthik-hegde", "Karthik Hegde",
             "City bus feeder infrastructure and depot schedule planner",
             "Works on accessible kerb-height bus bays, shaded stop shelters, and e-bus charger scheduling.",
-            "Bengaluru, KA", "Asia/Kolkata", "Mobility Data", "https://nammamobility.example.in",
+            "Bengaluru, KA", "Asia/Kolkata", null, null,
             "AVAILABLE", 16, "SENIOR", hash,
             List.of("Planner", "Evaluator"), List.of("sustainability", "accessibility"),
             List.of(
@@ -309,10 +367,10 @@ public class PlatformCatalogSeedSupport {
 
         User orgLeadClinic = saveUser(
             emailFor(interactiveDevMode, "clinic@synergia.local", "clinic-ops"), "USER",
-            "hannah-almansoor", "Dr. Farhana Siddiqui",
+            "farhana-siddiqui", "Dr. Farhana Siddiqui",
             "Primary health centre coordinator managing ASHA and interpreter schedules",
             "Runs mohalla clinic shift rosters and heat-relief triage improvements without storing patient charts.",
-            "Lucknow, UP", "Asia/Kolkata", "PHC Notes", "https://arogyaseva.example.in",
+            "Lucknow, UP", "Asia/Kolkata", null, null,
             "LIMITED", 12, "INTERMEDIATE", hash,
             List.of("Operations", "UX Research"), List.of("accessibility", "public-services", "education"),
             List.of(
@@ -324,10 +382,10 @@ public class PlatformCatalogSeedSupport {
 
         User orgLeadCold = saveUser(
             emailFor(interactiveDevMode, "cold@synergia.local", "cold-ops"), "USER",
-            "benny-kowalski", "Harpreet Singh Gill",
+            "harpreet-gill", "Harpreet Singh Gill",
             "Farmer producer co-op cold-room and dairy chiller maintenance lead",
             "Keeps solar walk-in milk chillers and mandi cold storage monitors running across rural Punjab.",
-            "Ludhiana, PB", "Asia/Kolkata", "Cold-Chain Notes", "https://krishisheet.example.in",
+            "Ludhiana, PB", "Asia/Kolkata", null, null,
             "AVAILABLE", 14, "SENIOR", hash,
             List.of("Hardware", "Maintainer"), List.of("hardware-iot", "sustainability"),
             List.of(
@@ -343,7 +401,7 @@ public class PlatformCatalogSeedSupport {
             "maya-krishnan", "Maya Krishnan",
             "Backend & offline-sync developer working with civic nonprofits",
             "Eight years building Java/Spring APIs and PostgreSQL tools for block-level intake desks on flaky mobile networks.",
-            "Bengaluru, KA", "Asia/Kolkata", "GitHub", "https://github.com/maya-k-demo",
+            "Bengaluru, KA", "Asia/Kolkata", null, null,
             "AVAILABLE", 24, "SENIOR", hash,
             List.of("Team Lead", "Backend Engineer"), List.of("software-systems", "public-services", "sustainability"),
             List.of(
@@ -359,7 +417,7 @@ public class PlatformCatalogSeedSupport {
             "arjun-deshmukh", "Arjun Deshmukh",
             "UI engineer focused on GIGW/WCAG 2.2 keyboard navigation & low-bandwidth React",
             "Rebuilds public service forms for screen-reader users and entry-level library machines; tests regularly with NVDA.",
-            "Pune, MH", "Asia/Kolkata", "A11y Log", "https://arjun-a11y.example.in",
+            "Pune, MH", "Asia/Kolkata", null, null,
             "AVAILABLE", 20, "SENIOR", hash,
             List.of("Frontend Engineer", "Accessibility Lead"), List.of("accessibility", "education", "software-systems"),
             List.of(
@@ -371,11 +429,11 @@ public class PlatformCatalogSeedSupport {
         );
 
         User b3 = saveUser(
-            emailFor(interactiveDevMode, "sofia@synergia.local", "builder-sofia"), "USER",
-            "sofia-alvarez", "Ananya Chatterjee",
+            emailFor(interactiveDevMode, "ananya@synergia.local", "builder-ananya"), "USER",
+            "ananya-chatterjee", "Ananya Chatterjee",
             "Hydrology data analyst & civic GIS script author",
             "Turns ward-level CSVs, bus feeder timetables, and watershed logger exports into transparent open maps.",
-            "Kolkata, WB", "Asia/Kolkata", "Notebooks", "https://github.com/ananya-gis-demo",
+            "Kolkata, WB", "Asia/Kolkata", null, null,
             "AVAILABLE", 18, "INTERMEDIATE", hash,
             List.of("Data Analyst", "Domain Researcher"), List.of("sustainability", "public-services"),
             List.of(
@@ -387,11 +445,11 @@ public class PlatformCatalogSeedSupport {
         );
 
         User b4 = saveUser(
-            emailFor(interactiveDevMode, "liam@synergia.local", "builder-liam"), "USER",
-            "liam-gallagher", "Vikramaditya Joshi",
+            emailFor(interactiveDevMode, "vikram@synergia.local", "builder-vikram"), "USER",
+            "vikramaditya-joshi", "Vikramaditya Joshi",
             "Low-power ESP32/IN865 firmware developer & KiCad board designer",
             "Builds solar and coin-cell telemetry loggers tested for monsoon humidity and voltage swings.",
-            "Ahmedabad, GJ", "Asia/Kolkata", "Hardware Repo", "https://github.com/vikram-hw-demo",
+            "Ahmedabad, GJ", "Asia/Kolkata", null, null,
             "AVAILABLE", 22, "SENIOR", hash,
             List.of("Hardware Engineer", "Firmware"), List.of("hardware-iot", "sustainability"),
             List.of(
@@ -402,11 +460,11 @@ public class PlatformCatalogSeedSupport {
         );
 
         User b5 = saveUser(
-            emailFor(interactiveDevMode, "hana@synergia.local", "builder-hana"), "USER",
-            "hana-sato", "Nandini Iyer",
+            emailFor(interactiveDevMode, "nandini@synergia.local", "builder-nandini"), "USER",
+            "nandini-iyer", "Nandini Iyer",
             "Service designer simplifying relief-camp & ITI paper checklists",
             "Shadows ASHA workers, shelter coordinators, and co-op staff before sketching a single screen.",
-            "Chennai, TN", "Asia/Kolkata", "Field Notes", "https://nandiniiyer.example.in",
+            "Chennai, TN", "Asia/Kolkata", null, null,
             "LIMITED", 12, "INTERMEDIATE", hash,
             List.of("Product Designer", "UX Researcher"), List.of("accessibility", "public-services", "education"),
             List.of(
@@ -417,11 +475,11 @@ public class PlatformCatalogSeedSupport {
         );
 
         User b6 = saveUser(
-            emailFor(interactiveDevMode, "noah@synergia.local", "builder-noah"), "USER",
-            "noah-boateng", "Siddharth Menon",
+            emailFor(interactiveDevMode, "siddharth@synergia.local", "builder-siddharth"), "USER",
+            "siddharth-menon", "Siddharth Menon",
             "Application security engineer focused on offline browser storage & DPDP hygiene",
             "Audits shared clinic terminals, CSV formula safety, and token-rotation APIs.",
-            "Thiruvananthapuram, KL", "Asia/Kolkata", "Security Notes", "https://menonsec.example.in",
+            "Thiruvananthapuram, KL", "Asia/Kolkata", null, null,
             "AVAILABLE", 15, "SENIOR", hash,
             List.of("Security Reviewer", "DevOps"), List.of("software-systems", "public-services"),
             List.of(
@@ -432,11 +490,11 @@ public class PlatformCatalogSeedSupport {
         );
 
         User b7 = saveUser(
-            emailFor(interactiveDevMode, "clara@synergia.local", "builder-clara"), "USER",
-            "clara-beaumont", "Prerna Joshi",
+            emailFor(interactiveDevMode, "prerna@synergia.local", "builder-prerna"), "USER",
+            "prerna-joshi", "Prerna Joshi",
             "Former ITI workshop instructor & multilingual curriculum writer",
             "Converts dense safety checklists and Class 6-8 maths worksheets into low-ink Hindi/English PDFs.",
-            "Jaipur, RJ", "Asia/Kolkata", "Curriculum Pack", "https://prernajoshi.example.in",
+            "Jaipur, RJ", "Asia/Kolkata", null, null,
             "AVAILABLE", 16, "INTERMEDIATE", hash,
             List.of("Documentation", "Contributor"), List.of("education", "accessibility"),
             List.of(
@@ -447,11 +505,11 @@ public class PlatformCatalogSeedSupport {
         );
 
         User b8 = saveUser(
-            emailFor(interactiveDevMode, "tomas@synergia.local", "builder-tomas"), "USER",
-            "tomasz-zielinski", "Imran Qureshi",
+            emailFor(interactiveDevMode, "imran@synergia.local", "builder-imran"), "USER",
+            "imran-qureshi", "Imran Qureshi",
             "Python & SQL engineer optimizing e-bus charging & municipal SLA queues",
             "Writes deterministic ToD tariff charging schedules and civic portal bottleneck diagnostics.",
-            "Hyderabad, TS", "Asia/Kolkata", "Code & Data", "https://github.com/imran-q-demo",
+            "Hyderabad, TS", "Asia/Kolkata", null, null,
             "LIMITED", 10, "INTERMEDIATE", hash,
             List.of("Data Engineer", "Backend"), List.of("sustainability", "software-systems"),
             List.of(
@@ -463,44 +521,44 @@ public class PlatformCatalogSeedSupport {
 
         // 2. Organizations (6 distinct Indian civic/water/school/transit/clinic/co-op entities)
         Organization shelterOrg = saveOrg(
-            "Coastal & Flood Relief Cell Kerala", "metro-king-housing",
-            "Disaster preparedness office coordinating monsoon relief camps in schools, supply depots, and volunteer check-in desks.",
-            "CIVIC", "https://keralarelief.example.in", "VERIFIED", orgLeadHousing
+            "Coastal & Flood Relief Cell Kerala", "kerala-flood-relief-cell",
+            "Kerala district civic & disaster preparedness office coordinating monsoon relief camps in schools, coastal setback clearances, and NGO supply depots.",
+            "CIVIC", null, "VERIFIED", orgLeadHousing
         );
         orgMemberRepository.save(new OrganizationMember(UUID.randomUUID(), shelterOrg.getId(), b6.getId(), "CHALLENGE_MANAGER"));
         orgMemberRepository.save(new OrganizationMember(UUID.randomUUID(), shelterOrg.getId(), b1.getId(), "MEMBER"));
 
         Organization waterOrg = saveOrg(
-            "Sahyadri Watershed Trust", "willamette-water",
+            "Sahyadri Watershed Trust", "sahyadri-watershed-trust",
             "Community watershed cooperative maintaining check-dam gauges, silt turbidity nodes, and small-farm irrigation intakes.",
-            "NONPROFIT", "https://sahyadriwater.example.in", "VERIFIED", orgLeadWater
+            "NONPROFIT", null, "VERIFIED", orgLeadWater
         );
         orgMemberRepository.save(new OrganizationMember(UUID.randomUUID(), waterOrg.getId(), b4.getId(), "CHALLENGE_MANAGER"));
 
         Organization eduOrg = saveOrg(
-            "VidyaSetu Open School Collective", "cedar-valley-coop",
+            "VidyaSetu Open School Collective", "vidyasetu-school-collective",
             "Nineteen-school cooperative developing accessible STEM diagrams, Bharati Braille proofing utilities, and ITI shop checklists.",
-            "UNIVERSITY", "https://vidyasetu.example.in", "VERIFIED", orgLeadEdu
+            "UNIVERSITY", null, "VERIFIED", orgLeadEdu
         );
         orgMemberRepository.save(new OrganizationMember(UUID.randomUUID(), eduOrg.getId(), b2.getId(), "MEMBER"));
 
         Organization transitOrg = saveOrg(
-            "Namma Transit Mobility Lab", "eastport-transit",
+            "Namma Transit Mobility Lab", "namma-transit-mobility-lab",
             "Urban bus and paratransit operations group improving accessible bus bays, shaded waiting shelters, and e-bus depot charging.",
-            "CIVIC", "https://nammamobility.example.in", "VERIFIED", orgLeadTransit
+            "CIVIC", null, "VERIFIED", orgLeadTransit
         );
         orgMemberRepository.save(new OrganizationMember(UUID.randomUUID(), transitOrg.getId(), b8.getId(), "CHALLENGE_MANAGER"));
 
         Organization clinicOrg = saveOrg(
-            "ArogyaSeva Mohalla Clinics", "southside-clinics",
+            "ArogyaSeva Mohalla Clinics", "arogyaseva-mohalla-clinics",
             "Primary health centre network coordinating multilingual clinic volunteers and summer heat-wave waiting spaces.",
-            "COMMUNITY", "https://arogyaseva.example.in", "UNVERIFIED", orgLeadClinic
+            "COMMUNITY", null, "UNVERIFIED", orgLeadClinic
         );
 
         Organization coldOrg = saveOrg(
-            "KrishiSheet Rural Cold-Chain Co-op", "prairie-cold-coop",
+            "KrishiSheet Rural Cold-Chain Co-op", "krishisheet-cold-chain-coop",
             "Farmer producer cooperative operating solar walk-in milk chillers, PHC cold rooms, and mandi logistics.",
-            "STARTUP", "https://krishisheet.example.in", "VERIFIED", orgLeadCold
+            "STARTUP", null, "VERIFIED", orgLeadCold
         );
 
         // 3. Challenges (14 PUBLISHED + 6 CLOSED + 2 PENDING_REVIEW + 2 DRAFT)
@@ -508,7 +566,7 @@ public class PlatformCatalogSeedSupport {
 
         Challenge ch1 = saveChallenge(
             shelterOrg.getId(), orgLeadHousing.getId(), cats.get("public-services"),
-            "offline-first-shelter-intake-ledger",
+            "monsoon-relief-shelter-intake-roster",
             "Monsoon Relief Shelter Intake & Bed Count Roster (Offline Tablet Mode)",
             "Replace paper registers at monsoon relief camps in schools with an offline-ready Android tablet intake tool that syncs safely when mobile data returns.",
             "During heavy monsoon flooding, school relief camps lose 4G coverage and run on shared Android tablets. Volunteers currently hand-write family intake sheets and re-enter totals at the taluk desk next morning, causing delayed ration and cot dispatches.",
@@ -527,11 +585,11 @@ public class PlatformCatalogSeedSupport {
         Challenge ch2 = saveChallenge(
             waterOrg.getId(), orgLeadWater.getId(), cats.get("hardware-iot"),
             "lorawan-storm-drain-silt-probe",
-            "LoRaWAN IN865 Storm-Drain Silt & Turbidity Probe Under Rs 4,500/Node",
+            "LoRaWAN IN865 Storm-Drain Silt & Turbidity Probe Under ₹4,500/Node",
             "Build an open-hardware optical backscatter node tuned for India IN865 MHz to warn panchayat water committees when check-dam silt spikes overnight.",
-            "Imported continuous turbidity probes cost Rs 1,10,000 apiece and choke on agricultural runoff within a week. Rural watershed trusts need a low-cost submerged optical pair on IN865 LoRaWAN that village operators can wipe clean with a brush.",
+            "Imported continuous turbidity probes cost ₹1,10,000 apiece and choke on agricultural runoff within a week. Rural watershed trusts need a low-cost submerged optical pair on IN865 LoRaWAN that village operators can wipe clean with a brush.",
             "KiCad PCB schematics, C/Python sleep firmware lasting 90 days on a solar 18650 pack, and 72-hour mud-bucket calibration logs.",
-            "BOM must stay under Rs 4,500 at 50-unit batches on Robu/Indian parts lists; IN865 (865-867 MHz) ISM band; deep sleep under 120 uA; IP65 connector housing.",
+            "BOM must stay under ₹4,500 at 50-unit batches on Robu/Indian parts lists; IN865 (865-867 MHz) ISM band; deep sleep under 120 µA; IP65 connector housing.",
             "KiCad Gerber zip, C/Python firmware repo, NTU calibration spreadsheet, and PVC housing cut list.",
             "Solo hardware builders or small firmware/PCB pairs.",
             "EXPERT", "EITHER", "PUBLISHED", false, 4,
@@ -565,7 +623,7 @@ public class PlatformCatalogSeedSupport {
             "bus-stop-shade-heat-exposure-map",
             "City Bus Stop Shade Deficit & Heat Exposure Priority Map",
             "Join municipal street-tree CSVs with bus boarding counts and surface heat bands to rank which concrete bus stops need shade shelters first.",
-            "Civic horticultural drives plant avenue trees in uniform stretches instead of prioritizing exposed concrete bus bays where commuters wait 20 minutes in 42C summer afternoons.",
+            "Civic horticultural drives plant avenue trees in uniform stretches instead of prioritizing exposed concrete bus bays where commuters wait 20 minutes in 42°C summer afternoons.",
             "A transparent Python and PostgreSQL ranking notebook plus static GeoJSON export that ward committees and resident associations can inspect line by line.",
             "Must use open public GTFS and municipal tree tables only; every weight formula must be editable and non-opaque.",
             "Reproducible Python script, PostgreSQL aggregation view, methodology note, and ward ranking export.",
@@ -580,10 +638,10 @@ public class PlatformCatalogSeedSupport {
 
         Challenge ch5 = saveChallenge(
             shelterOrg.getId(), orgLeadHousing.getId(), cats.get("software-systems"),
-            "adu-permit-bottleneck-diagnostics",
-            "Municipal Building Plan Approval & SLA Bottleneck Analyzer",
-            "Pinpoint which setback and fire-NOC checklists send single-window residential building permits into three-month resubmission loops.",
-            "Small homeowners submitting single-window municipal building plans get bounced between zoning, drainage, and fire cells without clear consolidated correction codes, delaying approvals past 75 days.",
+            "coastal-building-plan-sla-analyzer",
+            "Coastal & Flood-Zone Building Plan Approval & SLA Bottleneck Analyzer",
+            "Pinpoint which flood-setback, drainage, and fire-NOC checklists send single-window residential building permits into three-month resubmission loops.",
+            "Coastal homeowners submitting single-window municipal building plans get bounced between CRZ setback, drainage, and fire cells without clear consolidated correction codes, delaying approvals past 75 days.",
             "An anonymized CSV ingest tool and stage-turnaround breakdown highlighting repeat correction codes without exposing homeowner identities.",
             "All owner names, phone numbers, and plot door numbers must be stripped on import before persistence.",
             "CSV sanitizer, PostgreSQL bottleneck views, and reproducible benchmark fixture anonymized from 400 permits.",
@@ -652,11 +710,11 @@ public class PlatformCatalogSeedSupport {
 
         Challenge ch9 = saveChallenge(
             coldOrg.getId(), orgLeadCold.getId(), cats.get("hardware-iot"),
-            "pantry-walkin-cooler-defrost-logger",
-            "Village Milk-Collection Cooler Defrost & Buzzer Logger Under Rs 2,000",
-            "Catch late-night bulk-milk chiller failures early with a Rs 2,000 dual-sensor thermistor box that logs local CSVs and sounds a hallway buzzer at 8C.",
+            "village-milk-cooler-defrost-logger",
+            "Village Milk-Collection Cooler Defrost & Buzzer Logger Under ₹2,000",
+            "Catch late-night bulk-milk chiller failures early with a ₹2,000 dual-sensor thermistor box that logs local CSVs and sounds a hallway buzzer at 8°C.",
             "Rural milk-collection centres lost entire evening tanker batches when aging chiller timers stayed stuck overnight during power fluctuations.",
-            "Two-probe ESP32 logger writing hourly CSVs over local Wi-Fi plus buzzer relay alarm when above 8C for 30 minutes.",
+            "Two-probe ESP32 logger writing hourly CSVs over local Wi-Fi plus buzzer relay alarm when above 8°C for 30 minutes.",
             "Uses safe isolated low-voltage probes; never touches compressor mains wiring; BIS-safe enclosure guidance and zero cloud fees.",
             "Wiring diagram, Arduino/ESP-IDF code, threshold hysteresis test logs, and printable operator checklist.",
             "Hardware and embedded builders.",
@@ -670,7 +728,7 @@ public class PlatformCatalogSeedSupport {
 
         saveChallenge(
             waterOrg.getId(), orgLeadWater.getId(), cats.get("public-services"),
-            "detention-pond-exif-stripped-photo-reporter",
+            "ward-nala-photo-exif-stripper",
             "Ward Nala & Storm-Drain Maintenance Photo EXIF Stripper",
             "Let ward crews log clogged culvert grates with a browser upload tool that strips camera metadata while preserving drain ID and inspection pin.",
             "Watershed volunteers send compressed messaging screenshots without drain numbers, or raw camera uploads containing home GPS headers.",
@@ -689,8 +747,8 @@ public class PlatformCatalogSeedSupport {
         saveChallenge(
             eduOrg.getId(), orgLeadEdu.getId(), cats.get("education"),
             "physics-usb-oscilloscope-csv-cleaner",
-            "College Physics Pocket USB Oscilloscope CSV Cleaner (Under Rs 3,000 Scopes)",
-            "Fix malformed UTF-8 headers and dropped sample lines from budget Rs 3,000 USB scopes so college lab batches never waste half a period debugging spreadsheets.",
+            "College Physics Pocket USB Oscilloscope CSV Cleaner (Under ₹3,000 Scopes)",
+            "Fix malformed UTF-8 headers and dropped sample lines from budget ₹3,000 USB scopes so college lab batches never waste half a period debugging spreadsheets.",
             "BSc and diploma physics labs spend 25 minutes of every practical period trying to clean BOM characters and inconsistent decimal commas exported by cheap USB oscilloscopes.",
             "Drag-and-drop local browser sanitizer normalizing timestamps, detecting clipped channels, and exporting clean CSV/SVG step plots.",
             "100% browser execution; works offline on shared college lab computers.",
@@ -761,7 +819,7 @@ public class PlatformCatalogSeedSupport {
         // 4. Six Completed/Closed Challenges Powering the Public Impact Registry
         Challenge chClosed1 = saveChallenge(
             transitOrg.getId(), orgLeadTransit.getId(), cats.get("accessibility"),
-            "curb-ramp-field-audit-companion",
+            "kerb-ramp-field-audit-companion",
             "Footpath Kerb-Ramp Slope & Tactile Paving Field Audit Companion",
             "Standardized GIGW & RPWD 2016 footpath slope and tactile-tile inspection workflow replacing paper field sheets.",
             "Smart City accessibility teams needed uniform kerb measurements across ward junctions to prioritize civil repair crews.",
@@ -783,11 +841,11 @@ public class PlatformCatalogSeedSupport {
             "Evaluated alongside municipal RPWD accessibility auditors across 112 junctions; passed axe-core and NVDA/VoiceOver checks.",
             "Compressing inspection photos on-device before upload cut cellular data use roughly 70% along outer feeder corridors.",
             "Add municipal grievance portal webhook export next quarter.",
-            "https://nammamobility.example.in/solutions/curb-audit",
+            null,
             "PUBLISHER_CONFIRMED",
             List.of(
-                new MetricSeed("Intersections Audited", "112", "junctions", "18/week baseline", "Timestamped inspector submissions across 8 wards", "https://nammamobility.example.in/evidence/curb-pilot", "PUBLISHER_CONFIRMED"),
-                new MetricSeed("Entry Time per Corner", "42", "seconds", "135 seconds (paper sheet)", "Timed field comparison over 30 corners", "https://nammamobility.example.in/evidence/curb-timing", "EVIDENCE_ATTACHED")
+                new MetricSeed("Intersections Audited", "112", "junctions", "18 junctions/week", "Timestamped inspector submissions across 8 wards", null, "PUBLISHER_CONFIRMED"),
+                new MetricSeed("Entry Time per Corner", "42", "seconds", "135 seconds (paper sheet)", "Timed field comparison over 30 corners", null, "EVIDENCE_ATTACHED")
             ),
             now.minus(Duration.ofDays(12))
         );
@@ -797,9 +855,9 @@ public class PlatformCatalogSeedSupport {
             "clinic-cold-chain-fridge-watchdog",
             "PHC Vaccine Cold-Chain Excursion Logger & Nurse-Station Buzzer",
             "Low-power dual-probe vaccine ILR fridge monitor with audible nurse-station buzzer during extended rural grid outages.",
-            "Rural PHCs lacked multi-day battery backup logging when overnight grid outages warmed vaccine compartments past 8C.",
+            "Rural PHCs lacked multi-day battery backup logging when overnight grid outages warmed vaccine compartments past 8°C.",
             "Calibrated open firmware and clinic log viewer running 14+ days on backup LiFePO4 pack.",
-            "Outage battery life >= 14 days; BOM under Rs 4,200.",
+            "Outage battery life ≥ 14 days; BOM under ₹4,200.",
             "Firmware source, chamber calibration table, and buzzer wiring.",
             "Completed hardware cohort.",
             "ADVANCED", "TEAM", "CLOSED", false, 4,
@@ -813,14 +871,14 @@ public class PlatformCatalogSeedSupport {
             chClosed2, "Punjab Cold-Chain Builders", b4, b3, orgLeadCold,
             "Dual-Probe PHC Vaccine Fridge Outage Monitor & Alarm",
             "Engineered a dual-thermistor logger with latching buzzer alert and 16.4-day LiFePO4 standby autonomy verified across 14 simulated power brownouts.",
-            "Bench-tested inside an environmental chamber cycling 2C-38C across 14 simulated rural grid outages with NABL-calibrated reference probe.",
+            "Bench-tested inside an environmental chamber cycling 2°C–38°C across 14 simulated rural grid outages with NABL-calibrated reference probe.",
             "Swapping OLED screens for a tiny bi-color status LED plus piezo chime lowered standby current draw by 62%.",
             "Publish printable snap-fit DIN mount for older PHC vaccine ILR refrigerators.",
-            "https://krishisheet.example.in/solutions/fridge-watchdog",
+            null,
             "PLATFORM_VERIFIED",
             List.of(
-                new MetricSeed("Blackout Battery Autonomy", "16.4", "days", "14 day minimum", "Continuous chamber draw log at 25C", "https://krishisheet.example.in/evidence/battery-log", "PLATFORM_VERIFIED"),
-                new MetricSeed("Unit Parts Cost (50-lot)", "3,450", "INR", "4,200 INR ceiling", "Robu.in / Lamington Rd 50-lot BOM quote", "https://krishisheet.example.in/evidence/bom-v2", "PUBLISHER_CONFIRMED")
+                new MetricSeed("Blackout Battery Autonomy", "16.4", "days", "14 day minimum", "Continuous chamber draw log at 25°C", null, "PLATFORM_VERIFIED"),
+                new MetricSeed("Unit Parts Cost (50-lot)", "₹3,450", "per unit", "₹4,200 ceiling", "Robu.in / Lamington Rd 50-lot BOM quote", null, "PUBLISHER_CONFIRMED")
             ),
             now.minus(Duration.ofDays(20))
         );
@@ -849,17 +907,17 @@ public class PlatformCatalogSeedSupport {
             "Reviewed by four government middle-school teachers for readability and ink density on recycled paper.",
             "Replacing filled gray boxes with cross-hatched SVG grid strokes prevented ink smudging on older school duplicators.",
             "Add Tamil and Hindi teacher answer-key sidecars.",
-            "https://vidyasetu.example.in/solutions/radio-packets",
+            null,
             "EVIDENCE_ATTACHED",
             List.of(
-                new MetricSeed("Page Toner Ink Density", "6.2", "% page area", "19% standard workbook PDF", "Grayscale raster pixel coverage test", "https://vidyasetu.example.in/evidence/ink-audit", "EVIDENCE_ATTACHED")
+                new MetricSeed("Page Toner Ink Density", "6.2", "% page area", "19% standard workbook PDF", "Grayscale raster pixel coverage test", null, "EVIDENCE_ATTACHED")
             ),
             now.minus(Duration.ofDays(28))
         );
 
         Challenge chClosed4 = saveChallenge(
             transitOrg.getId(), orgLeadTransit.getId(), cats.get("software-systems"),
-            "gtfs-paratransit-detour-checker",
+            "bmtc-feeder-detour-checker",
             "BMTC Feeder Accessible Bay Detour & Lift Outage Diff Checker",
             "Cross-check daily utility road-cutting notices against GTFS accessible stops so dispatchers flag blocked feeder bays before 6 AM.",
             "Temporary water-main closures frequently block wheelchair bus bays for days before dispatch bulletins catch the detour impact.",
@@ -881,11 +939,11 @@ public class PlatformCatalogSeedSupport {
             "Validated historically against six weeks of BWSSB/road utility closure notices and depot dispatch logs.",
             "Normalizing Road/Rd, Cross, and Main variants alongside Pin/Ward tokens eliminated most missed matches.",
             "Publish RSS/webhook adapter for feeder shuttle coordinators.",
-            "https://nammamobility.example.in/solutions/detour-diff",
+            null,
             "PUBLISHER_CONFIRMED",
             List.of(
-                new MetricSeed("Detour Conflict Detection Rate", "98.4", "% notices", "61% manual review", "6-week historical road notice vs dispatch audit", "https://nammamobility.example.in/evidence/detour-recall", "PUBLISHER_CONFIRMED"),
-                new MetricSeed("Morning Triage Runtime", "3.4", "seconds", "35 minutes manual scan", "Full 1,400-stop GTFS pass", "https://nammamobility.example.in/evidence/runtime-bench", "EVIDENCE_ATTACHED")
+                new MetricSeed("Detour Conflict Detection Rate", "98.4", "% notices", "61% manual review", "6-week historical road notice vs dispatch audit", null, "PUBLISHER_CONFIRMED"),
+                new MetricSeed("Morning Triage Runtime", "3.4", "seconds", "35 minutes manual scan", "Full 1,400-stop GTFS pass", null, "EVIDENCE_ATTACHED")
             ),
             now.minus(Duration.ofDays(16))
         );
@@ -914,19 +972,19 @@ public class PlatformCatalogSeedSupport {
             "Confirmed by two certified Bharati Braille transcribers against production embosser test batches.",
             "Treating Nemeth math block indicators separately avoided false positives on long fraction lines.",
             "Add Bharati contracted script table hints.",
-            "https://vidyasetu.example.in/solutions/brf-lint",
+            null,
             "EVIDENCE_ATTACHED",
             List.of(
-                new MetricSeed("Pre-Emboss Defects Caught", "14", "issues/book", "Discovered post-print", "Audited 3 Class 9 algebra `.brf` volumes", "https://vidyasetu.example.in/evidence/brf-audit", "EVIDENCE_ATTACHED")
+                new MetricSeed("Pre-Emboss Defects Caught", "14", "issues/book", "Discovered post-print", "Audited 3 Class 9 algebra `.brf` volumes", null, "EVIDENCE_ATTACHED")
             ),
             now.minus(Duration.ofDays(18))
         );
 
         Challenge chClosed6 = saveChallenge(
             waterOrg.getId(), orgLeadWater.getId(), cats.get("sustainability"),
-            "rural-well-nitrate-strip-colorimeter",
+            "village-borewell-nitrate-strip-reader",
             "Card-Calibrated Camera Reader for Village Borewell Nitrate Test Strips",
-            "Remove shade and dusk white-balance guesswork when gram panchayat volunteers photograph Rs 80 colorimetric nitrate strips.",
+            "Remove shade and dusk white-balance guesswork when gram panchayat volunteers photograph ₹80 colorimetric nitrate strips.",
             "Field workers reading strips under tubelight vs harsh midday sun frequently misread the BIS IS 10500 (45 mg/L) nitrate threshold.",
             "Color-chart calibration pipeline correcting phone photos against printed 6-patch reference cards.",
             "Outputs explicit uncertainty ranges rather than false clinical pass/fail claims.",
@@ -942,14 +1000,14 @@ public class PlatformCatalogSeedSupport {
         seedCompletedSolution(
             chClosed6, "Mula-Mutha Volunteers", b3, b4, orgLeadWater,
             "White-Balance Calibrated Nitrate Strip Reader",
-            "Achieved +-2.1 mg/L mean error against bench spectrophotometry across 60 village borewell water samples photographed under mixed outdoor and veranda light.",
+            "Achieved ±2.1 mg/L mean error against bench spectrophotometry across 60 village borewell water samples photographed under mixed outdoor and veranda light.",
             "Cross-checked against Pune hydrology lab spectrophotometer across 60 rural borewell samples against BIS IS 10500 limits.",
             "Matte laser-printed reference cards prevented specular phone-flash glare that skewed smartphone AWB.",
             "Extend reference swatches to fluoride and iron field strips.",
-            "https://sahyadriwater.example.in/solutions/nitrate-card",
+            null,
             "PLATFORM_VERIFIED",
             List.of(
-                new MetricSeed("Mean Nitrate Calibration Error", "2.1", "mg/L", "+-8.5 mg/L visual estimate", "60 paired strip vs lab spec tests", "https://sahyadriwater.example.in/evidence/nitrate-spec", "PLATFORM_VERIFIED")
+                new MetricSeed("Mean Nitrate Calibration Error", "2.1", "mg/L", "±8.5 mg/L visual estimate", "60 paired strip vs lab spec tests", null, "PLATFORM_VERIFIED")
             ),
             now.minus(Duration.ofDays(30))
         );
@@ -1011,7 +1069,7 @@ public class PlatformCatalogSeedSupport {
 
         saveChallenge(
             waterOrg.getId(), orgLeadWater.getId(), cats.get("sustainability"),
-            "irrigation-ditch-seepage-audit-notebook",
+            "canal-seepage-loss-balance-notebook",
             "Unlined Canal Seepage Loss Balance Notebook",
             "Track seasonal upstream and downstream canal flow deltas across 65 km of distributary channels to target lining repairs.",
             "Water user associations need clear seepage-loss estimates before prioritizing annual concrete lining budgets.",
@@ -1113,7 +1171,7 @@ public class PlatformCatalogSeedSupport {
             "Checked shift-key teardown under Chrome DevTools: IndexedDB wrapper keys wipe cleanly on volunteer timeout or manual lock."));
 
         researchRepository.save(new ResearchItem(UUID.randomUUID(), ws1.getId(),
-            "Kochi Monsoon Relief Camp Drill Timing Log (Feb 2026)", "https://keralarelief.example.in/drills/feb-2026", null,
+            "Kochi Monsoon Relief Camp Drill Timing Log (Feb 2026)", null, null,
             "Field notes from three school camp flood drills showing where volunteers got stuck typing family counts.", "INTERVIEW",
             List.of("field-research", "intake"), "Keep average check-in screen under 40 seconds with keyboard Tab flow.", b2.getId()));
         researchRepository.save(new ResearchItem(UUID.randomUUID(), ws1.getId(),
@@ -1145,20 +1203,20 @@ public class PlatformCatalogSeedSupport {
         Submission ws1Sub1 = new Submission(UUID.randomUUID(), ws1.getId(), ch1.getId(), 1, b1.getId(),
             "Release v1: Sync Engine & Offline Intake Alpha",
             "Initial prototype with offline IndexedDB queue, Spring merge controller, and taluk CSV export.",
-            "https://keralarelief.example.in/staging/intake-v1", "https://github.com/maya-k-demo/shelter-ledger",
+            null, null,
             "REVISION_REQUESTED", false, null);
         ws1Sub1.setFinalOutcome("NEEDS_REVISION");
         ws1Sub1.setFinalDecisionNote("Add automated test proving expired volunteer keys wipe queued shift data cleanly.");
         submissionRepository.save(ws1Sub1);
-        submissionItemRepository.save(new SubmissionItem(UUID.randomUUID(), ws1Sub1.getId(), "PROTOTYPE", "Intake v1 Build", "Alpha build & sync API", "https://keralarelief.example.in/staging/intake-v1", null));
+        submissionItemRepository.save(new SubmissionItem(UUID.randomUUID(), ws1Sub1.getId(), "PROTOTYPE", "Intake v1 Build", "Alpha build & sync API", null, null));
 
         Submission ws1Sub2 = new Submission(UUID.randomUUID(), ws1.getId(), ch1.getId(), 2, b1.getId(),
             "Release v2: WebCrypto Shift Wipe & CSV Sanitizer",
             "Addressed v1 revision request: added WebCrypto AES-GCM per-shift teardown unit tests, voiceover shortcut verification, and CSV formula escaping.",
-            "https://keralarelief.example.in/staging/intake-v2", "https://github.com/maya-k-demo/shelter-ledger",
+            null, null,
             "RESUBMITTED", false, null);
         submissionRepository.save(ws1Sub2);
-        submissionItemRepository.save(new SubmissionItem(UUID.randomUUID(), ws1Sub2.getId(), "REPOSITORY", "Signed Git Release v2", "Includes conflict merge & key wipe suite", "https://github.com/maya-k-demo/shelter-ledger", null));
+        submissionItemRepository.save(new SubmissionItem(UUID.randomUUID(), ws1Sub2.getId(), "REPOSITORY", "Signed Git Release v2", "Includes conflict merge & key wipe suite", null, null));
 
         // Workspace 2 (ch4 Bus Stop Shade Map): FINALIZED + ACCEPTED
         saveApplication(ch4.getId(), b3.getId(), "ACCEPTED", "Familiar with ward tree-census CSVs and GTFS spatial joins.", "Transit GIS pipelines", "Priority index & GeoJSON export", "18 hrs/wk", null);
@@ -1175,7 +1233,7 @@ public class PlatformCatalogSeedSupport {
         assignmentRepository.save(new EvaluatorAssignment(UUID.randomUUID(), ch4.getId(), ws2.getId(), orgLeadTransit.getId(), orgLeadTransit.getId()));
 
         Milestone ws2m1 = new Milestone(UUID.randomUUID(), ws2.getId(), "GTFS & Ward Tree Census Validation",
-            "Cross-check shade scores against May 40C+ transit boarding stops.", now.minus(Duration.ofDays(3)), 0, b3.getId());
+            "Cross-check shade scores against May 40°C+ transit boarding stops.", now.minus(Duration.ofDays(3)), 0, b3.getId());
         ws2m1.setStatus("COMPLETED");
         milestoneRepository.save(ws2m1);
         Task ws2t1 = new Task(UUID.randomUUID(), ws2.getId(), ws2m1.getId(), "Publish explainable weight notebook & GeoJSON",
@@ -1186,14 +1244,14 @@ public class PlatformCatalogSeedSupport {
         Submission ws2Sub = new Submission(UUID.randomUUID(), ws2.getId(), ch4.getId(), 1, b3.getId(),
             "Stop Shade Deficit Ranking v1",
             "Completed reproducible Python + PostgreSQL script scoring 1,140 municipal bus stops against street-tree canopy buffers and summer boarding volumes.",
-            "https://nammamobility.example.in/demos/shade-map", "https://github.com/ananya-gis-demo/bus-shade-priority",
+            null, null,
             "FINALIZED", false, null);
         ws2Sub.setFinalOutcome("ACCEPTED");
         ws2Sub.setFinalDecisionNote("Verified against summer ridership counts and approved by BBMP Tree Cell & Transit planners; ready for public registry publication.");
         ws2Sub.setFinalizedBy(orgLeadTransit.getId());
         ws2Sub.setFinalizedAt(now.minus(Duration.ofDays(1)));
         submissionRepository.save(ws2Sub);
-        submissionItemRepository.save(new SubmissionItem(UUID.randomUUID(), ws2Sub.getId(), "REPORT", "Methodology & GeoJSON Export", "1,140 scored transit stops", "https://nammamobility.example.in/demos/shade-map", null));
+        submissionItemRepository.save(new SubmissionItem(UUID.randomUUID(), ws2Sub.getId(), "REPORT", "Methodology & GeoJSON Export", "1,140 scored transit stops", null, null));
 
         List<EvaluationCriterion> ch4Criteria = criterionRepository.findByChallengeIdOrderBySortOrderAsc(ch4.getId());
         Evaluation ws2Eval = new Evaluation(UUID.randomUUID(), ws2Sub.getId(), orgLeadTransit.getId(), new BigDecimal("93.25"),
@@ -1207,7 +1265,7 @@ public class PlatformCatalogSeedSupport {
         saveApplication(ch9.getId(), b4.getId(), "ACCEPTED", "Designed DS18B20 temperature loggers with local buzzer relays.", "Embedded sensors & KiCad", "Firmware & wiring guide", "22 hrs/wk", null);
         saveApplication(ch9.getId(), b5.getId(), "ACCEPTED", "Can design laminated co-op alarm-check cards in Punjabi and Hindi.", "Service documentation", "Setup card & UI labels", "12 hrs/wk", null);
         Team team3 = new Team(UUID.randomUUID(), ch9.getId(), "Punjab Chiller Bench",
-            "Building a Rs 2,000 milk chiller alarm logger with zero cloud lock-in.", b4.getId(), 3, "SYN-COOL09");
+            "Building a ₹2,000 milk chiller alarm logger with zero cloud lock-in.", b4.getId(), 3, "SYN-COOL09");
         teamRepository.save(team3);
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team3.getId(), b4.getId(), "TEAM_LEAD", "ESP32 Firmware & Sensor Probe"));
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team3.getId(), b5.getId(), "CONTRIBUTOR", "Co-op Hallway Setup Guide"));
@@ -1219,14 +1277,14 @@ public class PlatformCatalogSeedSupport {
         ws3m1.setStatus("IN_PROGRESS");
         milestoneRepository.save(ws3m1);
         Task ws3t1 = new Task(UUID.randomUUID(), ws3.getId(), ws3m1.getId(), "Add 30-minute defrost hysteresis window before buzzer trigger",
-            "Verified normal defrost cycle hits 9C for ~18 minutes twice daily.", "HIGH", b4.getId(), now.plus(Duration.ofDays(5)), List.of("firmware"), b4.getId());
+            "Verified normal defrost cycle hits 9°C for ~18 minutes twice daily.", "HIGH", b4.getId(), now.plus(Duration.ofDays(5)), List.of("firmware"), b4.getId());
         ws3t1.setStatus("IN_PROGRESS");
         Task ws3t2 = new Task(UUID.randomUUID(), ws3.getId(), ws3m1.getId(), "Draft 1-page chiller room troubleshooting poster",
             "Include phone number tree and silence-switch reset instructions.", "MEDIUM", b5.getId(), now.plus(Duration.ofDays(9)), List.of("docs"), b4.getId());
         ws3t2.setStatus("TODO");
         taskRepository.saveAll(List.of(ws3t1, ws3t2));
         commentRepository.save(new TaskComment(UUID.randomUUID(), ws3.getId(), null, b4.getId(), null,
-            "Bench capture from Chiller #2 shows normal defrost peaks at 9.2C for 17 minutes, so 30-minute threshold eliminates nuisance alarms."));
+            "Bench capture from Chiller #2 shows normal defrost peaks at 9.2°C for 17 minutes, so 30-minute threshold eliminates nuisance alarms."));
 
         // 8. Moderation Reports & Notifications in interactive Dev mode
         if (interactiveDevMode) {
@@ -1252,7 +1310,7 @@ public class PlatformCatalogSeedSupport {
             ));
             notificationRepository.save(new Notification(
                 UUID.randomUUID(), b1.getId(), "APPLICATIONS",
-                "Clarification requested on Building Plan SLA Analyzer",
+                "Clarification requested on Coastal Building Plan SLA Analyzer",
                 "Meera Nair asked about custom municipal column aliases in your CSV sanitizer proposal.",
                 "/applications",
                 Map.of("challengeId", ch5.getId().toString())
@@ -1331,7 +1389,9 @@ public class PlatformCatalogSeedSupport {
         p.setWeeklyHours(weeklyHours);
         p.setExperienceLevel(experienceLevel);
         p.setPreferredRoles(preferredRoles);
-        p.setPortfolioLinks(List.of(new PortfolioLink(linkLabel, linkUrl)));
+        p.setPortfolioLinks(
+            linkLabel != null && linkUrl != null ? List.of(new PortfolioLink(linkLabel, linkUrl)) : List.of()
+        );
         p.setVisibility("PUBLIC");
         profileRepository.save(p);
 
@@ -1369,7 +1429,7 @@ public class PlatformCatalogSeedSupport {
         String slug = ensureUniqueChallengeSlug(preferredSlug);
         UUID id = UUID.randomUUID();
         Challenge ch = new Challenge(id, slug, orgId, creatorId, category, title, summary, problemStatement, desiredOutcome, deliverables);
-        ch.setBackgroundContext("Published with explicit rubric weights, technical constraints, and verification goals before team onboarding.");
+        ch.setBackgroundContext(FIELD_CONTEXT_BY_SLUG.get(preferredSlug));
         ch.setConstraintsText(constraints);
         ch.setEligibilityRequirements(eligibility);
         ch.setDifficulty(difficulty);
@@ -1456,7 +1516,7 @@ public class PlatformCatalogSeedSupport {
 
         Submission sub = new Submission(
             UUID.randomUUID(), ws.getId(), ch.getId(), 1, lead.getId(),
-            solTitle + " — Final Release", outcomeSummary, demoUrl, demoUrl + "/repo",
+            solTitle + " — Final Release", outcomeSummary, demoUrl, demoUrl != null ? demoUrl + "/repo" : null,
             "FINALIZED", false, null
         );
         sub.setFinalOutcome("ACCEPTED");

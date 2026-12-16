@@ -27,6 +27,7 @@ import {
   VerificationBadge,
 } from '@/components/ui/primitives';
 import { CardGridSkeleton, ErrorState } from '@/components/feedback/Feedback';
+import { formatMetricValue } from '@/lib/formatters';
 import { cn } from '@/lib/utils';
 
 const WORKFLOW_STAGES = [
@@ -61,8 +62,8 @@ const WORKFLOW_STAGES = [
       { key: 'Privacy choice', value: 'Hide matching anytime' },
     ],
     sampleRows: [
-      { label: 'Applied -> Question Answered -> Accepted', weight: 100 },
-      { label: 'Private Workspace Opens Automatically', weight: 100 },
+      { label: 'Applied → Question Answered → Accepted', status: 'Tracked' },
+      { label: 'Private Workspace Opens Automatically', status: 'Automated' },
     ],
   },
   {
@@ -78,8 +79,8 @@ const WORKFLOW_STAGES = [
       { key: 'Files', value: 'Safe document sharing' },
     ],
     sampleRows: [
-      { label: 'Milestones, Checklist & Task Board', weight: 100 },
-      { label: 'Shared Notes, Research & File Library', weight: 100 },
+      { label: 'Milestones, Checklist & Task Board', status: 'Live Sync' },
+      { label: 'Shared Notes, Research & File Library', status: 'Private' },
     ],
   },
   {
@@ -95,8 +96,8 @@ const WORKFLOW_STAGES = [
       { key: 'Team credit', value: 'Every member credited' },
     ],
     sampleRows: [
-      { label: 'Confirmed by the Project Owner', weight: 100 },
-      { label: 'Published Public Case Study', weight: 100 },
+      { label: 'Confirmed by the Project Owner', status: 'Verified' },
+      { label: 'Published Public Case Study', status: 'Public' },
     ],
   },
 ];
@@ -123,7 +124,7 @@ export function LandingPage() {
     <div className="divide-y divide-[var(--border-hairline)]">
       {/* 1. Hero — Asymmetric Architecture + Interactive Execution Ledger */}
       <section className="bg-[var(--bg-canvas)]">
-        <div className="synergia-container py-14 sm:py-20 lg:py-24">
+        <div className="synergia-container py-12 sm:py-16 lg:py-20">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-6 space-y-6">
               <p className="text-sm font-medium text-[var(--accent)]">
@@ -250,19 +251,35 @@ export function LandingPage() {
                   </div>
 
                   <div className="space-y-2.5 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 p-3.5">
-                    {activeStage.sampleRows.map((row) => (
-                      <div key={row.label} className="space-y-1">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-medium text-[var(--text-primary)]">
-                            {row.label}
-                          </span>
-                          <span className="font-mono text-[var(--text-muted)] tnum">
-                            {row.weight}%
-                          </span>
+                    {activeStage.sampleRows.map((row) =>
+                      row.weight != null ? (
+                        <div key={row.label} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-medium text-[var(--text-primary)]">
+                              {row.label}
+                            </span>
+                            <span className="font-mono text-[var(--text-muted)] tnum">
+                              {row.weight}%
+                            </span>
+                          </div>
+                          <ProgressBar value={row.weight} label={row.label} />
                         </div>
-                        <ProgressBar value={row.weight} label={row.label} />
-                      </div>
-                    ))}
+                      ) : (
+                        <div
+                          key={row.label}
+                          className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs"
+                        >
+                          <span className="inline-flex items-center gap-2 font-medium text-[var(--text-primary)]">
+                            <CheckCircle2
+                              className="h-3.5 w-3.5 shrink-0 text-[var(--success)]"
+                              aria-hidden="true"
+                            />
+                            <span>{row.label}</span>
+                          </span>
+                          <Badge variant="success">{row.status}</Badge>
+                        </div>
+                      )
+                    )}
                   </div>
 
                   <dl className="grid gap-3 sm:grid-cols-3 border-t border-[var(--border-hairline)] pt-3.5 text-xs">
@@ -282,43 +299,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 2. Platform Credibility & Core Value Proposition */}
-      <section className="bg-[var(--bg-surface)] py-14 sm:py-16">
-        <div className="synergia-container">
-          <div className="grid gap-8 md:grid-cols-3 md:divide-x md:divide-[var(--border-hairline)]">
-            <div className="space-y-2 md:pr-6">
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                Clear goals before anyone applies
-              </h2>
-              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Organizations explain real constraints, expected deliverables, and how solutions
-                will be judged so nobody has to guess what good work looks like.
-              </p>
-            </div>
-            <div className="space-y-2 md:px-6">
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                Everything your team needs in one place
-              </h2>
-              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Accepted applicants get a calm, private workspace for checklists, task boards,
-                shared files, discussions, and versioned handoffs.
-              </p>
-            </div>
-            <div className="space-y-2 md:pl-6">
-              <h2 className="text-base font-semibold text-[var(--text-primary)]">
-                Real results with honest labels
-              </h2>
-              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                Every completed project clearly shows whether outcomes were checked by the project
-                owner, backed by proof files, or tested in the field.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. How SYNERGIA Works */}
-      <section className="py-16 sm:py-20">
+      {/* 2. How SYNERGIA Works */}
+      <section className="bg-[var(--bg-surface)] py-12 sm:py-16">
         <div className="synergia-container space-y-10">
           <SectionHeader
             eyebrow="Step by Step"
@@ -366,8 +348,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 4. Challenge Discovery Preview (Real API Data) */}
-      <section className="bg-[var(--bg-surface)] py-16 sm:py-20">
+      {/* 3. Challenge Discovery Preview (Real API Data) */}
+      <section className="py-12 sm:py-16">
         <div className="synergia-container space-y-8">
           <SectionHeader
             title="Open challenges seeking project teams"
@@ -396,8 +378,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 5 & 6. Builder Experience & Organization Experience */}
-      <section className="py-16 sm:py-20">
+      {/* 4. Builder Experience & Organization Experience */}
+      <section className="bg-[var(--bg-surface)] py-12 sm:py-16">
         <div className="synergia-container grid gap-6 lg:grid-cols-2">
           <Card className="p-6 sm:p-8 flex flex-col justify-between space-y-6">
             <div className="space-y-4">
@@ -490,8 +472,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 7 & 8. Workspace Execution & Evaluation Rigor */}
-      <section className="bg-[var(--bg-surface)] py-16 sm:py-20">
+      {/* 5. Workspace Execution & Evaluation Rigor */}
+      <section className="py-12 sm:py-16">
         <div className="synergia-container grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-5 space-y-4">
             <p className="text-xs font-medium text-[var(--accent)]">Workspaces &amp; Reviews</p>
@@ -574,8 +556,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 9. Public Impact Registry Preview */}
-      <section className="py-16 sm:py-20">
+      {/* 6. Public Impact Registry Preview */}
+      <section className="bg-[var(--bg-surface)] py-12 sm:py-16">
         <div className="synergia-container space-y-8">
           <SectionHeader
             title="Published solutions with transparent proof"
@@ -627,7 +609,7 @@ export function LandingPage() {
                               {m.metricName}
                             </span>
                             <span className="font-mono font-semibold text-[var(--text-primary)] tnum">
-                              {m.metricValue} {m.unit}
+                              {formatMetricValue(m.metricValue, m.unit)}
                             </span>
                           </div>
                         ))}
@@ -651,8 +633,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 10. Trust, Security & Transparency */}
-      <section className="bg-[var(--bg-surface)] py-16">
+      {/* 7. Trust, Security & Transparency */}
+      <section className="py-12 sm:py-14">
         <div className="synergia-container space-y-8">
           <SectionHeader
             title="Built to protect your team, privacy, and credit"
@@ -705,8 +687,8 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 11. Final Conversion */}
-      <section className="py-16 sm:py-20">
+      {/* 8. Final Conversion */}
+      <section className="py-12 sm:py-16">
         <div className="synergia-container">
           <Card variant="elevated" className="p-8 sm:p-10">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">

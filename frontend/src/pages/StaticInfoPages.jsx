@@ -224,21 +224,21 @@ export function TrustAndSafetyPage() {
         <Card className="p-5 space-y-2">
           <Lock className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Authentication &amp; Sessions
+            Safe Sign-In &amp; Recovery Codes
           </h3>
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Argon2id password hashing, short-lived memory-bound JWTs, rotating HttpOnly refresh
-            cookies with replay revocation, and 8 single-use recovery codes.
+            Modern password protection (Argon2id), rotating HttpOnly session cookies that guard
+            against replay, and 8 single-use recovery codes saved at signup.
           </p>
         </Card>
         <Card className="p-5 space-y-2">
           <ShieldCheck className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
           <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Workspace Isolation (BOLA Defense)
+            Private Team Workspace Controls
           </h3>
           <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Every workspace REST call, STOMP WebSocket subscription, SSE notification stream, and
-            file download validates user membership server-side.
+            Every workspace screen, live update stream, team discussion, and file download checks
+            your project membership on the server before returning any data.
           </p>
         </Card>
         <Card className="p-5 space-y-2">
@@ -321,6 +321,41 @@ export function LegalPage({ type }) {
             </Button>
           </div>
         </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+export function NotFoundPage() {
+  return (
+    <div className="synergia-container py-16 sm:py-24">
+      <Card variant="elevated" className="mx-auto max-w-xl p-8 sm:p-10 space-y-5 text-center">
+        <p className="font-mono text-xs font-semibold uppercase tracking-[0.08em] text-[var(--accent)]">
+          Error 404
+        </p>
+        <div className="space-y-2">
+          <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
+            Page not found
+          </h1>
+          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+            The link you followed may have moved or does not exist. Explore open challenges, browse
+            verified solutions, or return to the homepage.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <Button asChild>
+            <Link to="/challenges">
+              Browse Open Challenges
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to="/solutions">Impact Registry</Link>
+          </Button>
+          <Button asChild variant="ghost">
+            <Link to="/">Go to Home</Link>
+          </Button>
+        </div>
       </Card>
     </div>
   );

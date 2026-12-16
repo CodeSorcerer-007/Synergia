@@ -65,11 +65,26 @@ const HUMAN_LABELS = {
   STARTUP: 'Startup',
   ENTERPRISE: 'Company',
   MEMBERS_ONLY: 'Members Only',
+  SOFTWARE_SYSTEMS: 'Software & Civic Systems',
+  PUBLIC_SERVICES: 'Public Services & Health',
+  HARDWARE_IOT: 'Hardware & Field IoT',
+  SUSTAINABILITY: 'Climate & Sustainability',
+  ACCESSIBILITY: 'Accessibility & Inclusion',
+  EDUCATION: 'Education & Open Learning',
 };
+
+export function formatMetricValue(value, unit) {
+  if (value == null) return '';
+  const cleanValue = String(value).replace(/\+-/g, '±').trim();
+  if (!unit) return cleanValue;
+  const cleanUnit = String(unit).trim();
+  if (!cleanUnit) return cleanValue;
+  return cleanUnit.startsWith('%') ? `${cleanValue}${cleanUnit}` : `${cleanValue} ${cleanUnit}`;
+}
 
 export function humanizeToken(value) {
   if (!value) return '';
-  const key = String(value).trim().toUpperCase();
+  const key = String(value).trim().toUpperCase().replaceAll('-', '_');
   if (HUMAN_LABELS[key]) {
     return HUMAN_LABELS[key];
   }

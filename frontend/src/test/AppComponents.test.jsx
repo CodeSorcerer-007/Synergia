@@ -11,8 +11,9 @@ import { ChallengeCard } from '@/components/challenges/ChallengeCard';
 import { ChallengesPage } from '@/pages/ChallengesPage';
 import { SolutionsPage } from '@/pages/SolutionsPages';
 import { LoginPage, RecoverPage } from '@/pages/AuthPages';
+import { NotFoundPage } from '@/pages/StaticInfoPages';
 import { api, ApiError } from '@/lib/api/client';
-import { humanizeToken } from '@/lib/formatters';
+import { formatMetricValue, humanizeToken } from '@/lib/formatters';
 import { sanitizeRedirectPath } from '@/lib/utils';
 import { BuilderDashboardPage } from '@/pages/BuilderDashboardPage';
 import { challengeSchema, loginSchema, registerSchema } from '@/lib/validation/schemas';
@@ -385,5 +386,28 @@ describe('ChallengesPage search and API integration states', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('1. Help solve a problem')).toBeInTheDocument();
     getSpy.mockRestore();
+  });
+
+  it('formats metric percentages without extra whitespace and humanizes domain tags', () => {
+    expect(formatMetricValue('98.4', '% notices')).toBe('98.4% notices');
+    expect(formatMetricValue('6.2', '% page area')).toBe('6.2% page area');
+    expect(formatMetricValue('+-2.1', 'mg/L')).toBe('±2.1 mg/L');
+    expect(formatMetricValue('14', 'issues/book')).toBe('14 issues/book');
+    expect(humanizeToken('public-services')).toBe('Public Services & Health');
+    expect(humanizeToken('sustainability')).toBe('Climate & Sustainability');
+  });
+
+  it('renders NotFoundPage with helpful recovery navigation', () => {
+    wrap(<NotFoundPage />);
+    expect(screen.getByText('Error 404')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Browse Open Challenges/i })).toHaveAttribute(
+      'href',
+      '/challenges'
+    );
+    expect(screen.getByRole('link', { name: /Impact Registry/i })).toHaveAttribute(
+      'href',
+      '/solutions'
+    );
   });
 });

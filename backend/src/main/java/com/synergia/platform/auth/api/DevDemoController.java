@@ -23,9 +23,9 @@ public class DevDemoController {
             List.of(
                 new DemoAccountOption("Builder Lead (Maya)", "maya@synergia.local", "TEAM_LEAD", "Active workspace lead & builder"),
                 new DemoAccountOption("Builder UI/A11y (Arjun)", "arjun@synergia.local", "CONTRIBUTOR", "Frontend & WCAG contributor"),
-                new DemoAccountOption("Org Publisher (Metro Housing)", "civic@synergia.local", "ORG_OWNER", "Publishes challenges & reviews apps"),
-                new DemoAccountOption("Moderator (Daniel)", "mod@synergia.local", "MODERATOR", "Moderation & challenge review queue"),
-                new DemoAccountOption("Platform Admin (Claire)", "admin@synergia.local", "PLATFORM_ADMIN", "Full platform oversight & audit logs")
+                new DemoAccountOption("Org Publisher (Kerala Relief)", "civic@synergia.local", "ORG_OWNER", "Publishes challenges & reviews apps"),
+                new DemoAccountOption("Moderator (Rohan)", "mod@synergia.local", "MODERATOR", "Moderation & challenge review queue"),
+                new DemoAccountOption("Platform Admin (Kavita)", "admin@synergia.local", "PLATFORM_ADMIN", "Full platform oversight & audit logs")
             )
         );
     }

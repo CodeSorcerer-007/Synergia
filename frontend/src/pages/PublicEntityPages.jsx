@@ -35,6 +35,7 @@ import {
 } from '@/components/ui/overlay';
 import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
 import { formatDate, humanizeToken } from '@/lib/formatters';
+import { usePageMeta } from '@/lib/seo';
 
 export function BuilderProfilePage() {
   const { username } = useParams();
@@ -74,6 +75,12 @@ export function BuilderProfilePage() {
     },
   });
 
+  const profile = profileQuery.data;
+  usePageMeta({
+    title: profile ? `${profile.displayName} (@${profile.username})` : 'Builder Profile',
+    description: profile?.headline || profile?.biography,
+  });
+
   if (profileQuery.isLoading) {
     return (
       <div className="synergia-container py-10">
@@ -93,7 +100,6 @@ export function BuilderProfilePage() {
     );
   }
 
-  const profile = profileQuery.data;
   const isOwner = isAuthenticated && user?.userId === profile.userId;
   const contributions = contributionsQuery.data || [];
 
@@ -222,7 +228,7 @@ export function BuilderProfilePage() {
                     <div className="flex flex-wrap gap-1.5">
                       {profile.interests.map((i) => (
                         <Badge key={i} variant="neutral">
-                          {i}
+                          {humanizeToken(i)}
                         </Badge>
                       ))}
                     </div>
@@ -398,6 +404,10 @@ export function OrganizationProfilePage() {
   });
 
   const org = orgQuery.data;
+  usePageMeta({
+    title: org?.name || 'Organization Profile',
+    description: org?.description,
+  });
 
   const challengesQuery = useQuery({
     queryKey: ['organization-challenges', org?.id],

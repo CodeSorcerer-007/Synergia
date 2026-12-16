@@ -318,7 +318,7 @@ export function AppShell({ children }) {
                   Challenges
                 </NavLink>
                 <NavLink to="/solutions" className={navLinkClass}>
-                  Public Impact Registry
+                  Solutions
                 </NavLink>
                 <NavLink to="/how-it-works" className={navLinkClass}>
                   How it Works

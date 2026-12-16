@@ -60,7 +60,11 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
     );
     expect(overflow).toBe(false);
 
-    // Unauthenticated route protection check
+    // Unauthenticated route protection & 404 check
+    await page.goto('/nonexistent-route-check');
+    await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+    await expect(page).toHaveTitle(/Page Not Found — SYNERGIA/);
+
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/login/);
     expect(errors).toEqual([]);
@@ -324,7 +328,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
 
   test('Journey 10: Dev Moderator & Admin moderation queue flow', async ({ page }) => {
     await page.goto('/login');
-    await page.getByText('Moderator (Daniel)').click();
+    await page.getByText('Moderator (Rohan)').click();
     await page.getByRole('button', { name: 'Sign in' }).click();
 
     await expect(page).toHaveURL(/\/dashboard/);
