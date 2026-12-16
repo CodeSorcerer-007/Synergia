@@ -211,6 +211,15 @@ export function ApplicationReviewPage() {
                       <Badge variant={statusToBadgeVariant(app.status)}>
                         {humanizeToken(app.status)}
                       </Badge>
+                      {app.clarificationPrompt &&
+                      !app.clarificationResponse &&
+                      !['ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(app.status) ? (
+                        <Badge variant="warning">Awaiting Reply</Badge>
+                      ) : null}
+                      {app.clarificationResponse &&
+                      !['ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(app.status) ? (
+                        <Badge variant="success">Clarification Replied</Badge>
+                      ) : null}
                     </div>
                     {app.applicantHeadline ? (
                       <p className="text-xs text-[var(--text-secondary)]">

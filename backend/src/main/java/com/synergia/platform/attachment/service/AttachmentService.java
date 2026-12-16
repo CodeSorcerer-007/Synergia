@@ -127,8 +127,29 @@ public class AttachmentService {
 
     public record DownloadPayload(Attachment attachment, InputStream stream, String signedUrl) {}
 
+    public record DownloadAccessResponse(String mode, String signedUrl, String filename) {}
+
     @Transactional(readOnly = true)
     public DownloadPayload prepareDownload(UUID attachmentId, SynergiaUserPrincipal actor) {
+        Attachment attachment = authorizeAndLoadAttachment(attachmentId, actor);
+        var signed = storageAdapter.createSignedDownloadUrl(attachment.getStorageKey(), attachment.getDisplayFilename());
+        if (signed.isPresent()) {
+            return new DownloadPayload(attachment, null, signed.get());
+        }
+        return new DownloadPayload(attachment, storageAdapter.openStream(attachment.getStorageKey()), null);
+    }
+
+    @Transactional(readOnly = true)
+    public DownloadAccessResponse resolveDownloadAccess(UUID attachmentId, SynergiaUserPrincipal actor) {
+        Attachment attachment = authorizeAndLoadAttachment(attachmentId, actor);
+        var signed = storageAdapter.createSignedDownloadUrl(attachment.getStorageKey(), attachment.getDisplayFilename());
+        if (signed.isPresent()) {
+            return new DownloadAccessResponse("SIGNED_URL", signed.get(), attachment.getDisplayFilename());
+        }
+        return new DownloadAccessResponse("STREAM", null, attachment.getDisplayFilename());
+    }
+
+    private Attachment authorizeAndLoadAttachment(UUID attachmentId, SynergiaUserPrincipal actor) {
         Attachment attachment = attachmentRepository.findById(attachmentId)
             .orElseThrow(() -> new ResourceNotFoundException("Attachment not found."));
 
@@ -137,12 +158,7 @@ public class AttachmentService {
         } else if (!"PUBLIC".equals(attachment.getVisibility()) && !attachment.getUploaderId().equals(actor.userId()) && !actor.isAdmin()) {
             throw new ForbiddenActionException("You do not have permission to download this attachment.");
         }
-
-        var signed = storageAdapter.createSignedDownloadUrl(attachment.getStorageKey(), attachment.getDisplayFilename());
-        if (signed.isPresent()) {
-            return new DownloadPayload(attachment, null, signed.get());
-        }
-        return new DownloadPayload(attachment, storageAdapter.openStream(attachment.getStorageKey()), null);
+        return attachment;
     }
 
     @Transactional

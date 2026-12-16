@@ -76,7 +76,7 @@ For a narrated demo walkthrough and recording checklist, see [docs/WALKTHROUGH_G
 - **Structured Challenge Publishing**: Multi-section problem specification, practical constraints, required skills, visibility controls (`PUBLIC`, `ORGANIZATION`, `INVITE_ONLY`), optional off-platform grant metadata, and 100%-weighted evaluation rubrics with 1-click rebalancing.
 - **Deterministic Matching & Application Triage**: Explainable skill and interest scoring (`MatchingService`), shortlisting, back-and-forth clarification threads, participant capacity enforcement, and atomic acceptance that provisions a team and private workspace in a single transaction.
 - **Private Real-Time Team Workspaces**: Strict server-side membership isolation (`403 Forbidden` to outsiders), milestones with automatic completion percentages, List & Kanban task views (with optimistic locking and keyboard/touch status controls), scoped `@mention` discussions, research library, Architecture Decision Records (ADRs), and live STOMP WebSocket updates.
-- **Magic-Byte Validated File Delivery**: Pluggable storage (`local` disk, S3-compatible Backblaze B2 / Cloudflare R2, or `disabled`), binary magic-byte and extension-to-MIME cross-validation, strict UTF-8 text checks, and rollback-safe blob management.
+- **Magic-Byte Validated File Delivery**: Pluggable storage (`local` disk, S3-compatible Backblaze B2 / Cloudflare R2 via AWS SDK S3, or `disabled`), binary magic-byte and extension-to-MIME cross-validation, strict UTF-8 text checks, authenticated download-access URL resolution (`/attachments/{id}/download-access`), and rollback-safe blob management.
 - **Versioned Deliverables & Bidirectional Blind Evaluation**: Teams submit versioned packages (`v1`, `v2+`), evaluators score each criterion with live weighted totals, and blind evaluation masks team/submitter identities from evaluators while masking evaluator identities (`Blind Evaluator #N`) from team members.
 - **Public Impact Registry & Contributor Attribution**: Full-text and trigram search, baseline-to-result impact metrics, explicit verification tiers (`Platform Verified`, `Publisher Confirmed`, `Evidence Attached`, `Self Reported`), contributor dispute handling, and database-enforced showcase separation.
 - **Security, Moderation & Privacy Controls**: Argon2id password hashing, constant-time login checks, rotating `HttpOnly` refresh cookies with `Origin` validation and token-reuse family revocation, 8 one-time recovery codes, live JWT/WebSocket/SSE revocation, confidential safety reporting with owner appeals, JSON data export, and profile visibility controls.
@@ -144,11 +144,14 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete module breakdo
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Frontend** | React 19, JavaScript (`.js`/`.jsx`), Vite 7, Tailwind CSS v4, Radix UI, TanStack Query v5, React Hook Form, Zod v4, Recharts, Framer Motion, Lucide React |
-| **Backend** | Java 25 LTS, Spring Boot 4.2, Spring Security, Spring Data JPA / Hibernate (`ddl-auto=validate`), PostgreSQL 17/18, Flyway (`V1`–`V6`), STOMP WebSockets, Server-Sent Events (SSE) |
-| **Caching, Storage & Mail** | Optional Valkey/Redis with automatic Caffeine fallback; local disk or S3-compatible (Backblaze B2 / Cloudflare R2) storage adapter; optional Mailpit SMTP or Resend adapter with recovery-code fallback |
-| **Testing & CI** | JUnit 5, Mockito, Testcontainers / PostgreSQL integration tests, JaCoCo, Vitest, Testing Library, Playwright Chromium E2E, GitHub Actions |
-| **Hosting** | Vercel Hobby (frontend) + Render Free Docker Web Service (backend) + managed PostgreSQL |
+| **Frontend Core & Routing** | React 19, JavaScript (`.js`/`.jsx`), React Router v7, Vite 7 |
+| **UI, Styling & Animation** | Tailwind CSS v4 (`@tailwindcss/vite`), Radix UI (`avatar`, `dialog`, `dropdown-menu`, `slot`, `switch`, `tabs`, `tooltip`), `class-variance-authority`, `clsx`, `tailwind-merge`, Framer Motion, Lucide React, Recharts |
+| **Forms, State & Realtime** | TanStack Query v5, React Hook Form (`@hookform/resolvers`), Zod v4, `@stomp/stompjs`, EventSource (SSE) |
+| **Backend Framework & Security** | Java 25 LTS (Eclipse Temurin, Virtual Threads), Spring Boot 4.2 (`webmvc`, `validation`, `actuator`, `restclient`, `cache`), Spring Security, OAuth2 Resource Server (HS256 JWT), BouncyCastle (`Argon2id` + BCrypt upgrade) |
+| **Database, Migrations & Search** | PostgreSQL 17/18 (`pg_trgm` trigram & FTS GIN), Spring Data JPA / Hibernate (`ddl-auto=validate`), Flyway (`V1`–`V6`) |
+| **Caching, Storage & Mail** | Optional Valkey / Redis (`spring-boot-starter-data-redis`) with Caffeine fallback; AWS SDK for Java S3 (`url-connection-client` for Backblaze B2 / Cloudflare R2) or local disk adapter; Spring Mail SMTP (Mailpit / SMTP relay) or Resend HTTP API with recovery-code fallback |
+| **Testing, Linting & Coverage** | JUnit 5, Mockito, Spring Boot Test, Testcontainers (`postgres:18-alpine`, `valkey:8-alpine`), JaCoCo, Vitest, Testing Library, Playwright Chromium E2E, ESLint 9, Prettier |
+| **Containers, CI/CD & Hosting** | Docker / Docker Compose (`postgres:18-alpine`, `valkey:8-alpine`, `axllent/mailpit`), GitHub Actions, Vercel Hobby (frontend), Render Free Docker Web Service (backend) |
 
 ---
 

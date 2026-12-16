@@ -610,6 +610,11 @@ export function ApplicationsPage() {
                       <Badge variant={statusToBadgeVariant(app.status)}>
                         {humanizeToken(app.status)}
                       </Badge>
+                      {app.clarificationPrompt &&
+                      !app.clarificationResponse &&
+                      !['ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(app.status) ? (
+                        <Badge variant="warning">Question Asked</Badge>
+                      ) : null}
                       <span className="text-xs text-[var(--text-muted)]">
                         Submitted {formatDate(app.createdAt)}
                       </span>

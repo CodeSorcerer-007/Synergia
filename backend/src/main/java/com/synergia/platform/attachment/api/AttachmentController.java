@@ -2,6 +2,7 @@ package com.synergia.platform.attachment.api;
 
 import com.synergia.platform.attachment.service.AttachmentService;
 import com.synergia.platform.attachment.service.AttachmentService.AttachmentResponse;
+import com.synergia.platform.attachment.service.AttachmentService.DownloadAccessResponse;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import java.net.URI;
 import java.util.List;
@@ -45,6 +46,12 @@ public class AttachmentController {
     public List<AttachmentResponse> listWorkspaceAttachments(@PathVariable UUID workspaceId) {
         var user = SynergiaUserPrincipal.currentRequired();
         return attachmentService.listWorkspaceAttachments(workspaceId, user);
+    }
+
+    @GetMapping("/attachments/{attachmentId}/download-access")
+    public DownloadAccessResponse downloadAccess(@PathVariable UUID attachmentId) {
+        var user = SynergiaUserPrincipal.currentRequired();
+        return attachmentService.resolveDownloadAccess(attachmentId, user);
     }
 
     @GetMapping("/attachments/{attachmentId}/download")

@@ -61,11 +61,11 @@ flowchart LR
 
 ## Frontend SPA Architecture (`frontend/src`)
 
-- **Core Stack**: React 19 (pure JavaScript `.js`/`.jsx`), Vite 7, Tailwind CSS v4, Radix UI (`avatar`, `dialog`, `dropdown-menu`, `slot`, `switch`, `tabs`, `tooltip`), TanStack Query v5, React Hook Form + Zod v4, Framer Motion, Recharts, Lucide React.
+- **Core Stack**: React 19 (pure JavaScript `.js`/`.jsx`), React Router v7, Vite 7, Tailwind CSS v4 (`@tailwindcss/vite`, `class-variance-authority`, `clsx`, `tailwind-merge`), Radix UI (`avatar`, `dialog`, `dropdown-menu`, `slot`, `switch`, `tabs`, `tooltip`), TanStack Query v5, React Hook Form + Zod v4, Framer Motion, Recharts, Lucide React, `@stomp/stompjs`, ESLint 9, Prettier, Vitest, Testing Library, Playwright.
 - **Code Splitting & Performance**: Route-level `React.lazy`/`Suspense` across all major views (including the `/presentation` animated 7-slide viewer and fullscreen theater mode), lazy-loaded `OrgApplicationFunnelChart` (`charts-vendor` isolated from non-org routes), explicit Rollup vendor chunks (`react-vendor`, `radix-vendor`, `charts-vendor`, `motion-vendor`, `realtime-vendor`, `icons-vendor`), and immutable asset caching on `/assets/*`.
 - **Networking & Realtime**:
   - Vercel `/api/:path*` rewrites transparently to `https://synergia-api.onrender.com/api/:path*` so `SameSite=Lax` refresh cookies operate as first-party cookies.
-  - `client.js` coordinates token refresh across tabs via `navigator.locks` + `BroadcastChannel` and retries authenticated attachment downloads transparently on expired tokens.
+  - `client.js` coordinates token refresh across tabs via `navigator.locks` + `BroadcastChannel` and fetches authenticated `/attachments/{id}/download-access` metadata so S3/Backblaze B2 downloads open directly via presigned URLs without cross-origin CSP `connect-src` failures, while local disk attachments stream through the origin proxy with transparent 401 refresh retries.
   - `WorkspacePage` connects `@stomp/stompjs` via `resolveWsBrokerUrl()` only after workspace authorization succeeds, using single-use `POST /api/v1/auth/ws-ticket` tokens.
   - `AuthProvider` maintains SSE notification streams with single-use tickets and exponential backoff on reconnect.
 

@@ -500,6 +500,7 @@ export function RecoverPage() {
           <Input
             id="rec-email"
             type="email"
+            autoComplete="email"
             placeholder="ananya@example.in"
             error={form.formState.errors.email?.message}
             {...form.register('email')}

@@ -13,6 +13,8 @@ import { AdminPage } from '@/pages/AdminPage';
 import { BuilderProfilePage } from '@/pages/PublicEntityPages';
 import { BuilderDashboardPage } from '@/pages/BuilderDashboardPage';
 import { WorkspacePage } from '@/pages/WorkspacePage';
+import { FilesTab, ResearchTab } from '@/components/workspace/KnowledgeAndFilesTabs';
+import { ApplicationReviewPage } from '@/pages/ApplicationReviewPage';
 
 function wrap(ui, initialEntries = ['/']) {
   const qc = new QueryClient({
@@ -343,6 +345,122 @@ describe('SYNERGIA workflow components & guardrails', () => {
       expect(screen.getByText('Ananya Rao')).toBeInTheDocument();
       expect(screen.getByText('No recorded contributions yet')).toBeInTheDocument();
     });
+
+    getSpy.mockRestore();
+  });
+
+  it('uses download-access SIGNED_URL directly in FilesTab without cross-origin fetch', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/workspaces/ws-dl/attachments') {
+        return [
+          {
+            id: 'att-1',
+            displayFilename: 'concentrator-spec.md',
+            mimeType: 'text/markdown',
+            sizeBytes: 2048,
+            createdAt: '2026-12-16T08:00:00Z',
+          },
+        ];
+      }
+      if (path === '/attachments/att-1/download-access') {
+        return {
+          mode: 'SIGNED_URL',
+          signedUrl: 'https://s3.us-east-005.backblazeb2.com/synergia/signed-spec',
+          filename: 'concentrator-spec.md',
+        };
+      }
+      return [];
+    });
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    const user = userEvent.setup();
+    wrap(<FilesTab workspace={{ id: 'ws-dl', canWriteCollaboration: true }} />);
+
+    expect(await screen.findByText('concentrator-spec.md')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Download' }));
+
+    await waitFor(() => {
+      expect(getSpy).toHaveBeenCalledWith('/attachments/att-1/download-access');
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    clickSpy.mockRestore();
+    fetchSpy.mockRestore();
+    getSpy.mockRestore();
+  });
+
+  it('submits ResearchTab field interview without URL and links workspace attachment cleanly', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path === '/workspaces/ws-res/attachments') {
+        return [{ id: 'att-9', displayFilename: 'ward-checklist.md' }];
+      }
+      return [];
+    });
+    const postSpy = vi.spyOn(api, 'post').mockResolvedValue({ id: 'res-1' });
+
+    const user = userEvent.setup();
+    wrap(<ResearchTab workspace={{ id: 'ws-res', canWriteCollaboration: true }} />);
+
+    await screen.findByLabelText(/Workspace Attachment/i);
+    await user.type(screen.getByLabelText(/Title/i), 'Night Shift Ward Notes');
+    await user.selectOptions(screen.getByLabelText(/Source Type/i), 'INTERVIEW');
+    await user.selectOptions(screen.getByLabelText(/Workspace Attachment/i), 'att-9');
+    await user.type(
+      screen.getByLabelText(/Key Findings \/ Notes/i),
+      'Captured offline log intervals from 4 ward nurses.'
+    );
+    await user.click(screen.getByRole('button', { name: 'Save Research Reference' }));
+
+    await waitFor(() => {
+      expect(postSpy).toHaveBeenCalledWith('/workspaces/ws-res/research-items', {
+        title: 'Night Shift Ward Notes',
+        sourceType: 'INTERVIEW',
+        url: null,
+        attachmentId: 'att-9',
+        summary: 'Captured offline log intervals from 4 ward nurses.',
+      });
+    });
+
+    postSpy.mockRestore();
+    getSpy.mockRestore();
+  });
+
+  it('shows Awaiting Reply badge alongside Shortlisted stage in ApplicationReviewPage', async () => {
+    const getSpy = vi.spyOn(api, 'get').mockImplementation(async (path) => {
+      if (path.includes('/applications')) {
+        return {
+          content: [
+            {
+              id: 'app-1',
+              applicantDisplayName: 'Meera Nair',
+              applicantUsername: 'meera-nair-1',
+              applicantHeadline: 'Embedded telemetry engineer',
+              availabilityNote: '18 hrs/week',
+              status: 'SHORTLISTED',
+              motivation: 'Field clinic support.',
+              proposedContribution: 'Offline IndexedDB queue.',
+              clarificationPrompt: 'Share test plan for blackout recovery.',
+              clarificationResponse: null,
+              createdAt: '2026-12-16T08:00:00Z',
+            },
+          ],
+        };
+      }
+      return { id: 'ch-1', title: 'Oxygen Logbook' };
+    });
+
+    wrap(
+      <Routes>
+        <Route path="/challenges/:challengeId/applications" element={<ApplicationReviewPage />} />
+      </Routes>,
+      ['/challenges/ch-1/applications']
+    );
+
+    expect(await screen.findByText('Meera Nair')).toBeInTheDocument();
+    expect(screen.getAllByText('Shortlisted').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Awaiting Reply').length).toBeGreaterThanOrEqual(2);
 
     getSpy.mockRestore();
   });

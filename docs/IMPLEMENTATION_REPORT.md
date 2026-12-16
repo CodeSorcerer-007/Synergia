@@ -25,15 +25,16 @@
 ## 3. Verified Execution Results (Local Windows Environment — Java 25 LTS, PostgreSQL 17.4, Node 24)
 - **Backend (`./mvnw clean verify`)**:
   - Compiled `170` main Java files and `13` test Java files cleanly.
-  - **Surefire Unit Tests**: `31/31` passed (`DomainUnitTest` [8], `MatchingServiceTest` [2], `SecurityAndWorkflowUnitTest` [7], `SecurityHardeningUnitTest` [7], `ShowcaseAndAuthorizationUnitTest` [7]).
-  - **Failsafe PostgreSQL Integration Tests**: `9/9` passed against PostgreSQL 17.4 with Flyway `V1`–`V6` and Hibernate `validate` (`SynergiaPlatformApplicationIT` [1], `SecurityAndAuthIT` [5], `OrganizationAndChallengeBoundaryIT` [1], `WorkspaceIsolationAndDeliveryIT` [1], `ModerationAndPrivacyIT` [1]).
-  - **JaCoCo Coverage**: `LINE 58.7%` (4,133/7,042), `METHOD 55.3%` (1,032/1,866), `CLASS 80.4%` (217/270), `INSTRUCTION 53.6%` (20,291/37,872).
+  - **Surefire Unit Tests**: `33/33` passed (`DomainUnitTest` [8], `MatchingServiceTest` [2], `SecurityAndWorkflowUnitTest` [8], `SecurityHardeningUnitTest` [7], `ShowcaseAndAuthorizationUnitTest` [8]).
+  - **Failsafe PostgreSQL Integration Tests**: `9/9` passed against PostgreSQL with Flyway `V1`–`V6` and Hibernate `validate` (`SynergiaPlatformApplicationIT` [1], `SecurityAndAuthIT` [5], `OrganizationAndChallengeBoundaryIT` [1], `WorkspaceIsolationAndDeliveryIT` [1], `ModerationAndPrivacyIT` [1]).
+  - **JaCoCo Coverage**: `LINE 59.3%` (4,196/7,077), `METHOD 56.1%` (1,051/1,873), `INSTRUCTION 54.2%` (20,636/38,042), `BRANCH 35.3%` (1,017/2,882).
 - **Frontend**:
   - `npm run lint`: `0` errors, `0` warnings.
   - `npm run format:check`: Prettier clean across all files.
-  - `npm test`: `39/39` Vitest tests passed across 4 suites (`AppComponents.test.jsx` [18], `ShowcaseAndA11y.test.jsx` [9], `WorkflowComponents.test.jsx` [8], `AuthSyncAndSecurity.test.jsx` [4]).
+  - `npm test`: `42/42` Vitest tests passed across 4 suites (`AppComponents.test.jsx` [18], `ShowcaseAndA11y.test.jsx` [9], `WorkflowComponents.test.jsx` [11], `AuthSyncAndSecurity.test.jsx` [4]).
+  - `npm audit --omit=dev --audit-level=high`: `0` vulnerabilities.
   - `npm run build`: Built cleanly (`index` entry `154.82 kB` / `43.81 kB` gzipped; `OrgApplicationFunnelChart` lazy-loaded at `1.54 kB` / `0.74 kB` gzipped).
-  - `npx playwright test`: `4/4` end-to-end test suites covering Journeys 1–11 (executed in CI on push; last full local E2E run completed in `35.3s` prior to doc/dead-code cleanup).
+  - `npx playwright test`: `4/4` end-to-end test suites covering Journeys 1–11 (verified locally against Spring Boot + PostgreSQL and executed in CI on push).
 
 ## 4. Measured Local API Benchmarks (5-run median, Spring Boot 4.2 + PostgreSQL 17.4 on localhost)
 | Operation | Median | Min | Max |

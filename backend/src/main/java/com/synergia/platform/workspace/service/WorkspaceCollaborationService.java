@@ -261,13 +261,31 @@ public class WorkspaceCollaborationService {
 
         List<ActivityEventItem> items = new ArrayList<>();
         milestones.forEach(m -> items.add(new ActivityEventItem("MILESTONE", "Milestone: " + m.getTitle(), names.getOrDefault(m.getCreatedBy(), fallbackName), m.getCreatedAt())));
-        tasks.stream().limit(25).forEach(t -> items.add(new ActivityEventItem("TASK", "Task [" + t.getStatus() + "]: " + t.getTitle(), names.getOrDefault(t.getCreatedBy(), fallbackName), t.getUpdatedAt())));
+        tasks.stream().limit(25).forEach(t -> items.add(new ActivityEventItem("TASK", "Task (" + formatActivityStatus(t.getStatus()) + "): " + t.getTitle(), names.getOrDefault(t.getCreatedBy(), fallbackName), t.getUpdatedAt())));
         research.forEach(r -> items.add(new ActivityEventItem("RESEARCH", "Research added: " + r.getTitle(), names.getOrDefault(r.getAddedBy(), fallbackName), r.getCreatedAt())));
-        decisions.forEach(d -> items.add(new ActivityEventItem("DECISION", "Decision [" + d.getStatus() + "]: " + d.getTitle(), names.getOrDefault(d.getOwnerId(), fallbackName), d.getDecidedAt())));
+        decisions.forEach(d -> items.add(new ActivityEventItem("DECISION", "Decision (" + formatActivityStatus(d.getStatus()) + "): " + d.getTitle(), names.getOrDefault(d.getOwnerId(), fallbackName), d.getDecidedAt())));
         comments.stream().filter(c -> !c.isHidden()).forEach(c -> items.add(new ActivityEventItem("DISCUSSION", "Posted a workspace update", names.getOrDefault(c.getAuthorId(), fallbackName), c.getCreatedAt())));
 
         items.sort(Comparator.comparing((ActivityEventItem item) -> item.timestamp()).reversed());
         return items.stream().limit(40).toList();
+    }
+
+    private String formatActivityStatus(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "Updated";
+        }
+        return switch (raw) {
+            case "TODO" -> "To Do";
+            case "IN_PROGRESS" -> "In Progress";
+            case "IN_REVIEW" -> "In Review";
+            case "DONE" -> "Done";
+            case "BLOCKED" -> "Blocked";
+            case "CANCELLED" -> "Cancelled";
+            case "PROPOSED" -> "Proposed";
+            case "ACCEPTED" -> "Accepted";
+            case "SUPERSEDED" -> "Superseded";
+            default -> raw.replace('_', ' ');
+        };
     }
 
     public List<MilestoneResponse> listMilestones(UUID workspaceId, SynergiaUserPrincipal actor) {

@@ -78,8 +78,13 @@ public class WorkspaceKnowledgeService {
     public ResearchItemResponse addResearchItem(UUID workspaceId, SynergiaUserPrincipal actor, CreateResearchItemRequest req) {
         accessGuard.requireCollaborationWrite(workspaceId, actor);
         String validatedUrl = UrlValidator.requireSafeHttpUrl(req.url(), "Research URL");
-        if (validatedUrl == null && req.attachmentId() == null) {
-            throw new BadRequestException("MISSING_SOURCE", "Provide a valid URL or an uploaded file attachment.");
+        String summaryText = trimOrNull(req.summary());
+        String notesText = trimOrNull(req.notes());
+        if (validatedUrl == null && req.attachmentId() == null && summaryText == null && notesText == null) {
+            throw new BadRequestException(
+                "MISSING_SOURCE",
+                "Provide a reference URL, an uploaded workspace attachment, or research notes."
+            );
         }
         if (req.attachmentId() != null) {
             var att = attachmentRepository.findById(req.attachmentId())
@@ -95,10 +100,10 @@ public class WorkspaceKnowledgeService {
             req.title().trim(),
             validatedUrl,
             req.attachmentId(),
-            trimOrNull(req.summary()),
+            summaryText,
             req.sourceType(),
             req.tags() != null ? req.tags().stream().map(t -> t.trim()).distinct().toList() : List.of(),
-            trimOrNull(req.notes()),
+            notesText,
             actor.userId()
         );
         researchRepository.save(item);

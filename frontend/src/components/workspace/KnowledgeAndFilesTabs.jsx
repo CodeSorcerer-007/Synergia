@@ -27,6 +27,52 @@ import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/fee
 import { formatDateTime, humanizeToken } from '@/lib/formatters';
 import { safeExternalHref } from '@/lib/utils';
 
+async function downloadWorkspaceAttachment(attachment, notify) {
+  try {
+    const access = await api.get(`/attachments/${attachment.id}/download-access`);
+    const safeSigned = access?.mode === 'SIGNED_URL' ? safeExternalHref(access.signedUrl) : null;
+    if (safeSigned) {
+      const link = document.createElement('a');
+      link.href = safeSigned;
+      link.rel = 'noopener noreferrer';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return;
+    }
+
+    const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
+    const doFetch = () => {
+      const token = getAccessToken();
+      return fetch(`${base}/attachments/${attachment.id}/download`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: 'include',
+      });
+    };
+    let response = await doFetch();
+    if (response.status === 401) {
+      const refreshed = await refreshSessionToken();
+      if (refreshed?.accessToken) {
+        response = await doFetch();
+      }
+    }
+    if (!response.ok) {
+      throw new Error(`Download failed (${response.status})`);
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = access?.filename || attachment.displayFilename || 'attachment';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (err) {
+    notify({ title: 'Download error', description: err.message, tone: 'danger' });
+  }
+}
+
 export function DiscussionTab({ workspace }) {
   const { notify } = useToast();
   const queryClient = useQueryClient();
@@ -132,6 +178,7 @@ export function ResearchTab({ workspace }) {
   const [title, setTitle] = useState('');
   const [sourceType, setSourceType] = useState('DOCUMENT');
   const [url, setUrl] = useState('');
+  const [attachmentId, setAttachmentId] = useState('');
   const [summary, setSummary] = useState('');
 
   const researchQuery = useQuery({
@@ -139,11 +186,17 @@ export function ResearchTab({ workspace }) {
     queryFn: () => api.get(`/workspaces/${workspace.id}/research-items`),
   });
 
+  const attachmentsQuery = useQuery({
+    queryKey: ['workspace-attachments', workspace.id],
+    queryFn: () => api.get(`/workspaces/${workspace.id}/attachments`),
+  });
+
   const addMutation = useMutation({
     mutationFn: (payload) => api.post(`/workspaces/${workspace.id}/research-items`, payload),
     onSuccess: () => {
       setTitle('');
       setUrl('');
+      setAttachmentId('');
       setSummary('');
       notify({ title: 'Research item logged', tone: 'success' });
       queryClient.invalidateQueries({ queryKey: ['workspace-research', workspace.id] });
@@ -164,6 +217,8 @@ export function ResearchTab({ workspace }) {
     );
   }
   const items = researchQuery.data || [];
+  const attachments = attachmentsQuery.data || [];
+  const attachmentsById = new Map(attachments.map((att) => [att.id, att]));
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
@@ -182,6 +237,7 @@ export function ResearchTab({ workspace }) {
                   title: title.trim(),
                   sourceType,
                   url: url.trim() || null,
+                  attachmentId: attachmentId || null,
                   summary: summary.trim() || null,
                 });
               }}
@@ -222,6 +278,23 @@ export function ResearchTab({ workspace }) {
                 />
               </FormField>
 
+              {attachments.length > 0 ? (
+                <FormField label="Workspace Attachment (optional)" htmlFor="res-attachment">
+                  <SelectNative
+                    id="res-attachment"
+                    value={attachmentId}
+                    onChange={(e) => setAttachmentId(e.target.value)}
+                  >
+                    <option value="">None linked</option>
+                    {attachments.map((att) => (
+                      <option key={att.id} value={att.id}>
+                        {att.displayFilename}
+                      </option>
+                    ))}
+                  </SelectNative>
+                </FormField>
+              ) : null}
+
               <FormField label="Key Findings / Notes" htmlFor="res-summary">
                 <Textarea
                   id="res-summary"
@@ -251,33 +324,53 @@ export function ResearchTab({ workspace }) {
             description="Store datasets, standards, benchmark reports, and interview summaries here."
           />
         ) : (
-          items.map((item) => (
-            <Card key={item.id} className="p-5 space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Badge variant="outline">{humanizeToken(item.sourceType)}</Badge>
-                <span className="text-xs text-[var(--text-muted)]">
-                  Added by {item.addedByDisplayName} · {formatDateTime(item.createdAt)}
-                </span>
-              </div>
-              <h3 className="text-base font-semibold text-[var(--text-primary)]">{item.title}</h3>
-              {item.summary ? (
-                <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                  {item.summary}
-                </p>
-              ) : null}
-              {safeExternalHref(item.url) ? (
-                <a
-                  href={safeExternalHref(item.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
-                >
-                  <span>Open source link</span>
-                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                </a>
-              ) : null}
-            </Card>
-          ))
+          items.map((item) => {
+            const linkedAtt = item.attachmentId ? attachmentsById.get(item.attachmentId) : null;
+            return (
+              <Card key={item.id} className="p-5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Badge variant="outline">{humanizeToken(item.sourceType)}</Badge>
+                  <span className="text-xs text-[var(--text-muted)]">
+                    Added by {item.addedByDisplayName} · {formatDateTime(item.createdAt)}
+                  </span>
+                </div>
+                <h3 className="text-base font-semibold text-[var(--text-primary)]">{item.title}</h3>
+                {item.summary ? (
+                  <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                    {item.summary}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap items-center gap-3">
+                  {safeExternalHref(item.url) ? (
+                    <a
+                      href={safeExternalHref(item.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
+                    >
+                      <span>Open source link</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </a>
+                  ) : null}
+                  {item.attachmentId ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        downloadWorkspaceAttachment(
+                          linkedAtt || { id: item.attachmentId, displayFilename: 'attachment' },
+                          notify
+                        )
+                      }
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      <Paperclip className="h-3 w-3" aria-hidden="true" />
+                      <span>{linkedAtt ? linkedAtt.displayFilename : 'Download linked file'}</span>
+                    </button>
+                  ) : null}
+                </div>
+              </Card>
+            );
+          })
         )}
       </div>
     </div>
@@ -501,38 +594,6 @@ export function FilesTab({ workspace }) {
     },
   });
 
-  const handleAuthenticatedDownload = async (attachment) => {
-    try {
-      const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
-      const doFetch = () => {
-        const token = getAccessToken();
-        return fetch(`${base}/attachments/${attachment.id}/download`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
-          credentials: 'include',
-        });
-      };
-      let response = await doFetch();
-      if (response.status === 401) {
-        const refreshed = await refreshSessionToken();
-        if (refreshed?.accessToken) {
-          response = await doFetch();
-        }
-      }
-      if (!response.ok) {
-        throw new Error(`Download failed (${response.status})`);
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = attachment.displayFilename || 'attachment';
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
-      notify({ title: 'Download error', description: err.message, tone: 'danger' });
-    }
-  };
-
   if (filesQuery.isLoading) return <PageSkeleton rows={2} />;
   if (filesQuery.isError) {
     return (
@@ -614,7 +675,7 @@ export function FilesTab({ workspace }) {
                     type="button"
                     variant="outline"
                     size="xs"
-                    onClick={() => handleAuthenticatedDownload(att)}
+                    onClick={() => downloadWorkspaceAttachment(att, notify)}
                   >
                     <Download className="h-3.5 w-3.5" aria-hidden="true" />
                     Download

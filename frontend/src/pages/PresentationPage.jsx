@@ -96,7 +96,7 @@ const SLIDE_META = [
     shortLabel: '7. Conclusion',
     title: 'Conclusion & Future Scope',
     notes:
-      'Recap verified metrics (31 backend unit, 9 PostgreSQL IT, 39 Vitest, 4 Playwright E2E), future direct B2/R2 upload & OIDC SSO roadmap, and invite questions.',
+      'Recap verified metrics (33 backend unit, 9 PostgreSQL IT, 42 Vitest, 4 Playwright E2E), future direct B2/R2 upload & OIDC SSO roadmap, and invite questions.',
   },
 ];
 
@@ -850,7 +850,7 @@ function renderSlideContent(index, reduced, onZoomImage) {
                 },
                 {
                   title: 'Automated Quality Gate Passing',
-                  desc: '31 backend unit tests, 9 PostgreSQL ITs (Flyway V1–V6), 39 Vitest tests, 4 Playwright E2E suites, 0 prod npm vulnerabilities.',
+                  desc: '33 backend unit tests, 9 PostgreSQL ITs (Flyway V1–V6), 42 Vitest tests, 4 Playwright E2E suites, 0 prod npm vulnerabilities.',
                 },
               ].map((item, idx) => (
                 <StaggerBlock

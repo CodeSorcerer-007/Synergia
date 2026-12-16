@@ -127,12 +127,14 @@ class OrganizationAndChallengeBoundaryIT extends AbstractIntegrationTest {
             .retrieve()
             .toBodilessEntity();
 
-        authedClient(owner.accessToken()).post()
+        Map<String, Object> clarified = requireMap(authedClient(owner.accessToken()).post()
             .uri("/applications/" + appId + "/request-clarification")
             .contentType(MediaType.APPLICATION_JSON)
             .body(Map.of("prompt", "Can you cover offline encryption keys?"))
             .retrieve()
-            .toBodilessEntity();
+            .body(MAP_TYPE));
+        assertEquals("SHORTLISTED", clarified.get("status"));
+        assertEquals("Can you cover offline encryption keys?", clarified.get("clarificationPrompt"));
 
         authedClient(builder.accessToken()).post()
             .uri("/applications/" + appId + "/respond-clarification")

@@ -7,6 +7,7 @@ import static org.mockito.Mockito.*;
 import com.synergia.platform.administration.service.AdminAndDashboardService;
 import com.synergia.platform.administration.service.AdminAndDashboardService.ModerateChallengeRequest;
 import com.synergia.platform.administration.service.AdminAndDashboardService.UpdateUserAdminRequest;
+import com.synergia.platform.attachment.domain.Attachment;
 import com.synergia.platform.attachment.repository.AttachmentRepository;
 import com.synergia.platform.attachment.service.AttachmentService;
 import com.synergia.platform.auth.repository.RefreshSessionRepository;
@@ -29,6 +30,7 @@ import com.synergia.platform.common.events.OutboxEvent;
 import com.synergia.platform.common.events.OutboxEventRepository;
 import com.synergia.platform.common.events.OutboxProcessor;
 import com.synergia.platform.common.exception.BadRequestException;
+import com.synergia.platform.common.exception.ForbiddenActionException;
 import com.synergia.platform.common.exception.InvalidStateTransitionException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
 import com.synergia.platform.common.security.RateLimiterService;
@@ -341,5 +343,52 @@ class SecurityAndWorkflowUnitTest {
         assertEquals(DevSeedInitializer.DEV_PASSWORD, demoAccounts.password());
         assertEquals(5, demoAccounts.accounts().size());
         assertTrue(demoAccounts.accounts().stream().anyMatch(a -> "civic@synergia.local".equals(a.email()) && a.label().contains("Kerala Relief")));
+    }
+
+    @Test
+    void attachmentServiceResolveDownloadAccessHandlesSignedUrlStreamAndForbidden() {
+        AttachmentRepository attachmentRepo = mock();
+        FileStorageAdapter storageAdapter = mock();
+        WorkspaceAccessGuard accessGuard = mock();
+        UserProfileRepository profileRepo = mock();
+        AuditService auditService = mock();
+        AppProperties props = new AppProperties(
+            null, null, null, null, null, null,
+            new AppProperties.StorageProperties("r2", "E:/tmp/synergia", 10_485_760L, null),
+            null, null
+        );
+        AttachmentService service = new AttachmentService(
+            attachmentRepo, storageAdapter, accessGuard, profileRepo, props, auditService
+        );
+
+        UUID wsId = UUID.randomUUID();
+        UUID attId = UUID.randomUUID();
+        UUID memberId = UUID.randomUUID();
+        UUID outsiderId = UUID.randomUUID();
+        SynergiaUserPrincipal member = new SynergiaUserPrincipal(memberId, "m@synergia.local", "USER");
+        SynergiaUserPrincipal outsider = new SynergiaUserPrincipal(outsiderId, "o@synergia.local", "USER");
+
+        Attachment att = new Attachment(
+            attId, "uploads/2026/12/spec.md", "r2", "concentrator-spec.md", "text/markdown",
+            1024L, "sha256hex", memberId, "WORKSPACE", wsId, "WORKSPACE"
+        );
+        when(attachmentRepo.findById(attId)).thenReturn(Optional.of(att));
+        when(storageAdapter.createSignedDownloadUrl("uploads/2026/12/spec.md", "concentrator-spec.md"))
+            .thenReturn(Optional.of("https://s3.us-east-005.backblazeb2.com/bucket/signed"))
+            .thenReturn(Optional.empty());
+
+        var signedRes = service.resolveDownloadAccess(attId, member);
+        assertEquals("SIGNED_URL", signedRes.mode());
+        assertEquals("https://s3.us-east-005.backblazeb2.com/bucket/signed", signedRes.signedUrl());
+        assertEquals("concentrator-spec.md", signedRes.filename());
+
+        var localRes = service.resolveDownloadAccess(attId, member);
+        assertEquals("STREAM", localRes.mode());
+        assertNull(localRes.signedUrl());
+        verify(storageAdapter, never()).openStream(anyString());
+
+        when(accessGuard.requireReadAccess(wsId, outsider))
+            .thenThrow(new ForbiddenActionException("Workspace membership required."));
+        assertThrows(ForbiddenActionException.class, () -> service.resolveDownloadAccess(attId, outsider));
     }
 }

@@ -41,7 +41,10 @@ import com.synergia.platform.user.domain.User;
 import com.synergia.platform.user.domain.UserProfile;
 import com.synergia.platform.user.repository.UserProfileRepository;
 import com.synergia.platform.user.repository.UserRepository;
+import com.synergia.platform.research.domain.ResearchItem;
+import com.synergia.platform.research.repository.ResearchItemRepository;
 import com.synergia.platform.workspace.api.WorkspaceDtos.CreateDecisionRequest;
+import com.synergia.platform.workspace.api.WorkspaceDtos.CreateResearchItemRequest;
 import com.synergia.platform.workspace.domain.Workspace;
 import com.synergia.platform.workspace.service.WorkspaceAccessGuard;
 import com.synergia.platform.workspace.service.WorkspaceAccessGuard.WorkspaceAccessContext;
@@ -328,5 +331,42 @@ class ShowcaseAndAuthorizationUnitTest {
         inOrder.verify(decisionRepo).save(oldRec);
         assertEquals(created.id(), oldRec.getSupersededById());
         assertEquals("SUPERSEDED", oldRec.getStatus());
+    }
+
+    @Test
+    void workspaceKnowledgeAddResearchItemAllowsNotesWithoutUrlAndRejectsBlankSource() {
+        WorkspaceAccessGuard guard = mock();
+        ResearchItemRepository researchRepo = mock();
+        UserProfileRepository profileRepo = mock();
+        WorkspaceEventPublisher publisher = mock();
+
+        WorkspaceKnowledgeService service = new WorkspaceKnowledgeService(
+            guard, researchRepo, mock(), mock(), profileRepo, mock(), publisher
+        );
+
+        UUID wsId = UUID.randomUUID();
+        UUID actorId = UUID.randomUUID();
+        SynergiaUserPrincipal actor = new SynergiaUserPrincipal(actorId, "lead@synergia.test", "USER");
+        when(profileRepo.findById(actorId)).thenReturn(Optional.empty());
+
+        var saved = service.addResearchItem(wsId, actor, new CreateResearchItemRequest(
+            "Dharwad PHC Night Shift Interview",
+            null,
+            null,
+            "Spoke with 4 night-shift nurses about bedside concentrator sieve pressure logs.",
+            "INTERVIEW",
+            List.of("field-notes"),
+            null
+        ));
+        assertEquals("Dharwad PHC Night Shift Interview", saved.title());
+        assertNull(saved.url());
+        verify(researchRepo).save(any(ResearchItem.class));
+
+        BadRequestException emptyEx = assertThrows(BadRequestException.class, () ->
+            service.addResearchItem(wsId, actor, new CreateResearchItemRequest(
+                "Missing Source Stub", null, null, "   ", "DOCUMENT", List.of(), "  "
+            ))
+        );
+        assertEquals("MISSING_SOURCE", emptyEx.getCode());
     }
 }

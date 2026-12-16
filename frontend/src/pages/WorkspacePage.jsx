@@ -87,6 +87,7 @@ export function WorkspacePage() {
     }
     let active = true;
     let retryTimer = null;
+    let retryAttempt = 0;
     const brokerUrl = resolveWsBrokerUrl();
 
     const client = new Client({
@@ -103,16 +104,19 @@ export function WorkspacePage() {
         } catch {
           if (active) setWsConnected(false);
           void client.deactivate();
-          if (active && !retryTimer) {
+          if (active && !retryTimer && retryAttempt < 6) {
+            const delayMs = Math.min(60_000, 3_000 * 2 ** Math.min(retryAttempt, 4));
+            retryAttempt += 1;
             retryTimer = window.setTimeout(() => {
               retryTimer = null;
               if (active) client.activate();
-            }, 5000);
+            }, delayMs);
           }
         }
       },
       onConnect: () => {
         if (!active) return;
+        retryAttempt = 0;
         setWsConnected(true);
         client.subscribe(`/topic/workspaces/${workspaceId}`, () => {
           queryClient.invalidateQueries({ queryKey: ['workspace', workspaceId] });

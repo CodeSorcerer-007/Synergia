@@ -118,6 +118,7 @@ export function AccountSettingsPage() {
               <FormField label="Current Password" htmlFor="sec-cur-pwd" required>
                 <PasswordInput
                   id="sec-cur-pwd"
+                  autoComplete="current-password"
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
@@ -131,6 +132,7 @@ export function AccountSettingsPage() {
               >
                 <PasswordInput
                   id="sec-new-pwd"
+                  autoComplete="new-password"
                   required
                   minLength={10}
                   value={newPassword}
@@ -166,6 +168,7 @@ export function AccountSettingsPage() {
               <FormField label="Confirm Current Password" htmlFor="sec-rot-pwd" required>
                 <PasswordInput
                   id="sec-rot-pwd"
+                  autoComplete="current-password"
                   required
                   value={rotatePassword}
                   onChange={(e) => setRotatePassword(e.target.value)}

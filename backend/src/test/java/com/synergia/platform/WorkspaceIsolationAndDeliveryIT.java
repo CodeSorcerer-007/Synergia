@@ -148,9 +148,18 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
                 .toBodilessEntity()
         );
 
-        // Outsider cannot download workspace attachment
+        Map<String, Object> downloadAccess = requireMap(
+            get(builder.accessToken(), "/attachments/" + attId + "/download-access").body(MAP_TYPE)
+        );
+        assertEquals("STREAM", downloadAccess.get("mode"));
+        assertEquals("report.pdf", downloadAccess.get("filename"));
+
+        // Outsider cannot download workspace attachment or resolve its download link
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
             get(outsider.accessToken(), "/attachments/" + attId + "/download").toBodilessEntity()
+        );
+        assertThrows(HttpClientErrorException.Forbidden.class, () ->
+            get(outsider.accessToken(), "/attachments/" + attId + "/download-access").toBodilessEntity()
         );
 
         // 4. Versioned Submission v1 -> Revision Request -> Submission v2 -> Evaluation -> Finalization -> Public Solution

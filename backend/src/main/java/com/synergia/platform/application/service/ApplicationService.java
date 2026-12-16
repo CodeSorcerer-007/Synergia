@@ -271,13 +271,14 @@ public class ApplicationService {
             throw new InvalidStateTransitionException("Clarification cannot be requested from status " + app.getStatus());
         }
         String from = app.getStatus();
-        app.setStatus("UNDER_REVIEW");
+        String nextStatus = "SHORTLISTED".equals(from) ? "SHORTLISTED" : "UNDER_REVIEW";
+        app.setStatus(nextStatus);
         app.setClarificationPrompt(req.prompt().trim());
         app.setReviewerId(actor.userId());
         app.setReviewedAt(Instant.now());
         applicationRepository.save(app);
 
-        recordEvent(applicationId, actor.userId(), "CLARIFICATION_REQUESTED", from, "UNDER_REVIEW", req.prompt().trim());
+        recordEvent(applicationId, actor.userId(), "CLARIFICATION_REQUESTED", from, nextStatus, req.prompt().trim());
         notificationService.notifyUser(
             app.getApplicantId(),
             "APPLICATIONS",

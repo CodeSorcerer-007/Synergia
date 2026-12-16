@@ -173,27 +173,30 @@ public class AuthService {
             List<String> plaintextCodes = generateAndStoreRecoveryCodes(userId);
             String rawRefreshToken = createRefreshSession(userId, UUID.randomUUID(), clientIp, userAgent);
 
+            boolean emailQueued = enqueueVerificationIfAvailable(user, rawVerificationToken);
             auditService.recordWithActor(
                 userId, normalizedEmail, "USER_REGISTERED", "USER", userId,
                 Map.of("username", username, "emailVerificationAvailable", emailDeliveryService.isEmailDeliveryAvailable())
             );
             AuthSessionResult baseResult = buildAuthSessionResult(
-                user, profile, plaintextCodes, false, rawRefreshToken
+                user, profile, plaintextCodes, emailQueued, rawRefreshToken
             );
             return new PendingVerificationSession(baseResult, user, rawVerificationToken);
         });
 
-        boolean emailSent = sendVerificationIfAvailable(pending.user(), pending.rawVerificationToken());
-        if (emailSent) {
-            AuthResponse base = pending.session().response();
-            AuthResponse updated = new AuthResponse(
-                base.accessToken(),
-                base.expiresInSeconds(),
-                base.user(),
-                base.recoveryCodes(),
-                true
-            );
-            return new AuthSessionResult(updated, pending.session().rawRefreshToken());
+        if (outboxEventRepository == null) {
+            boolean emailSent = sendVerificationIfAvailable(pending.user(), pending.rawVerificationToken());
+            if (emailSent) {
+                AuthResponse base = pending.session().response();
+                AuthResponse updated = new AuthResponse(
+                    base.accessToken(),
+                    base.expiresInSeconds(),
+                    base.user(),
+                    base.recoveryCodes(),
+                    true
+                );
+                return new AuthSessionResult(updated, pending.session().rawRefreshToken());
+            }
         }
         return pending.session();
     }
@@ -467,25 +470,44 @@ public class AuthService {
         return rawRefreshToken;
     }
 
+    private boolean enqueueVerificationIfAvailable(User user, String rawToken) {
+        if (!emailDeliveryService.isEmailDeliveryAvailable() || outboxEventRepository == null) {
+            return false;
+        }
+        outboxEventRepository.save(new OutboxEvent(
+            UUID.randomUUID(),
+            "SEND_EMAIL",
+            verificationEmailPayload(user, rawToken)
+        ));
+        return true;
+    }
+
     private boolean sendVerificationIfAvailable(User user, String rawToken) {
         if (!emailDeliveryService.isEmailDeliveryAvailable()) {
             return false;
         }
+        Map<String, Object> payload = verificationEmailPayload(user, rawToken);
+        String subject = String.valueOf(payload.get("subject"));
+        String body = String.valueOf(payload.get("body"));
+        var res = emailDeliveryService.sendTransactionalEmail(user.getEmail(), subject, body);
+        if (!res.delivered() && !"SKIPPED_UNCONFIGURED".equals(res.status()) && outboxEventRepository != null) {
+            outboxEventRepository.save(new OutboxEvent(
+                UUID.randomUUID(),
+                "SEND_EMAIL",
+                payload
+            ));
+        }
+        return res.delivered();
+    }
+
+    private Map<String, Object> verificationEmailPayload(User user, String rawToken) {
         String origin = properties.mail() != null && properties.mail().frontendOrigin() != null
             ? properties.mail().frontendOrigin()
             : "http://localhost:5173";
         String verifyUrl = origin + "/verify-email?token=" + rawToken;
         String subject = "Verify your SYNERGIA email address";
         String body = "Confirm your email address for SYNERGIA by opening:\n\n" + verifyUrl + "\n\nThis link expires in 24 hours.";
-        var res = emailDeliveryService.sendTransactionalEmail(user.getEmail(), subject, body);
-        if (!res.delivered() && !"SKIPPED_UNCONFIGURED".equals(res.status()) && outboxEventRepository != null) {
-            outboxEventRepository.save(new OutboxEvent(
-                UUID.randomUUID(),
-                "SEND_EMAIL",
-                Map.of("to", user.getEmail(), "subject", subject, "body", body)
-            ));
-        }
-        return res.delivered();
+        return Map.of("to", user.getEmail(), "subject", subject, "body", body);
     }
 
     private <T> T executeInTx(Supplier<T> action) {
