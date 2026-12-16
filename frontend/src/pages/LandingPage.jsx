@@ -371,7 +371,7 @@ export function LandingPage() {
         <div className="synergia-container space-y-8">
           <SectionHeader
             title="Open challenges seeking project teams"
-            description="Active briefs published by municipal housing offices, water districts, transit agencies, and school programs."
+            description="Active briefs published by Indian municipal corporations, watershed trusts, transit labs, clinics, and schools."
             actions={
               <Button asChild variant="outline" size="sm">
                 <Link to="/challenges">Browse all challenges</Link>

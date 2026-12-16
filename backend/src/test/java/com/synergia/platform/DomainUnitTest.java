@@ -21,6 +21,8 @@ import com.synergia.platform.notification.repository.NotificationRepository;
 import com.synergia.platform.notification.service.NotificationService;
 import com.synergia.platform.organization.repository.OrganizationRepository;
 import com.synergia.platform.organization.service.OrganizationService;
+import com.synergia.platform.user.domain.User;
+import com.synergia.platform.user.domain.UserProfile;
 import com.synergia.platform.user.repository.SkillRepository;
 import com.synergia.platform.user.repository.UserProfileRepository;
 import java.time.Duration;
@@ -189,5 +191,12 @@ class DomainUnitTest {
             eq("PUBLISHED"), eq(""), eq(""), eq(""), eq(""), eq(""), eq("WITH_REWARD"), eq(""), eq("popular"),
             argThat(p -> p.getSort().equals(Sort.unsorted()))
         );
+    }
+
+    @Test
+    void newProfilesDefaultToIndianTimezone() {
+        User user = new User(UUID.randomUUID(), "ananya@example.in", "ananya@example.in", "hash", "USER");
+        UserProfile profile = new UserProfile(user, "ananya-rao", "Ananya Rao");
+        assertEquals("Asia/Kolkata", profile.getTimezone());
     }
 }

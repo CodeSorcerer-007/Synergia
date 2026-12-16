@@ -1,6 +1,6 @@
 # SYNERGIA Database Backup & Restore Guide
 
-SYNERGIA keeps all authoritative application state inside PostgreSQL (`public` schema managed by Flyway migrations `V1__init_schema.sql`, `V2__taxonomy_defaults.sql`, and `V3__search_and_performance_indexes.sql`).
+SYNERGIA keeps all authoritative application state inside PostgreSQL (`public` schema managed by Flyway migrations `V1__init_schema.sql`, `V2__taxonomy_defaults.sql`, `V3__search_and_performance_indexes.sql`, and `V4__indian_inr_localization.sql`).
 
 ## Backup (PostgreSQL `pg_dump`)
 

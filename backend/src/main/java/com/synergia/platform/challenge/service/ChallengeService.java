@@ -152,7 +152,8 @@ public class ChallengeService {
         challenge.setMaxParticipants(req.maxParticipants());
         challenge.setMaxTeamSize("SOLO".equals(req.participationMode()) ? 1 : req.maxTeamSize());
         challenge.setRewardDescription(trimOrNull(req.rewardDescription()));
-        challenge.setRewardCurrency(trimOrNull(req.rewardCurrency()));
+        String currency = trimOrNull(req.rewardCurrency());
+        challenge.setRewardCurrency(req.rewardAmountMinor() != null && currency == null ? "INR" : currency);
         challenge.setRewardAmountMinor(req.rewardAmountMinor());
         challenge.setRewardTerms(trimOrNull(req.rewardTerms()));
         challenge.setApplicationOpensAt(req.applicationOpensAt());
@@ -204,7 +205,12 @@ public class ChallengeService {
             challenge.setMaxTeamSize(1);
         }
         if (req.rewardDescription() != null) challenge.setRewardDescription(trimOrNull(req.rewardDescription()));
-        if (req.rewardCurrency() != null) challenge.setRewardCurrency(trimOrNull(req.rewardCurrency()));
+        if (req.rewardCurrency() != null) {
+            String currency = trimOrNull(req.rewardCurrency());
+            challenge.setRewardCurrency(currency != null ? currency : "INR");
+        } else if (req.rewardAmountMinor() != null && trimOrNull(challenge.getRewardCurrency()) == null) {
+            challenge.setRewardCurrency("INR");
+        }
         if (req.rewardAmountMinor() != null) challenge.setRewardAmountMinor(req.rewardAmountMinor());
         if (req.rewardTerms() != null) challenge.setRewardTerms(trimOrNull(req.rewardTerms()));
 

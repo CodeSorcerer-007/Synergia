@@ -114,7 +114,7 @@ export function LoginPage() {
             id="login-email"
             type="email"
             autoComplete="email"
-            placeholder="you@organization.org"
+            placeholder="ananya@civicgroup.in"
             error={form.formState.errors.email?.message}
             {...form.register('email')}
           />
@@ -345,7 +345,7 @@ export function RegisterPage() {
         >
           <Input
             id="reg-name"
-            placeholder="Maya Lin"
+            placeholder="Ananya Rao"
             error={form.formState.errors.displayName?.message}
             {...form.register('displayName')}
           />
@@ -361,7 +361,7 @@ export function RegisterPage() {
             id="reg-email"
             type="email"
             autoComplete="email"
-            placeholder="maya@example.org"
+            placeholder="ananya@example.in"
             error={form.formState.errors.email?.message}
             {...form.register('email')}
           />
@@ -495,7 +495,7 @@ export function RecoverPage() {
           <Input
             id="rec-email"
             type="email"
-            placeholder="you@example.org"
+            placeholder="ananya@example.in"
             error={form.formState.errors.email?.message}
             {...form.register('email')}
           />

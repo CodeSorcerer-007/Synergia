@@ -67,7 +67,7 @@ describe('SYNERGIA workflow components & guardrails', () => {
             priority: 'HIGH',
             milestoneId: 'ms-1',
             milestoneTitle: 'M1 Intake',
-            assigneeDisplayName: 'Maya Lin',
+            assigneeDisplayName: 'Ananya Rao',
             version: 1,
           },
         ];
@@ -213,8 +213,8 @@ describe('SYNERGIA workflow components & guardrails', () => {
       if (path === '/users/me/dashboard') {
         return {
           profile: {
-            displayName: 'Maya Lin',
-            username: 'maya-lin',
+            displayName: 'Ananya Rao',
+            username: 'ananya-rao',
             availability: 'AVAILABLE',
             profileCompletion: { completionPercent: 100 },
           },
@@ -276,7 +276,7 @@ describe('SYNERGIA workflow components & guardrails', () => {
           team: {
             name: 'Telemetry Crew',
             inviteCode: null,
-            activeMembers: [{ id: 'm1', username: 'maya-lin', displayName: 'Maya Lin', role }],
+            activeMembers: [{ id: 'm1', username: 'ananya-rao', displayName: 'Ananya Rao', role }],
           },
         };
       }
@@ -319,8 +319,8 @@ describe('SYNERGIA workflow components & guardrails', () => {
       if (path.includes('/contributions')) return [];
       return {
         userId: 'u-1',
-        username: 'maya-lin',
-        displayName: 'Maya Lin',
+        username: 'ananya-rao',
+        displayName: 'Ananya Rao',
         headline: 'Civic Systems Lead',
         availability: 'AVAILABLE',
         weeklyHours: 15,
@@ -336,11 +336,11 @@ describe('SYNERGIA workflow components & guardrails', () => {
       <Routes>
         <Route path="/builders/:username" element={<BuilderProfilePage />} />
       </Routes>,
-      ['/builders/maya-lin']
+      ['/builders/ananya-rao']
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Maya Lin')).toBeInTheDocument();
+      expect(screen.getByText('Ananya Rao')).toBeInTheDocument();
       expect(screen.getByText('No recorded contributions yet')).toBeInTheDocument();
     });
 

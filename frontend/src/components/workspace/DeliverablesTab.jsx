@@ -146,7 +146,7 @@ export function DeliverablesTab({ workspace }) {
                   <Input
                     id="sub-demo-url"
                     type="url"
-                    placeholder="https://demo.example.org"
+                    placeholder="https://demo.example.in"
                     value={demoUrl}
                     onChange={(e) => setDemoUrl(e.target.value)}
                   />

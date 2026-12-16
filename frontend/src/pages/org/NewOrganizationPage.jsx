@@ -85,7 +85,7 @@ export function NewOrganizationPage() {
             >
               <Input
                 id="org-name"
-                placeholder="Harbor Community Library"
+                placeholder="Indiranagar Public Library Trust"
                 error={form.formState.errors.name?.message}
                 {...nameReg}
                 onChange={(e) => {
@@ -107,7 +107,7 @@ export function NewOrganizationPage() {
               <Input
                 id="org-slug"
                 className="font-mono"
-                placeholder="harbor-community-library"
+                placeholder="indiranagar-library-trust"
                 error={form.formState.errors.slug?.message}
                 {...form.register('slug', {
                   onChange: () => setSlugTouched(true),
@@ -156,7 +156,7 @@ export function NewOrganizationPage() {
                 <Input
                   id="org-site"
                   type="url"
-                  placeholder="https://org.example.org"
+                  placeholder="https://org.example.in"
                   {...form.register('website')}
                 />
               </FormField>

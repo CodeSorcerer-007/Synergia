@@ -80,7 +80,7 @@ export function ChallengeEditorPage() {
   const [blindEvaluation, setBlindEvaluation] = useState(false);
   const [allowResubmission, setAllowResubmission] = useState(true);
   const [rewardDescription, setRewardDescription] = useState('');
-  const [rewardCurrency, setRewardCurrency] = useState('USD');
+  const [rewardCurrency, setRewardCurrency] = useState('INR');
   const [rewardAmountMajor, setRewardAmountMajor] = useState('');
   const [selectedSkills, setSelectedSkills] = useState([]);
   const [criteria, setCriteria] = useState(DEFAULT_CRITERIA);
@@ -104,7 +104,7 @@ export function ChallengeEditorPage() {
       setBlindEvaluation(Boolean(ch.blindEvaluation));
       setAllowResubmission(Boolean(ch.allowResubmission));
       setRewardDescription(ch.rewardDescription || '');
-      setRewardCurrency(ch.rewardCurrency || 'USD');
+      setRewardCurrency(ch.rewardCurrency || 'INR');
       setRewardAmountMajor(
         ch.rewardAmountMinor != null ? String(Math.round(ch.rewardAmountMinor / 100)) : ''
       );
@@ -398,7 +398,7 @@ export function ChallengeEditorPage() {
                       minLength={5}
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
-                      placeholder="Offline-First Shelter Roster Protocol"
+                      placeholder="Monsoon Relief Shelter Roster"
                     />
                   </FormField>
                 </div>
@@ -531,14 +531,14 @@ export function ChallengeEditorPage() {
                       maxLength={8}
                     />
                   </FormField>
-                  <FormField label="Amount (e.g. 2500)" htmlFor="ch-rew-amt">
+                  <FormField label="Amount (e.g. 150000)" htmlFor="ch-rew-amt">
                     <Input
                       id="ch-rew-amt"
                       type="number"
                       min={0}
                       value={rewardAmountMajor}
                       onChange={(e) => setRewardAmountMajor(e.target.value)}
-                      placeholder="e.g. 2500"
+                      placeholder="e.g. 150000"
                     />
                   </FormField>
                 </div>

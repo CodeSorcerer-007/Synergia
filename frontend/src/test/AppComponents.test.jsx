@@ -41,8 +41,8 @@ describe('SYNERGIA Zod schemas', () => {
     expect(bad.success).toBe(false);
 
     const good = registerSchema.safeParse({
-      displayName: 'Maya Lin',
-      email: 'maya@example.org',
+      displayName: 'Ananya Rao',
+      email: 'ananya@example.in',
       password: 'StrongPassword123!',
       termsAccepted: true,
     });
@@ -92,12 +92,12 @@ describe('ChallengeCard component', () => {
           participationMode: 'TEAM',
           status: 'PUBLISHED',
           maxTeamSize: 5,
-          rewardAmountMinor: 250000,
-          rewardCurrency: 'USD',
+          rewardAmountMinor: 25000000,
+          rewardCurrency: 'INR',
           dueAt: '2026-12-30T00:00:00Z',
           publisher: {
-            organizationName: 'CivicGrid Lab',
-            organizationSlug: 'civicgrid',
+            organizationName: 'Indiranagar Civic Lab',
+            organizationSlug: 'indiranagar-civic-lab',
             verificationStatus: 'VERIFIED',
           },
           requiredSkills: [{ slug: 'react', name: 'React', importance: 'REQUIRED' }],
@@ -106,9 +106,10 @@ describe('ChallengeCard component', () => {
     );
 
     expect(screen.getByText('Offline Emergency Shelter Intake')).toBeInTheDocument();
-    expect(screen.getByText('CivicGrid Lab')).toBeInTheDocument();
+    expect(screen.getByText('Indiranagar Civic Lab')).toBeInTheDocument();
     expect(screen.getByText('Verified')).toBeInTheDocument();
     expect(screen.getByText('React')).toBeInTheDocument();
+    expect(screen.getByText(/₹2,50,000/)).toBeInTheDocument();
     expect(screen.getByText(/off-platform/i)).toBeInTheDocument();
   });
 });
@@ -132,8 +133,8 @@ describe('ChallengesPage search and API integration states', () => {
             status: 'PUBLISHED',
             maxTeamSize: 4,
             publisher: {
-              organizationName: 'Harbor Civic',
-              organizationSlug: 'harbor',
+              organizationName: 'Kochi Civic Guild',
+              organizationSlug: 'kochi-civic',
               verificationStatus: 'VERIFIED',
             },
             requiredSkills: [],

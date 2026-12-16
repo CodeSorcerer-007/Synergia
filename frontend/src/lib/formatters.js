@@ -2,7 +2,7 @@ import { formatDate, formatMinorMoney } from '@/lib/utils';
 
 export { formatDate, formatMinorMoney };
 
-export function formatMoneyMinor(amountMinor, currency = 'USD') {
+export function formatMoneyMinor(amountMinor, currency = 'INR') {
   return formatMinorMoney(amountMinor, currency);
 }
 
@@ -84,7 +84,7 @@ export function humanizeToken(value) {
 export function formatDateTime(value) {
   if (!value) return 'Not scheduled';
   try {
-    return new Intl.DateTimeFormat('en-US', {
+    return new Intl.DateTimeFormat('en-IN', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',

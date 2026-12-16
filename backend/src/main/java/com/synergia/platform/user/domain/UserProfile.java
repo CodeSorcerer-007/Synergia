@@ -58,7 +58,7 @@ public class UserProfile implements Persistable<UUID> {
     private Integer weeklyHours;
 
     @Column(nullable = false, length = 64)
-    private String timezone = "UTC";
+    private String timezone = "Asia/Kolkata";
 
     @Column(length = 120)
     private String location;

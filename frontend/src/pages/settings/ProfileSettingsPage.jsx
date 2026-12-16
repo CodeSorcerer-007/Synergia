@@ -42,7 +42,7 @@ export function ProfileSettingsPage() {
   const [availability, setAvailability] = useState('AVAILABLE');
   const [weeklyHours, setWeeklyHours] = useState(10);
   const [experienceLevel, setExperienceLevel] = useState('INTERMEDIATE');
-  const [timezone, setTimezone] = useState('UTC');
+  const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [location, setLocation] = useState('');
   const [visibility, setVisibility] = useState('PUBLIC');
   const [showAvailability, setShowAvailability] = useState(true);
@@ -68,7 +68,7 @@ export function ProfileSettingsPage() {
       setAvailability(m.availability || 'AVAILABLE');
       setWeeklyHours(m.weeklyHours ?? 10);
       setExperienceLevel(m.experienceLevel || 'INTERMEDIATE');
-      setTimezone(m.timezone || 'UTC');
+      setTimezone(m.timezone || 'Asia/Kolkata');
       setLocation(m.location || '');
       setVisibility(m.visibility || 'PUBLIC');
       setShowAvailability(m.showAvailability ?? true);

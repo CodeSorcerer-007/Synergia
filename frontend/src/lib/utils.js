@@ -21,7 +21,7 @@ export function formatDate(value, options = {}) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return 'Invalid date';
 
-  const fmt = new Intl.DateTimeFormat(undefined, {
+  const fmt = new Intl.DateTimeFormat('en-IN', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -31,16 +31,16 @@ export function formatDate(value, options = {}) {
 }
 
 /**
- * Format integer minor currency units (e.g. cents) safely without floating-point errors.
+ * Format integer minor currency units (e.g. paise) cleanly for Indian INR by default.
  * @param {number | null | undefined} amountMinor
  * @param {string | null | undefined} currency
  * @returns {string | null}
  */
 export function formatMinorMoney(amountMinor, currency) {
   if (amountMinor == null) return null;
-  const code = (currency || 'USD').toUpperCase();
+  const code = (currency || 'INR').toUpperCase();
   try {
-    return new Intl.NumberFormat(undefined, {
+    return new Intl.NumberFormat('en-IN', {
       style: 'currency',
       currency: code,
       maximumFractionDigits: 0,
