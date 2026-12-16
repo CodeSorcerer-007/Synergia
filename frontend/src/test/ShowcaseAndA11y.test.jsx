@@ -220,5 +220,12 @@ describe('Showcase provenance, security helpers, themes & accessibility', () => 
 
     await user.keyboard('{ArrowLeft}');
     expect(screen.getByRole('heading', { name: 'Sample Coding' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Overview/i }));
+    expect(screen.getByText(/Slide Overview — Click any slide to jump/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Close/i }));
+
+    await user.click(screen.getByRole('button', { name: /Speaker Notes/i }));
+    expect(screen.getByLabelText('Speaker notes')).toHaveTextContent(/WorkspaceAccessGuard\.java/i);
   });
 });

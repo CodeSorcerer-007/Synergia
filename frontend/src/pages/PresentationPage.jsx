@@ -1,454 +1,676 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
+  CircleCheckBig,
+  Database,
   Download,
+  FileCheck2,
+  FileWarning,
+  FolderKanban,
+  LayoutDashboard,
+  LayoutGrid,
+  LockOpen,
   Maximize2,
   Minimize2,
   Presentation,
+  Rocket,
+  Scale,
+  Server,
+  ShieldCheck,
+  StickyNote,
+  TriangleAlert,
+  Users,
+  X,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/primitives';
 import { cn } from '@/lib/utils';
 
+const EASE = [0.22, 1, 0.36, 1];
+const MotionDiv = motion.div;
+
 const TEAM_MEMBERS = [
-  { num: '01', name: 'Viswanathan Ashok', accent: 'bg-blue-600' },
-  { num: '02', name: 'Jason Samuel', accent: 'bg-emerald-600' },
+  { num: '01', name: 'Viswanathan Ashok', accent: 'text-[#2F54EB] dark:text-[#93C5FD]' },
+  { num: '02', name: 'Jason Samuel', accent: 'text-[#0F766E] dark:text-[#5EEAD4]' },
 ];
 
 const SLIDE_META = [
-  { id: 'title', num: 1, shortLabel: '1. Title & Members' },
-  { id: 'abstract', num: 2, shortLabel: '2. Abstract' },
-  { id: 'existing', num: 3, shortLabel: '3. Existing System' },
-  { id: 'proposed', num: 4, shortLabel: '4. Proposed System' },
-  { id: 'screenshots', num: 5, shortLabel: '5. Screenshots' },
-  { id: 'coding', num: 6, shortLabel: '6. Sample Coding' },
-  { id: 'conclusion', num: 7, shortLabel: '7. Conclusion' },
+  {
+    id: 'title',
+    num: 1,
+    shortLabel: '1. Title & Members',
+    title: 'SYNERGIA',
+    notes:
+      'Welcome judges and attendees. Presenters Viswanathan Ashok and Jason Samuel introduce SYNERGIA, a live collaborative platform running at https://synergia-zeta.vercel.app.',
+  },
+  {
+    id: 'abstract',
+    num: 2,
+    shortLabel: '2. Abstract',
+    title: 'Abstract',
+    notes:
+      'Highlight the stark gap between ad-hoc coordination tools and SYNERGIA’s unified 35-table lifecycle, 100%-weighted upfront rubrics, and 4 verification tiers.',
+  },
+  {
+    id: 'existing',
+    num: 3,
+    shortLabel: '3. Existing System',
+    title: 'Existing System',
+    notes:
+      'Walk row by row down the 4 operational breakdowns in existing workflows before introducing SYNERGIA’s architecture on Slide 4.',
+  },
+  {
+    id: 'proposed',
+    num: 4,
+    shortLabel: '4. Proposed System',
+    title: 'Proposed System',
+    notes:
+      'Explain the 4-stage user journey across top circles and highlight our security and performance stack in React 19, Java 25 Spring Boot 4.2, and PostgreSQL.',
+  },
+  {
+    id: 'screenshots',
+    num: 5,
+    shortLabel: '5. Screenshots',
+    title: 'Screenshot of the Project',
+    notes:
+      'Point out live directory filters, explicit Showcase Brief provenance pills, landing hero walkthrough, and private STOMP Kanban workspace. Click any screenshot to zoom.',
+  },
+  {
+    id: 'coding',
+    num: 6,
+    shortLabel: '6. Sample Coding',
+    title: 'Sample Coding',
+    notes:
+      'Walk through server-side access enforcement in WorkspaceAccessGuard.java on the left and real-time rubric math plus URL link protection on the right.',
+  },
+  {
+    id: 'conclusion',
+    num: 7,
+    shortLabel: '7. Conclusion',
+    title: 'Conclusion & Future Scope',
+    notes:
+      'Recap verified metrics (31 backend unit, 9 PostgreSQL IT, 38 Vitest, 4 Playwright E2E), future Cloudflare R2 / OIDC SSO roadmap, and invite questions.',
+  },
 ];
 
-const BACKEND_SNIPPET = `public WorkspaceAccessContext requireReadAccess(
-        UUID workspaceId, SynergiaUserPrincipal actor) {
-  Workspace ws = workspaceRepository.findById(workspaceId)
-      .orElseThrow(() -> new ResourceNotFoundException(
-          "Workspace not found."));
-  Challenge ch = challengeRepository
-      .findWithCategoryById(ws.getChallengeId()).orElseThrow();
+const EXISTING_ROWS = [
+  {
+    num: 'ISSUE 01',
+    heading: 'Fragmented Triage',
+    Icon: FileWarning,
+    iconCls: 'text-[#BE123C]',
+    desc: 'Applications scatter across PDFs, email threads, and spreadsheets; follow-up questions bury qualified builders.',
+    tag: 'Slow selection',
+    tagCls: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+  },
+  {
+    num: 'ISSUE 02',
+    heading: 'Opaque Judging Rules',
+    Icon: Scale,
+    iconCls: 'text-[#B45309]',
+    desc: 'Portals rarely lock weighted rubric criteria upfront, leaving builders guessing how deliverables will be scored.',
+    tag: 'Biased scoring',
+    tagCls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+  },
+  {
+    num: 'ISSUE 03',
+    heading: 'No Workspace Isolation',
+    Icon: LockOpen,
+    iconCls: 'text-[#BE123C]',
+    desc: 'General group chats expose drafts, shared links, and contributor identities across outsiders and evaluators.',
+    tag: 'Data exposure',
+    tagCls: 'bg-[#FFF1F2] text-[#BE123C] border-[#FECDD3]',
+  },
+  {
+    num: 'ISSUE 04',
+    heading: 'Unverified Claims',
+    Icon: TriangleAlert,
+    iconCls: 'text-[#B45309]',
+    desc: 'Finished prototypes remain self-reported links where demo seed records cannot be distinguished from real outcomes.',
+    tag: 'Low trust',
+    tagCls: 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]',
+  },
+];
 
-  boolean isOrgMgr = isChallengeManager(ch, actor.userId());
-  boolean isTeam   = isActiveTeamMember(ws, actor.userId());
-  boolean isEval   = isAssignedEvaluator(ch, ws, actor);
+const PIPELINE_STEPS = [
+  {
+    num: 'STAGE 01',
+    title: 'Brief & Rubric',
+    desc: 'Publish constraints, scope, and a locked 100%-weighted scoring rubric.',
+    Icon: FileCheck2,
+    circleCls: 'bg-[#2F54EB]',
+    labelCls: 'text-[#2F54EB]',
+  },
+  {
+    num: 'STAGE 02',
+    title: 'Match & Triage',
+    desc: 'Deterministic skill matching, clarification Q&A, and atomic workspace creation.',
+    Icon: Users,
+    circleCls: 'bg-[#0F766E]',
+    labelCls: 'text-[#0F766E]',
+  },
+  {
+    num: 'STAGE 03',
+    title: 'Team Workspace',
+    desc: 'Private Kanban, milestones, decision logs, validated uploads, and STOMP sync.',
+    Icon: FolderKanban,
+    circleCls: 'bg-[#2F54EB]',
+    labelCls: 'text-[#2F54EB]',
+  },
+  {
+    num: 'STAGE 04',
+    title: 'Review & Impact',
+    desc: 'Bidirectional blind grading, v1/v2 revisions, and public Impact Registry records.',
+    Icon: ShieldCheck,
+    circleCls: 'bg-[#0F766E]',
+    labelCls: 'text-[#0F766E]',
+  },
+];
 
-  if (!isTeam && !isOrgMgr && !isEval) {
-    throw new ForbiddenActionException(
-        "Private team workspace access denied.");
+const ARCH_PILLARS = [
+  {
+    title: 'Client UI / React 19',
+    Icon: LayoutDashboard,
+    accentCls: 'text-[#111318]',
+    iconCls: 'text-[#111318]',
+    bullets: [
+      'WCAG 2.2 AA light and dark palettes with 360px+ responsive views.',
+      'Live STOMP + SSE updates synced across tabs via navigator.locks.',
+      'Clear Showcase badges separating examples from verified impact.',
+    ],
+  },
+  {
+    title: 'API & Security / Java 25',
+    Icon: Server,
+    accentCls: 'text-[#2F54EB]',
+    iconCls: 'text-[#2F54EB]',
+    bullets: [
+      'Service-layer BOLA enforcement in WorkspaceAccessGuard + blind review.',
+      'Argon2id passwords, Origin-checked rotating cookies, 8 recovery codes.',
+      'Magic-byte and MIME validated uploads with after-commit cleanup.',
+    ],
+  },
+  {
+    title: 'Database / PostgreSQL 18',
+    Icon: Database,
+    accentCls: 'text-[#0F766E]',
+    iconCls: 'text-[#0F766E]',
+    bullets: [
+      '35 normalized tables managed via Flyway V1–V6 with is_showcase flags.',
+      'Indexed pg_trgm trigram and GIN full-text search (9–14 ms locally).',
+      'Immutable audit trails and SKIP LOCKED transactional outbox.',
+    ],
+  },
+];
+
+function StaggerBlock({ children, delay = 0, reduced = false, className = '' }) {
+  if (reduced) {
+    return <div className={className}>{children}</div>;
   }
-  return new WorkspaceAccessContext(ws, ch, role,
-      isOrgMgr, isEval, canWrite, canSubmit);
-}`;
-
-const FRONTEND_SNIPPET = `// 1. Live weighted rubric preview (EvaluationTab.jsx)
-const liveWeightedScore = criteria.reduce((acc, c) => {
-  const entry = scores[c.id]?.score ?? c.maxScore;
-  const clamped = Math.min(c.maxScore, Math.max(0, entry));
-  const ratio = c.maxScore > 0 ? clamped / c.maxScore : 0;
-  return acc + ratio * c.weightPercent;
-}, 0);
-
-// 2. Safe external URL sanitizer (lib/utils.js)
-export function safeExternalHref(rawUrl) {
-  try {
-    const parsed = new URL(String(rawUrl).trim());
-    if (parsed.protocol === 'https:' ||
-        parsed.protocol === 'http:') {
-      return parsed.href;
-    }
-  } catch { /* reject malformed or javascript: URLs */ }
-  return null;
-}`;
-
-function SlideHeader({ title, subtitle, pageNum, dark = false }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
+    <MotionDiv
+      initial={{ opacity: 0, transform: 'translateY(10px)' }}
+      animate={{ opacity: 1, transform: 'translateY(0px)' }}
+      transition={{ duration: 0.34, delay, ease: EASE }}
+      className={className}
+    >
+      {children}
+    </MotionDiv>
+  );
+}
+
+function SlideHeader({ title, subtitle, pageNum, dark = false, rightSlot = null }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-4">
       <div className="space-y-1">
         <h2
           className={cn(
-            'text-xl font-bold tracking-tight sm:text-2xl lg:text-[26px]',
-            dark ? 'text-white' : 'text-slate-900'
+            'text-2xl font-bold tracking-tight sm:text-[28px]',
+            dark ? 'text-slate-50' : 'text-[#111318]'
           )}
         >
           {title}
         </h2>
-        <p className={cn('text-xs sm:text-sm', dark ? 'text-slate-300' : 'text-slate-600')}>
+        <p className={cn('text-xs sm:text-[13px]', dark ? 'text-slate-400' : 'text-[#525A69]')}>
           {subtitle}
         </p>
       </div>
-      <span
-        className={cn(
-          'shrink-0 rounded-full border px-3 py-1 font-mono text-xs font-semibold',
-          dark
-            ? 'border-slate-700 bg-slate-800/90 text-slate-200'
-            : 'border-slate-200 bg-slate-50 text-slate-600'
-        )}
-      >
-        {pageNum} / 7
-      </span>
+      <div className="flex items-start gap-6">
+        {rightSlot}
+        <span
+          className={cn(
+            'shrink-0 font-mono text-[11px] font-semibold tracking-wider',
+            dark ? 'text-slate-400' : 'text-[#525A69]'
+          )}
+        >
+          0{pageNum} / 07
+        </span>
+      </div>
     </div>
   );
 }
 
-function renderSlideContent(index) {
+function renderSlideContent(index, reduced, onZoomImage) {
   switch (index) {
     case 0:
       return (
-        <div className="flex h-full flex-col justify-between gap-6 bg-slate-950 p-6 text-slate-100 sm:p-8 lg:p-10">
-          <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
-            <div className="space-y-5 lg:col-span-7">
-              <div className="inline-flex items-center rounded-full border border-slate-700 bg-slate-900 px-3.5 py-1 text-[11px] font-semibold tracking-wider text-blue-300">
-                PROJECT PRESENTATION · FULL-STACK PLATFORM
-              </div>
-              <div className="space-y-3">
-                <p className="text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
-                  SYNERGIA
+        <div
+          className="relative flex h-full flex-col justify-between overflow-hidden bg-[#0B0D12] p-6 text-slate-100 sm:p-9 lg:p-11"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(148,163,184,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.06) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        >
+          <div className="grid flex-1 gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="space-y-6 lg:col-span-7">
+              <StaggerBlock reduced={reduced} delay={0.02} className="space-y-4">
+                <img
+                  src="/brand/synergia-lockup-dark.png"
+                  alt="SYNERGIA"
+                  className="h-9 w-auto object-contain sm:h-11"
+                />
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
+                  Project Presentation / Full-Stack Innovation Platform
                 </p>
-                <p className="text-lg font-semibold leading-snug text-slate-100 sm:text-xl">
-                  Where Real-World Challenges Meet Builders and Turn Into Verified Solutions
+              </StaggerBlock>
+
+              <StaggerBlock reduced={reduced} delay={0.08} className="space-y-3">
+                <p className="text-3xl font-extrabold leading-[1.1] tracking-tight text-white sm:text-4xl lg:text-[42px]">
+                  Where Real-World Challenges Turn Into Verified Solutions
                 </p>
-                <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
-                  A collaborative innovation platform connecting problem publishers with builders
-                  inside isolated real-time workspaces, objective rubric evaluations, and a
-                  transparent public Impact Registry.
+                <p className="max-w-xl text-sm leading-relaxed text-slate-300">
+                  Connecting organizations and builder teams inside private STOMP workspaces,
+                  100%-weighted rubric evaluations, and a transparent public Impact Registry.
                 </p>
-              </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-900/90 p-4 space-y-1.5">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-blue-300">
-                  LIVE DEPLOYMENT &amp; CORE STACK
+              </StaggerBlock>
+
+              <StaggerBlock
+                reduced={reduced}
+                delay={0.14}
+                className="space-y-1.5 border-t border-slate-800 pt-4 font-mono text-xs"
+              >
+                <p className="font-semibold text-[#93C5FD]">
+                  LIVE DEPLOYMENT &nbsp;&nbsp; https://synergia-zeta.vercel.app
                 </p>
-                <p className="text-xs leading-relaxed text-slate-200 sm:text-[13px]">
-                  Live URL: https://synergia-zeta.vercel.app
+                <p className="text-slate-400">
+                  React 19 | Vite | Java 25 | Spring Boot 4.2 | PostgreSQL
                 </p>
-                <p className="font-mono text-[11px] text-slate-300 sm:text-xs">
-                  React 19 · Vite · Tailwind CSS | Java 25 · Spring Boot 4.2 · PostgreSQL
-                </p>
-              </div>
+              </StaggerBlock>
             </div>
 
-            <div className="space-y-3 lg:col-span-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-blue-300">
-                PRESENTED BY — TEAM MEMBERS
-              </p>
-              <div className="space-y-3">
-                {TEAM_MEMBERS.map((member) => (
-                  <div
+            <div className="space-y-4 border-t border-slate-800 pt-6 lg:col-span-5 lg:border-l lg:border-t-0 lg:pl-8 lg:pt-0">
+              <StaggerBlock reduced={reduced} delay={0.12}>
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#93C5FD]">
+                  Presented By
+                </p>
+              </StaggerBlock>
+
+              <div className="divide-y divide-slate-800 border-y border-slate-800">
+                {TEAM_MEMBERS.map((member, mIdx) => (
+                  <StaggerBlock
                     key={member.name}
-                    className="flex items-center gap-4 rounded-xl border border-slate-800 bg-slate-900 p-5"
+                    reduced={reduced}
+                    delay={0.18 + mIdx * 0.08}
+                    className="flex items-baseline gap-5 py-6"
                   >
-                    <span
-                      className={cn(
-                        'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg font-mono text-base font-bold text-white',
-                        member.accent
-                      )}
-                    >
+                    <span className={cn('font-mono text-2xl font-bold', member.accent)}>
                       {member.num}
                     </span>
-                    <span className="text-lg font-bold tracking-tight text-white sm:text-xl">
+                    <span className="text-2xl font-bold tracking-tight text-white sm:text-[26px]">
                       {member.name}
                     </span>
-                  </div>
+                  </StaggerBlock>
                 ))}
               </div>
             </div>
           </div>
-          <div className="flex items-center justify-between border-t border-slate-800/80 pt-3 text-[11px] text-slate-400">
-            <span>SYNERGIA Project Deck</span>
-            <span className="font-mono">1 / 7</span>
+
+          <div className="mt-4 flex items-center justify-between border-t border-slate-800/80 pt-3 font-mono text-[11px] text-slate-400">
+            <span>SYNERGIA Project Presentation</span>
+            <span>01 / 07</span>
           </div>
         </div>
       );
 
     case 1:
       return (
-        <div className="flex h-full flex-col justify-between gap-5 bg-white p-6 text-slate-900 sm:p-8 lg:p-10">
-          <SlideHeader
-            title="Abstract"
-            subtitle="Overview of the problem domain and platform objective"
-            pageNum={2}
-          />
-          <div className="grid flex-1 gap-4 lg:grid-cols-12">
-            <div className="flex flex-col gap-4 lg:col-span-8">
-              <div className="flex-1 rounded-xl border border-slate-200 bg-slate-50 p-5 space-y-2">
-                <h3 className="text-sm font-bold text-blue-700 sm:text-base">
-                  Core Idea &amp; Problem Statement
-                </h3>
-                <p className="text-xs leading-relaxed text-slate-800 sm:text-sm">
-                  Civic agencies, nonprofits, universities, and local communities regularly face
-                  practical operational problems, while skilled developers and students want
-                  meaningful real-world projects. Today, problem publishing, applicant screening,
-                  collaboration, and outcome proof happen across disconnected forms, emails, and
-                  chat groups.
-                </p>
-              </div>
-              <div className="flex-1 rounded-xl border border-blue-200 bg-blue-50 p-5 space-y-2">
-                <h3 className="text-sm font-bold text-blue-700 sm:text-base">
-                  What SYNERGIA Delivers
-                </h3>
-                <p className="text-xs leading-relaxed text-slate-800 sm:text-sm">
-                  SYNERGIA unifies the complete innovation lifecycle inside one secure web platform:
-                  structured problem briefs with 100%-weighted scoring rubrics, deterministic skill
-                  matching, applicant triage with atomic team and workspace provisioning, live STOMP
-                  Kanban boards, bidirectional blind evaluation, and a public Impact Registry with
-                  database-backed showcase provenance.
-                </p>
-              </div>
+        <div className="grid h-full bg-white text-[#111318] lg:grid-cols-12">
+          <div className="flex flex-col justify-between p-6 sm:p-9 lg:col-span-7 lg:p-11">
+            <div className="space-y-1">
+              <h2 className="text-2xl font-bold tracking-tight text-[#111318] sm:text-[28px]">
+                Abstract
+              </h2>
+              <p className="text-xs text-[#525A69] sm:text-[13px]">
+                Problem domain and core architectural objective
+              </p>
             </div>
 
-            <div className="flex flex-col gap-3 lg:col-span-4">
+            <div className="my-6 space-y-6">
+              <StaggerBlock reduced={reduced} delay={0.05} className="space-y-2">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#2F54EB]">
+                  01 &nbsp; The Coordination Gap
+                </p>
+                <p className="text-sm leading-relaxed text-[#111318] sm:text-[15px]">
+                  Civic agencies, nonprofits, universities, and research groups publish complex
+                  challenges while developers seek real-world engineering work. Today, applications,
+                  clarifications, task execution, and proof of delivery fragment across disconnected
+                  emails, PDFs, spreadsheets, and ad-hoc chat channels.
+                </p>
+              </StaggerBlock>
+
+              <div className="h-px bg-[#E5E2DA]" />
+
+              <StaggerBlock reduced={reduced} delay={0.12} className="space-y-2">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0F766E]">
+                  02 &nbsp; What SYNERGIA Delivers
+                </p>
+                <p className="text-sm leading-relaxed text-[#111318] sm:text-[15px]">
+                  SYNERGIA unifies the full challenge-to-solution lifecycle inside one role-isolated
+                  platform: structured problem briefs with upfront 100%-weighted rubrics,
+                  deterministic skill matching, atomic team provisioning, live STOMP Kanban boards,
+                  bidirectional blind evaluation, and a public Impact Registry with database-backed
+                  showcase provenance.
+                </p>
+              </StaggerBlock>
+            </div>
+
+            <div />
+          </div>
+
+          <div className="flex flex-col justify-between bg-[#0B0D12] p-6 text-slate-100 sm:p-9 lg:col-span-5 lg:p-10">
+            <div className="flex justify-end font-mono text-[11px] font-semibold tracking-wider text-slate-400">
+              02 / 07
+            </div>
+
+            <div className="my-4 divide-y divide-slate-800">
               {[
                 {
                   metric: '35',
-                  label: 'Normalized Tables',
-                  desc: 'PostgreSQL 17/18 schema with Flyway V1–V6 migrations & pg_trgm/FTS GIN indexes',
-                  box: 'border-slate-200 bg-blue-50/80',
-                  accent: 'text-blue-700',
+                  color: 'text-[#93C5FD]',
+                  label: 'Normalized PostgreSQL Tables',
+                  desc: 'Flyway V1–V6 schema with indexed pg_trgm trigram and GIN full-text search.',
                 },
                 {
                   metric: '100%',
-                  label: 'Weighted Scoring',
-                  desc: 'Every evaluation rubric enforces an exact 100% total before teams begin',
-                  box: 'border-slate-200 bg-emerald-50/80',
-                  accent: 'text-emerald-700',
+                  color: 'text-[#5EEAD4]',
+                  label: 'Weighted Evaluation Rubrics',
+                  desc: 'Exact 100% criterion weight enforcement published upfront before builds start.',
                 },
                 {
                   metric: '4 Tiers',
-                  label: 'Honest Provenance',
-                  desc: 'Platform Verified, Publisher Confirmed, Evidence Attached, Self Reported + Showcase tags',
-                  box: 'border-slate-200 bg-slate-50',
-                  accent: 'text-slate-900',
+                  color: 'text-white',
+                  label: 'Honest Verification Provenance',
+                  desc: 'Platform Verified, Publisher Confirmed, Evidence Attached, Self Reported, plus Showcase tags.',
                 },
-              ].map((stat) => (
-                <div key={stat.label} className={cn('flex-1 rounded-xl border p-4', stat.box)}>
-                  <div className="flex items-baseline gap-2.5">
-                    <span className={cn('font-mono text-2xl font-bold', stat.accent)}>
-                      {stat.metric}
-                    </span>
-                    <span className="text-xs font-bold text-slate-900 sm:text-sm">
-                      {stat.label}
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600 sm:text-xs">
-                    {stat.desc}
+              ].map((stat, idx) => (
+                <StaggerBlock
+                  key={stat.label}
+                  reduced={reduced}
+                  delay={0.14 + idx * 0.08}
+                  className="py-5 first:pt-2 last:pb-2 space-y-1"
+                >
+                  <p className={cn('text-4xl font-extrabold tracking-tight', stat.color)}>
+                    {stat.metric}
                   </p>
-                </div>
+                  <p className="text-sm font-bold text-white">{stat.label}</p>
+                  <p className="text-xs leading-relaxed text-slate-400">{stat.desc}</p>
+                </StaggerBlock>
               ))}
             </div>
+
+            <div />
           </div>
         </div>
       );
 
     case 2:
       return (
-        <div className="flex h-full flex-col justify-between gap-5 bg-white p-6 text-slate-900 sm:p-8 lg:p-10">
+        <div className="flex h-full flex-col justify-between gap-5 bg-[#F8F7F4] p-6 text-[#111318] sm:p-9 lg:p-10">
           <SlideHeader
             title="Existing System"
-            subtitle="Why current ad-hoc tools, spreadsheets, and generic portals break down"
+            subtitle="Structural failures across ad-hoc spreadsheets and group chats"
             pageNum={3}
-          />
-          <div className="grid flex-1 gap-4 sm:grid-cols-2">
-            {[
-              {
-                heading: '01  Fragmented Forms & Emails',
-                body: 'Organizations collect applications across PDFs, email threads, and spreadsheets. Follow-up clarifications get buried and team selection drags out for weeks.',
-                box: 'bg-red-50/80 border-red-200/80',
-                titleCls: 'text-red-700',
-              },
-              {
-                heading: '02  Unclear Rules & Subjective Judging',
-                body: 'Hackathons and open portals rarely publish weighted criteria upfront. Builders invest effort in mismatched deliverables without knowing how work is evaluated.',
-                box: 'bg-amber-50/80 border-amber-200/80',
-                titleCls: 'text-amber-700',
-              },
-              {
-                heading: '03  No Private Workspace Isolation',
-                body: 'General chat tools mix outsiders, reviewers, and contributors together—making confidential files, role boundaries, and fair blind reviews impossible.',
-                box: 'bg-red-50/80 border-red-200/80',
-                titleCls: 'text-red-700',
-              },
-              {
-                heading: '04  Unverified Claims & High Friction',
-                body: 'Finished prototypes end up as unverified repository links with no baseline proof, and demonstration examples are easily confused with real-world deployments.',
-                box: 'bg-amber-50/80 border-amber-200/80',
-                titleCls: 'text-amber-700',
-              },
-            ].map((card) => (
-              <div key={card.heading} className={cn('rounded-xl border p-4 sm:p-5', card.box)}>
-                <h3 className={cn('text-sm font-bold sm:text-base', card.titleCls)}>
-                  {card.heading}
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-slate-800 sm:text-sm">
-                  {card.body}
-                </p>
+            rightSlot={
+              <div className="hidden sm:flex items-center gap-6">
+                <div>
+                  <p className="text-lg font-extrabold leading-none text-[#BE123C]">5–6 Tools</p>
+                  <p className="mt-1 text-[11px] text-[#525A69]">Stitched per challenge</p>
+                </div>
+                <div>
+                  <p className="text-lg font-extrabold leading-none text-[#B45309]">0%</p>
+                  <p className="mt-1 text-[11px] text-[#525A69]">Blind review isolation</p>
+                </div>
               </div>
-            ))}
+            }
+          />
+
+          <div className="flex-1 overflow-hidden rounded-xl border border-[#E5E2DA] bg-white">
+            <div className="hidden grid-cols-12 border-b border-[#E5E2DA] px-5 py-2.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#525A69] sm:grid">
+              <span className="col-span-4">Failure Point</span>
+              <span className="col-span-6">Observed Breakdown Today</span>
+              <span className="col-span-2 text-right">Core Impact</span>
+            </div>
+            <div className="divide-y divide-[#E5E2DA]">
+              {EXISTING_ROWS.map((row, idx) => {
+                const Icon = row.Icon;
+                return (
+                  <StaggerBlock
+                    key={row.num}
+                    reduced={reduced}
+                    delay={0.06 + idx * 0.07}
+                    className="grid items-center gap-3 px-5 py-3.5 sm:grid-cols-12"
+                  >
+                    <div className="flex items-start gap-3 sm:col-span-4">
+                      <Icon
+                        className={cn('mt-0.5 h-5 w-5 shrink-0', row.iconCls)}
+                        aria-hidden="true"
+                      />
+                      <div>
+                        <p className="font-mono text-[10px] font-semibold text-[#525A69]">
+                          {row.num}
+                        </p>
+                        <h3 className="text-sm font-bold text-[#111318] sm:text-[15px]">
+                          {row.heading}
+                        </h3>
+                      </div>
+                    </div>
+                    <p className="text-xs leading-relaxed text-[#414856] sm:col-span-6 sm:text-[13px]">
+                      {row.desc}
+                    </p>
+                    <div className="sm:col-span-2 sm:flex sm:justify-end">
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold',
+                          row.tagCls
+                        )}
+                      >
+                        {row.tag}
+                      </span>
+                    </div>
+                  </StaggerBlock>
+                );
+              })}
+            </div>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 px-5 py-3.5 text-xs font-semibold leading-relaxed text-slate-800 sm:text-sm">
-            Core Limitation: Existing workflows force teams to stitch together 5–6 disconnected
-            tools, leaving non-technical organizers overwhelmed, workspace data exposed, and
-            published outcomes unverified.
-          </div>
+
+          <p className="text-xs font-semibold text-[#111318] sm:text-[13px]">
+            Limitation Summary: Existing workflows lack role-scoped workspaces, enforced upfront
+            rubrics, and verifiable delivery provenance.
+          </p>
         </div>
       );
 
     case 3:
       return (
-        <div className="flex h-full flex-col justify-between gap-4 bg-white p-6 text-slate-900 sm:p-8 lg:p-10">
+        <div className="flex h-full flex-col justify-between gap-5 bg-white p-6 text-[#111318] sm:p-9 lg:p-10">
           <SlideHeader
             title="Proposed System"
-            subtitle="An integrated, role-safe platform backed by a modular monolith architecture"
+            subtitle="Connected 4-stage workflow powered by a Spring Boot & PostgreSQL modular monolith"
             pageNum={4}
           />
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                step: 'STEP 01',
-                title: 'Brief & Rubric',
-                desc: 'Publish constraints, deliverables, and a 100%-weighted evaluation rubric upfront.',
-                box: 'bg-blue-50 border-blue-200/80',
-                accent: 'text-blue-700',
-              },
-              {
-                step: 'STEP 02',
-                title: 'Match & Triage',
-                desc: 'Deterministic skill matching, clarification Q&A, and 1-click atomic workspace setup.',
-                box: 'bg-emerald-50 border-emerald-200/80',
-                accent: 'text-emerald-700',
-              },
-              {
-                step: 'STEP 03',
-                title: 'Team Workspace',
-                desc: 'Private Kanban & List tasks, milestones, ADRs, validated files, and live STOMP sync.',
-                box: 'bg-blue-50 border-blue-200/80',
-                accent: 'text-blue-700',
-              },
-              {
-                step: 'STEP 04',
-                title: 'Review & Impact',
-                desc: 'Bidirectional blind rubric scoring, v1/v2 revisions, and verified public case studies.',
-                box: 'bg-emerald-50 border-emerald-200/80',
-                accent: 'text-emerald-700',
-              },
-            ].map((s) => (
-              <div key={s.step} className={cn('rounded-xl border p-4 space-y-1.5', s.box)}>
-                <p className={cn('font-mono text-[11px] font-bold', s.accent)}>{s.step}</p>
-                <h3 className="text-sm font-bold text-slate-900">{s.title}</h3>
-                <p className="text-xs leading-relaxed text-slate-600">{s.desc}</p>
-              </div>
-            ))}
+
+          <div className="relative grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div
+              className="pointer-events-none absolute left-9 right-24 top-6 hidden h-0.5 bg-[#CBC6BA] lg:block"
+              aria-hidden="true"
+            />
+            {PIPELINE_STEPS.map((st, idx) => {
+              const Icon = st.Icon;
+              return (
+                <StaggerBlock
+                  key={st.num}
+                  reduced={reduced}
+                  delay={0.05 + idx * 0.07}
+                  className="relative space-y-2.5"
+                >
+                  <div className="flex items-start gap-3">
+                    <div
+                      className={cn(
+                        'relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white shadow-sm',
+                        st.circleCls
+                      )}
+                    >
+                      <Icon className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <span
+                      className={cn(
+                        'bg-white pr-2 pt-0.5 font-mono text-[11px] font-bold tracking-wider',
+                        st.labelCls
+                      )}
+                    >
+                      {st.num}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-[#111318]">{st.title}</h3>
+                  <p className="text-xs leading-relaxed text-[#414856]">{st.desc}</p>
+                </StaggerBlock>
+              );
+            })}
           </div>
 
-          <div className="space-y-2.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
-              SYSTEM ARCHITECTURE &amp; ENGINEERING ADVANTAGES
+          <StaggerBlock
+            reduced={reduced}
+            delay={0.28}
+            className="rounded-xl border border-[#E5E2DA] bg-[#F8F7F4] p-5 space-y-3"
+          >
+            <p className="border-b border-[#E5E2DA] pb-2 font-mono text-[10px] font-bold uppercase tracking-wider text-[#2F54EB]">
+              System Architecture Stack
             </p>
-            <div className="grid gap-3 lg:grid-cols-3">
-              {[
-                {
-                  title: 'Frontend UI (React 19)',
-                  box: 'bg-slate-50 border-slate-200',
-                  accent: 'text-slate-900',
-                  bullets: [
-                    'WCAG 2.2 AA Light & Dark themes with mobile-first 360px+ responsive layouts.',
-                    'Live STOMP WebSocket + SSE updates with cross-tab session sync (navigator.locks).',
-                    'Clear Showcase badges distinguishing seeded examples from real outcomes.',
-                  ],
-                },
-                {
-                  title: 'Backend API (Java 25 · Spring Boot 4.2)',
-                  box: 'bg-blue-50/90 border-blue-200/80',
-                  accent: 'text-blue-700',
-                  bullets: [
-                    'Service-layer BOLA enforcement via WorkspaceAccessGuard & bidirectional blind review.',
-                    'Argon2id hashing, Origin-guarded rotating HttpOnly cookies, 8 recovery codes.',
-                    'Magic-byte + MIME cross-validated uploads with after-commit storage hygiene.',
-                  ],
-                },
-                {
-                  title: 'Database (PostgreSQL 17/18)',
-                  box: 'bg-emerald-50/90 border-emerald-200/80',
-                  accent: 'text-emerald-700',
-                  bullets: [
-                    'Flyway V1–V6 schema with explicit is_showcase provenance & 14 new perf indexes.',
-                    'Indexed pg_trgm trigram + GIN full-text search (9–14 ms median locally).',
-                    'Immutable audit logs & FOR UPDATE SKIP LOCKED transactional outbox.',
-                  ],
-                },
-              ].map((p) => (
-                <div key={p.title} className={cn('rounded-xl border p-4 space-y-2', p.box)}>
-                  <h4 className={cn('text-xs font-bold sm:text-sm', p.accent)}>{p.title}</h4>
-                  <ul className="space-y-1.5 text-[11px] leading-relaxed text-slate-700">
-                    {p.bullets.map((b) => (
-                      <li key={b} className="flex gap-1.5">
-                        <span aria-hidden="true">•</span>
-                        <span>{b}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
+            <div className="grid gap-5 md:grid-cols-3 md:divide-x md:divide-[#E5E2DA]">
+              {ARCH_PILLARS.map((pillar, idx) => {
+                const Icon = pillar.Icon;
+                return (
+                  <div key={pillar.title} className={cn('space-y-2', idx > 0 && 'md:pl-5')}>
+                    <div className="flex items-center gap-2">
+                      <Icon className={cn('h-4 w-4 shrink-0', pillar.iconCls)} aria-hidden="true" />
+                      <h4 className={cn('text-sm font-bold', pillar.accentCls)}>{pillar.title}</h4>
+                    </div>
+                    <ul className="space-y-1.5 text-xs leading-relaxed text-[#414856]">
+                      {pillar.bullets.map((b) => (
+                        <li key={b}>{b}</li>
+                      ))}
+                    </ul>
+                  </div>
+                );
+              })}
             </div>
-          </div>
+          </StaggerBlock>
         </div>
       );
 
     case 4:
       return (
-        <div className="flex h-full flex-col justify-between gap-3 bg-white p-5 text-slate-900 sm:p-7 lg:p-8">
+        <div className="flex h-full flex-col justify-between gap-3 bg-[#F8F7F4] p-5 text-[#111318] sm:p-7 lg:p-8">
           <SlideHeader
             title="Screenshot of the Project"
-            subtitle="Genuine application screens captured from the running SYNERGIA platform"
+            subtitle="Genuine screens captured from the running SYNERGIA web application"
             pageNum={5}
           />
-          <div className="grid flex-1 gap-4 lg:grid-cols-12 lg:items-center">
-            <div className="flex flex-col gap-2.5 lg:col-span-7">
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50 p-2">
-                <img
-                  src="/slides/03-challenges-directory.png"
-                  alt="SYNERGIA Challenge Directory screenshot showing plain-English filters and Showcase Brief badges"
-                  className="aspect-[16/10] max-h-[350px] w-full rounded-lg object-cover object-top"
-                />
+
+          <div className="grid flex-1 gap-4 lg:grid-cols-12 lg:items-start">
+            <StaggerBlock reduced={reduced} delay={0.05} className="space-y-2 lg:col-span-7">
+              <div className="overflow-hidden rounded-xl border border-[#E5E2DA] bg-white shadow-md">
+                <div className="flex items-center justify-between bg-[#0B0D12] px-3.5 py-1.5 font-mono text-[11px] text-slate-300">
+                  <span>synergia-zeta.vercel.app/challenges</span>
+                  <span className="text-[10px] text-slate-400">Click image to zoom</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onZoomImage?.(
+                      '/slides/03-challenges-directory.png',
+                      'Challenge Directory — Search, Filters & Showcase Provenance'
+                    )
+                  }
+                  className="block w-full cursor-zoom-in focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F54EB]"
+                >
+                  <img
+                    src="/slides/03-challenges-directory.png"
+                    alt="SYNERGIA Challenge Directory screenshot showing plain-English filters and Showcase Brief badges"
+                    className="aspect-[16/10] w-full max-h-[340px] object-cover object-top"
+                  />
+                </button>
               </div>
-              <div className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5">
-                <p className="text-xs font-bold text-blue-700 sm:text-sm">
-                  Challenge Directory — Civic, Health, Education &amp; Hardware Briefs
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold text-[#111318]">
+                  Challenge Directory / Search, Filters &amp; Showcase Provenance
                 </p>
-                <p className="mt-0.5 text-[11px] text-slate-700 sm:text-xs">
-                  Plain-English filters, Showcase Brief provenance indicators, off-platform grant
-                  tags, and skill-matched briefs.
+                <p className="text-xs text-[#414856]">
+                  Indexed pg_trgm search, plain-English categories, grant flags, and explicit
+                  Showcase Brief tags.
                 </p>
               </div>
-            </div>
+            </StaggerBlock>
 
             <div className="grid gap-3 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 space-y-1">
-                <img
-                  src="/slides/01-landing-light.png"
-                  alt="SYNERGIA Landing Hero screenshot"
-                  className="aspect-[16/9] max-h-[190px] w-full rounded-lg object-cover object-top"
-                />
-                <p className="text-center text-[11px] font-semibold text-slate-600">
-                  Landing Hero — Interactive 4-step workflow
+              <StaggerBlock reduced={reduced} delay={0.14} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onZoomImage?.(
+                      '/slides/01-landing-light.png',
+                      'Landing Hero — 4-Step Workflow Overview'
+                    )
+                  }
+                  className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-[#E5E2DA] bg-white shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F54EB]"
+                >
+                  <img
+                    src="/slides/01-landing-light.png"
+                    alt="SYNERGIA Landing Hero screenshot"
+                    className="aspect-[16/10] w-full max-h-[188px] object-cover object-top"
+                  />
+                </button>
+                <p className="text-xs font-semibold text-[#111318]">
+                  Landing Hero / 4-Step Workflow Overview
                 </p>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2 space-y-1">
-                <img
-                  src="/slides/07-workspace-kanban.png"
-                  alt="SYNERGIA Team Workspace Kanban screenshot"
-                  className="aspect-[16/9] max-h-[190px] w-full rounded-lg object-cover object-top"
-                />
-                <p className="text-center text-[11px] font-semibold text-slate-600">
-                  Team Workspace — Live STOMP Kanban &amp; Milestones
+              </StaggerBlock>
+
+              <StaggerBlock reduced={reduced} delay={0.22} className="space-y-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onZoomImage?.(
+                      '/slides/07-workspace-kanban.png',
+                      'Team Workspace — Live STOMP Kanban Board'
+                    )
+                  }
+                  className="block w-full cursor-zoom-in overflow-hidden rounded-xl border border-[#E5E2DA] bg-white shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F54EB]"
+                >
+                  <img
+                    src="/slides/07-workspace-kanban.png"
+                    alt="SYNERGIA Team Workspace Kanban screenshot"
+                    className="aspect-[16/10] w-full max-h-[188px] object-cover object-top"
+                  />
+                </button>
+                <p className="text-xs font-semibold text-[#111318]">
+                  Team Workspace / Live STOMP Kanban Board
                 </p>
-              </div>
+              </StaggerBlock>
             </div>
           </div>
         </div>
@@ -456,38 +678,142 @@ function renderSlideContent(index) {
 
     case 5:
       return (
-        <div className="flex h-full flex-col justify-between gap-4 bg-white p-6 text-slate-900 sm:p-8 lg:p-10">
+        <div className="flex h-full flex-col justify-between gap-4 bg-[#F8F7F4] p-6 text-[#111318] sm:p-9 lg:p-10">
           <SlideHeader
             title="Sample Coding"
-            subtitle="Server-side workspace access guard and real-time weighted rubric calculation"
+            subtitle="Service-layer workspace isolation guard and live frontend rubric scoring"
             pageNum={6}
           />
-          <div className="grid flex-1 gap-4 lg:grid-cols-2">
-            <div className="flex flex-col rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <div className="rounded-t-lg bg-slate-800 px-3.5 py-2 font-mono text-[11px] font-bold text-blue-300">
-                BACKEND (JAVA 25) · WorkspaceAccessGuard.java
-              </div>
-              <pre className="flex-1 overflow-x-auto rounded-b-lg bg-slate-950 p-3.5 font-mono text-[11px] leading-relaxed text-slate-100">
-                <code>{BACKEND_SNIPPET}</code>
-              </pre>
-              <p className="mt-2.5 text-[11px] leading-relaxed text-slate-600">
-                Purpose: Enforces private workspace isolation and evaluator read-only boundaries
-                inside the service layer so outsiders never access team data.
-              </p>
-            </div>
 
-            <div className="flex flex-col rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-              <div className="rounded-t-lg bg-slate-800 px-3.5 py-2 font-mono text-[11px] font-bold text-emerald-300">
-                FRONTEND (REACT 19) · EvaluationTab.jsx &amp; utils.js
+          <div className="grid flex-1 gap-5 lg:grid-cols-2">
+            <StaggerBlock reduced={reduced} delay={0.06} className="flex flex-col gap-2.5">
+              <div className="flex flex-1 flex-col overflow-hidden rounded-xl bg-[#0B0D12] shadow-md">
+                <div className="bg-[#181E2C] px-4 py-2.5 font-mono text-[11px] font-semibold text-[#93C5FD]">
+                  BACKEND (JAVA 25) / WorkspaceAccessGuard.java
+                </div>
+                <pre className="flex-1 overflow-x-auto p-4 font-mono text-[11px] leading-[1.45] text-slate-200">
+                  <code>
+                    <span className="font-semibold text-[#7DD3FC]">public</span>{' '}
+                    <span className="text-[#FCD34D]">WorkspaceAccessContext</span>{' '}
+                    <span className="font-semibold text-white">requireReadAccess</span>({'\n    '}
+                    <span className="text-[#FCD34D]">UUID</span> workspaceId,{' '}
+                    <span className="text-[#FCD34D]">SynergiaUserPrincipal</span> actor) {'{'}
+                    {'\n  '}
+                    <span className="text-[#FCD34D]">Workspace</span> ws =
+                    workspaceRepo.findById(workspaceId)
+                    {'\n      '}.orElseThrow(() -&gt;{' '}
+                    <span className="font-semibold text-[#7DD3FC]">new</span>{' '}
+                    <span className="text-[#FCD34D]">ResourceNotFoundException</span>(
+                    {'\n          '}
+                    <span className="text-[#6EE7B7]">&quot;Workspace not found.&quot;</span>));
+                    {'\n  '}
+                    <span className="text-[#FCD34D]">Challenge</span> ch =
+                    challengeRepo.findWithCategoryById(
+                    {'\n      '}ws.getChallengeId()).orElseThrow();
+                    {'\n\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">boolean</span> isOrgMgr =
+                    isChallengeManager(ch, actor.userId());
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">boolean</span> isTeam =
+                    isActiveTeamMember(ws, actor.userId());
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">boolean</span> isEval =
+                    isAssignedEvaluator(ch, ws, actor);
+                    {'\n\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">if</span> (!isTeam &amp;&amp;
+                    !isOrgMgr &amp;&amp; !isEval) {'{'}
+                    {'\n    '}
+                    <span className="font-semibold text-[#7DD3FC]">throw new</span>{' '}
+                    <span className="text-[#FCD34D]">ForbiddenActionException</span>({'\n        '}
+                    <span className="text-[#6EE7B7]">
+                      &quot;Private team workspace access denied.&quot;
+                    </span>
+                    );
+                    {'\n  '}
+                    {'}'}
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">return new</span>{' '}
+                    <span className="text-[#FCD34D]">WorkspaceAccessContext</span>(ws, ch, role,
+                    {'\n      '}isOrgMgr, isEval, canWrite, canSubmit);
+                    {'\n'}
+                    {'}'}
+                  </code>
+                </pre>
               </div>
-              <pre className="flex-1 overflow-x-auto rounded-b-lg bg-slate-950 p-3.5 font-mono text-[11px] leading-relaxed text-slate-100">
-                <code>{FRONTEND_SNIPPET}</code>
-              </pre>
-              <p className="mt-2.5 text-[11px] leading-relaxed text-slate-600">
-                Purpose: Computes 100%-weighted rubric scores live while sanitizing external
-                deliverable links against unsafe schemes.
+              <p className="text-xs leading-relaxed text-[#414856]">
+                Why it matters: Enforces object-level workspace isolation inside the service
+                boundary so uninvited users cannot query team tasks or files.
               </p>
-            </div>
+            </StaggerBlock>
+
+            <StaggerBlock reduced={reduced} delay={0.14} className="flex flex-col gap-2.5">
+              <div className="flex flex-1 flex-col overflow-hidden rounded-xl bg-[#0B0D12] shadow-md">
+                <div className="bg-[#181E2C] px-4 py-2.5 font-mono text-[11px] font-semibold text-[#5EEAD4]">
+                  FRONTEND (REACT 19) / EvaluationTab.jsx &amp; utils.js
+                </div>
+                <pre className="flex-1 overflow-x-auto p-4 font-mono text-[11px] leading-[1.45] text-slate-200">
+                  <code>
+                    <span className="text-slate-500">
+                      {'// 1. Weighted rubric preview (EvaluationTab.jsx)'}
+                    </span>
+                    {'\n'}
+                    <span className="font-semibold text-[#7DD3FC]">const</span> liveWeightedScore =
+                    criteria.reduce((acc, c) =&gt; {'{'}
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">const</span> entry =
+                    scores[c.id]?.score ?? c.maxScore;
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">const</span> clamped =
+                    Math.min(c.maxScore, Math.max(<span className="text-[#FCD34D]">0</span>,
+                    entry));
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">const</span> ratio = c.maxScore
+                    &gt; <span className="text-[#FCD34D]">0</span> ? clamped / c.maxScore :{' '}
+                    <span className="text-[#FCD34D]">0</span>;{'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">return</span> acc + ratio *
+                    c.weightPercent;
+                    {'\n'}
+                    {'}'}, <span className="text-[#FCD34D]">0</span>);
+                    {'\n\n'}
+                    <span className="text-slate-500">
+                      {'// 2. External link URL sanitizer (lib/utils.js)'}
+                    </span>
+                    {'\n'}
+                    <span className="font-semibold text-[#7DD3FC]">export function</span>{' '}
+                    <span className="text-[#FCD34D]">safeExternalHref</span>(rawUrl) {'{'}
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">try</span> {'{'}
+                    {'\n    '}
+                    <span className="font-semibold text-[#7DD3FC]">const</span> parsed ={' '}
+                    <span className="font-semibold text-[#7DD3FC]">new</span>{' '}
+                    <span className="text-[#FCD34D]">URL</span>(String(rawUrl).trim());
+                    {'\n    '}
+                    <span className="font-semibold text-[#7DD3FC]">if</span> (parsed.protocol ==={' '}
+                    <span className="text-[#6EE7B7]">&apos;https:&apos;</span> ||
+                    {'\n        '}parsed.protocol ==={' '}
+                    <span className="text-[#6EE7B7]">&apos;http:&apos;</span>) {'{'}
+                    {'\n      '}
+                    <span className="font-semibold text-[#7DD3FC]">return</span> parsed.href;
+                    {'\n    '}
+                    {'}'}
+                    {'\n  '}
+                    {'}'} <span className="font-semibold text-[#7DD3FC]">catch</span> {'{'}{' '}
+                    <span className="text-slate-500">
+                      {'/* reject javascript: / data: URLs */'}
+                    </span>{' '}
+                    {'}'}
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">return</span>{' '}
+                    <span className="text-[#FCD34D]">null</span>;{'\n'}
+                    {'}'}
+                  </code>
+                </pre>
+              </div>
+              <p className="text-xs leading-relaxed text-[#414856]">
+                Why it matters: Computes live weighted rubric totals transparently while blocking
+                unsafe link schemes in team deliverables.
+              </p>
+            </StaggerBlock>
           </div>
         </div>
       );
@@ -495,64 +821,92 @@ function renderSlideContent(index) {
     case 6:
     default:
       return (
-        <div className="flex h-full flex-col justify-between gap-5 bg-slate-950 p-6 text-slate-100 sm:p-8 lg:p-10">
+        <div className="flex h-full flex-col justify-between gap-5 bg-[#0B0D12] p-6 text-slate-100 sm:p-9 lg:p-10">
           <SlideHeader
             title="Conclusion & Future Scope"
-            subtitle="Summary of verified engineering outcomes and roadmap opportunities"
+            subtitle="Verified delivery outcomes and next architectural milestones"
             pageNum={7}
             dark
           />
-          <div className="grid flex-1 gap-4 lg:grid-cols-12">
-            <div className="grid gap-3 lg:col-span-7">
+
+          <div className="grid flex-1 gap-6 lg:grid-cols-12">
+            <div className="divide-y divide-slate-800 lg:col-span-7">
               {[
                 {
-                  title: 'End-to-End Delivery Platform',
-                  desc: 'Unifies challenge publishing, skill matching, applicant triage, real-time workspaces, rubric grading, and public Impact Registry attribution.',
+                  title: 'Unified Innovation Lifecycle',
+                  desc: 'Combines challenge briefs, skill matching, isolated team spaces, rubric reviews, and Impact Registry attribution in one app.',
                 },
                 {
                   title: 'Accessible & Credible by Design',
-                  desc: 'WCAG 2.2 AA light/dark themes, 360px+ responsive layouts, keyboard-accessible Kanban controls, and explicit Showcase vs. Verified badges.',
+                  desc: 'WCAG 2.2 AA light and dark palettes, 360px+ responsive layouts, keyboard Kanban controls, and Showcase provenance flags.',
                 },
                 {
                   title: 'Hardened Security & Isolation',
-                  desc: 'Service-layer BOLA guards, bidirectional blind evaluation, Argon2id + Origin-checked rotating refresh cookies, and magic-byte file validation.',
+                  desc: 'Service-layer BOLA checks, bidirectional blind scoring, Argon2id + Origin-checked HttpOnly cookies, magic-byte file checks.',
                 },
                 {
-                  title: 'Verified End-to-End & Cloud Live',
-                  desc: '31 backend unit tests, 9 PostgreSQL integration tests (Flyway V1–V6), Vitest UI & a11y suite, 4 Playwright E2E suites, 0 npm audit issues.',
+                  title: 'Automated Quality Gate Passing',
+                  desc: '31 backend unit tests, 9 PostgreSQL ITs (Flyway V1–V6), 38 Vitest tests, 4 Playwright E2E suites, 0 critical npm vulnerabilities.',
                 },
-              ].map((item) => (
-                <div
+              ].map((item, idx) => (
+                <StaggerBlock
                   key={item.title}
-                  className="rounded-xl border border-slate-800 bg-slate-900 p-4 space-y-1"
+                  reduced={reduced}
+                  delay={0.05 + idx * 0.07}
+                  className="flex gap-3.5 py-3.5 first:pt-1 last:pb-1"
                 >
-                  <h3 className="text-xs font-bold text-blue-300 sm:text-sm">{item.title}</h3>
-                  <p className="text-[11px] leading-relaxed text-slate-200 sm:text-xs">
-                    {item.desc}
-                  </p>
-                </div>
+                  <CircleCheckBig
+                    className="mt-0.5 h-5 w-5 shrink-0 text-[#5EEAD4]"
+                    aria-hidden="true"
+                  />
+                  <div className="space-y-1">
+                    <h3 className="text-sm font-bold text-white sm:text-[15px]">{item.title}</h3>
+                    <p className="text-xs leading-relaxed text-slate-300">{item.desc}</p>
+                  </div>
+                </StaggerBlock>
               ))}
             </div>
 
             <div className="flex flex-col gap-4 lg:col-span-5">
-              <div className="flex-1 rounded-xl border border-slate-800 bg-slate-900 p-5 space-y-3">
-                <h3 className="text-sm font-bold text-emerald-300 sm:text-base">
-                  Future Enhancements
-                </h3>
+              <StaggerBlock
+                reduced={reduced}
+                delay={0.24}
+                className="flex-1 rounded-xl border border-slate-800 bg-[#131722] p-5 space-y-3"
+              >
+                <div className="flex items-center gap-2">
+                  <Rocket className="h-4 w-4 text-[#93C5FD]" aria-hidden="true" />
+                  <h3 className="text-sm font-bold text-[#93C5FD] sm:text-base">
+                    Future Enhancements
+                  </h3>
+                </div>
                 <ol className="space-y-2 text-xs leading-relaxed text-slate-200 sm:text-[13px]">
-                  <li>1. Persistent Cloudflare R2 bucket storage for multi-instance uploads</li>
-                  <li>2. Multi-evaluator consensus charts &amp; exportable PDF scorecards</li>
-                  <li>3. Optional OAuth2 / OIDC SSO for university &amp; civic organizations</li>
-                  <li>4. Automated axe-core WCAG 2.2 AA checks in GitHub Actions CI</li>
+                  <li>01 &nbsp; Persistent Cloudflare R2 storage for multi-instance uploads</li>
+                  <li>02 &nbsp; Multi-evaluator consensus charts &amp; PDF scorecards</li>
+                  <li>03 &nbsp; Organization OIDC / OAuth2 SSO onboarding</li>
+                  <li>04 &nbsp; Automated axe-core accessibility gates inside CI</li>
                 </ol>
-              </div>
-              <div className="rounded-xl border border-blue-600/80 bg-slate-900/95 p-5 space-y-2">
-                <p className="text-xl font-bold text-white">Thank You · Questions?</p>
-                <p className="text-xs text-blue-300">Live Site: https://synergia-zeta.vercel.app</p>
-                <p className="text-xs font-semibold text-slate-200">
-                  Viswanathan Ashok · Jason Samuel
-                </p>
-              </div>
+              </StaggerBlock>
+
+              <StaggerBlock
+                reduced={reduced}
+                delay={0.32}
+                className="rounded-xl border border-[#2F54EB] bg-[#181E2C] p-5 space-y-2.5"
+              >
+                <div className="flex items-center gap-3">
+                  <img
+                    src="/brand/synergia-mark-dark.png"
+                    alt="SYNERGIA mark"
+                    className="h-8 w-8 object-contain"
+                  />
+                  <p className="text-xl font-bold text-white">Thank You / Questions?</p>
+                </div>
+                <div className="space-y-0.5 font-mono text-xs text-[#93C5FD]">
+                  <p>https://synergia-zeta.vercel.app</p>
+                  <p className="font-sans text-sm font-semibold text-slate-200">
+                    Viswanathan Ashok &nbsp;|&nbsp; Jason Samuel
+                  </p>
+                </div>
+              </StaggerBlock>
             </div>
           </div>
         </div>
@@ -562,15 +916,51 @@ function renderSlideContent(index) {
 
 export function PresentationPage() {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [showOverview, setShowOverview] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
+  const [zoomedShot, setZoomedShot] = useState(null);
   const stageRef = useRef(null);
+  const prefersReduced = Boolean(useReducedMotion());
+
+  const selectSlide = useCallback((nextIdx) => {
+    setActiveIndex((prev) => {
+      const clamped = Math.max(0, Math.min(SLIDE_META.length - 1, nextIdx));
+      if (clamped !== prev) {
+        setDirection(clamped > prev ? 1 : -1);
+      }
+      return clamped;
+    });
+    setShowOverview(false);
+  }, []);
 
   const goPrev = useCallback(() => {
-    setActiveIndex((prev) => Math.max(0, prev - 1));
+    setActiveIndex((prev) => {
+      if (prev <= 0) return prev;
+      setDirection(-1);
+      return prev - 1;
+    });
   }, []);
 
   const goNext = useCallback(() => {
-    setActiveIndex((prev) => Math.min(SLIDE_META.length - 1, prev + 1));
+    setActiveIndex((prev) => {
+      if (prev >= SLIDE_META.length - 1) return prev;
+      setDirection(1);
+      return prev + 1;
+    });
+  }, []);
+
+  const toggleFullscreen = useCallback(async () => {
+    try {
+      if (document.fullscreenElement === stageRef.current) {
+        await document.exitFullscreen?.();
+      } else {
+        await stageRef.current?.requestFullscreen?.();
+      }
+    } catch {
+      // Browser denied fullscreen; keep inline theater intact
+    }
   }, []);
 
   useEffect(() => {
@@ -589,6 +979,10 @@ export function PresentationPage() {
     const onKeyDown = (event) => {
       const tag = event.target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (zoomedShot) {
+        if (event.key === 'Escape') setZoomedShot(null);
+        return;
+      }
       if (event.key === 'ArrowRight') {
         event.preventDefault();
         goNext();
@@ -597,31 +991,33 @@ export function PresentationPage() {
         goPrev();
       } else if (event.key === 'Home') {
         event.preventDefault();
-        setActiveIndex(0);
+        selectSlide(0);
       } else if (event.key === 'End') {
         event.preventDefault();
-        setActiveIndex(SLIDE_META.length - 1);
+        selectSlide(SLIDE_META.length - 1);
+      } else if (event.key === 'g' || event.key === 'G') {
+        event.preventDefault();
+        setShowOverview((prev) => !prev);
+      } else if (event.key === 'n' || event.key === 'N') {
+        event.preventDefault();
+        setShowNotes((prev) => !prev);
+      } else if (event.key === 'f' || event.key === 'F') {
+        event.preventDefault();
+        toggleFullscreen();
+      } else if (event.key === 'Escape' && showOverview) {
+        setShowOverview(false);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNext, goPrev]);
+  }, [goNext, goPrev, selectSlide, showOverview, toggleFullscreen, zoomedShot]);
 
-  const toggleFullscreen = async () => {
-    try {
-      if (document.fullscreenElement === stageRef.current) {
-        await document.exitFullscreen?.();
-      } else {
-        await stageRef.current?.requestFullscreen?.();
-      }
-    } catch {
-      // Browser denied fullscreen; keep non-fullscreen stage intact
-    }
-  };
+  const progressPct = ((activeIndex + 1) / SLIDE_META.length) * 100;
+  const activeSlideMeta = SLIDE_META[activeIndex];
 
   return (
-    <div className="synergia-container py-6 space-y-4 sm:py-8">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
+    <div className="synergia-container py-4 space-y-3 sm:py-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" size="xs" asChild>
@@ -631,7 +1027,7 @@ export function PresentationPage() {
               </Link>
             </Button>
             <Badge variant="outline">
-              <Presentation className="h-3 w-3" aria-hidden="true" />7 Slides · Project Deck
+              <Presentation className="h-3 w-3" aria-hidden="true" />7 Slides · Animated Deck
             </Badge>
           </div>
           <h1 className="text-xl font-semibold tracking-tight text-[var(--text-primary)] sm:text-2xl">
@@ -640,6 +1036,26 @@ export function PresentationPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant={showOverview ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={() => setShowOverview((p) => !p)}
+            aria-pressed={showOverview}
+          >
+            <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Overview</span>
+          </Button>
+          <Button
+            type="button"
+            variant={showNotes ? 'secondary' : 'outline'}
+            size="sm"
+            onClick={() => setShowNotes((p) => !p)}
+            aria-pressed={showNotes}
+          >
+            <StickyNote className="h-3.5 w-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline">Speaker Notes</span>
+          </Button>
           <Button
             type="button"
             variant="outline"
@@ -675,7 +1091,7 @@ export function PresentationPage() {
             <button
               key={slide.id}
               type="button"
-              onClick={() => setActiveIndex(idx)}
+              onClick={() => selectSlide(idx)}
               aria-current={isCurrent ? 'step' : undefined}
               className={cn(
                 'shrink-0 cursor-pointer rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-xs font-medium transition-colors',
@@ -694,25 +1110,88 @@ export function PresentationPage() {
         ref={stageRef}
         aria-label={`Presentation slide ${activeIndex + 1} of ${SLIDE_META.length}`}
         className={cn(
-          'overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-strong)] shadow-[var(--shadow-md)]',
+          'relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-strong)] shadow-[var(--shadow-md)]',
           isFullscreen
-            ? 'flex h-screen w-screen flex-col justify-between bg-slate-950 p-4 gap-3'
-            : 'min-h-[420px] lg:aspect-[16/9]'
+            ? 'flex h-screen w-screen flex-col justify-between gap-3 bg-[#0B0D12] p-4'
+            : 'min-h-[440px] lg:aspect-[16/9]'
         )}
       >
         <div
+          className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-transparent"
+          aria-hidden="true"
+        >
+          <div
+            className="h-full bg-[#2F54EB] transition-[width] duration-300 ease-out"
+            style={{ width: `${progressPct}%` }}
+          />
+        </div>
+
+        <div
           className={cn(
-            'w-full overflow-y-auto',
+            'relative w-full overflow-y-auto',
             isFullscreen ? 'flex-1 rounded-[var(--radius-lg)]' : 'h-full'
           )}
         >
-          {renderSlideContent(activeIndex)}
+          <MotionDiv
+            key={activeIndex}
+            initial={
+              prefersReduced ? false : { opacity: 0, transform: `translateX(${direction * 22}px)` }
+            }
+            animate={prefersReduced ? undefined : { opacity: 1, transform: 'translateX(0px)' }}
+            transition={{ duration: 0.28, ease: EASE }}
+            className="h-full w-full"
+          >
+            {renderSlideContent(activeIndex, prefersReduced, (src, caption) =>
+              setZoomedShot({ src, caption })
+            )}
+          </MotionDiv>
+
+          {showOverview ? (
+            <div className="absolute inset-0 z-30 overflow-y-auto bg-[#0B0D12]/95 p-6 backdrop-blur-sm">
+              <div className="mb-4 flex items-center justify-between text-slate-200">
+                <p className="font-mono text-xs font-semibold uppercase tracking-wider text-[#93C5FD]">
+                  Slide Overview — Click any slide to jump
+                </p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  className="text-slate-300 hover:text-white"
+                  onClick={() => setShowOverview(false)}
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                  Close
+                </Button>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {SLIDE_META.map((slide, idx) => (
+                  <button
+                    key={slide.id}
+                    type="button"
+                    onClick={() => selectSlide(idx)}
+                    className={cn(
+                      'cursor-pointer rounded-xl border p-4 text-left transition-colors',
+                      idx === activeIndex
+                        ? 'border-[#2F54EB] bg-[#181E2C] text-white'
+                        : 'border-slate-800 bg-[#131722] text-slate-300 hover:border-slate-600'
+                    )}
+                  >
+                    <p className="font-mono text-[11px] font-bold text-[#93C5FD]">
+                      0{slide.num} / 07
+                    </p>
+                    <p className="mt-1 text-sm font-bold text-white">{slide.title}</p>
+                    <p className="mt-1.5 line-clamp-3 text-[11px] text-slate-400">{slide.notes}</p>
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {isFullscreen ? (
-          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-slate-800 bg-slate-900/95 px-4 py-2 text-xs text-slate-200">
+          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-slate-800 bg-[#131722] px-4 py-2 text-xs text-slate-200">
             <span className="font-mono">
-              Slide {activeIndex + 1} / {SLIDE_META.length}
+              Slide {activeIndex + 1} / {SLIDE_META.length} · {activeSlideMeta.title}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -744,11 +1223,25 @@ export function PresentationPage() {
         ) : null}
       </section>
 
+      {showNotes ? (
+        <aside
+          aria-label="Speaker notes"
+          className="rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-sm text-[var(--text-secondary)]"
+        >
+          <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--accent)]">
+            Speaker Notes · Slide 0{activeIndex + 1}
+          </p>
+          <p className="mt-1 leading-relaxed">{activeSlideMeta.notes}</p>
+        </aside>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <p className="text-xs text-[var(--text-muted)]">
           Slide <span className="font-mono font-semibold">{activeIndex + 1}</span> of{' '}
-          <span className="font-mono">{SLIDE_META.length}</span> · Use{' '}
-          <span className="font-mono">←</span> / <span className="font-mono">→</span> arrow keys
+          <span className="font-mono">{SLIDE_META.length}</span> · Keys:{' '}
+          <span className="font-mono">←/→</span> navigate · <span className="font-mono">F</span>{' '}
+          fullscreen · <span className="font-mono">G</span> grid ·{' '}
+          <span className="font-mono">N</span> notes
         </p>
 
         <div className="flex items-center gap-2">
@@ -774,6 +1267,40 @@ export function PresentationPage() {
           </Button>
         </div>
       </div>
+
+      {zoomedShot ? (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={zoomedShot.caption}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D12]/90 p-4 backdrop-blur-sm"
+          onClick={() => setZoomedShot(null)}
+        >
+          <div
+            className="max-w-5xl space-y-2 rounded-xl border border-slate-700 bg-[#131722] p-3"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-1 text-xs text-slate-200">
+              <span className="font-semibold">{zoomedShot.caption}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                className="text-slate-300 hover:text-white"
+                onClick={() => setZoomedShot(null)}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+                Close
+              </Button>
+            </div>
+            <img
+              src={zoomedShot.src}
+              alt={zoomedShot.caption}
+              className="max-h-[82vh] w-full rounded-lg object-contain"
+            />
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
