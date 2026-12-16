@@ -68,9 +68,6 @@ export function HowItWorksPage() {
   return (
     <div className="synergia-container py-12 space-y-12">
       <header className="max-w-3xl space-y-3 border-b border-[var(--border-hairline)] pb-8">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          Methodology
-        </p>
         <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
           How SYNERGIA Works
         </h1>
@@ -123,7 +120,7 @@ export function HowItWorksPage() {
           </Button>
           <Button asChild>
             <Link to="/challenges">
-              Explore Challenges
+              Browse Open Challenges
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </Button>
@@ -138,7 +135,7 @@ export function ForOrganizationsPage() {
     <div className="synergia-container py-12 space-y-12">
       <header className="max-w-3xl space-y-3 border-b border-[var(--border-hairline)] pb-8">
         <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
-          Publish a problem cleanly — from application to verified solution
+          Publish a problem clearly, from application to verified solution
         </h1>
         <p className="text-base leading-relaxed text-[var(--text-secondary)]">
           Set up your organization page in a minute, describe what needs solving in plain language,
@@ -183,9 +180,6 @@ export function TrustAndSafetyPage() {
   return (
     <div className="synergia-container py-12 space-y-10">
       <header className="max-w-3xl space-y-3 border-b border-[var(--border-hairline)] pb-8">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-          Governance &amp; Security
-        </p>
         <h1 className="text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
           Trust, Safety &amp; Verification Policy
         </h1>

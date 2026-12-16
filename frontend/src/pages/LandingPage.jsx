@@ -122,18 +122,13 @@ export function LandingPage() {
   return (
     <div className="divide-y divide-[var(--border-hairline)]">
       {/* 1. Hero — Asymmetric Architecture + Interactive Execution Ledger */}
-      <section className="relative overflow-hidden bg-[var(--bg-canvas)]">
-        <div
-          className="pointer-events-none absolute inset-0 bg-archival-grid opacity-55"
-          aria-hidden="true"
-        />
-        <div className="synergia-container relative py-14 sm:py-20 lg:py-24">
+      <section className="bg-[var(--bg-canvas)]">
+        <div className="synergia-container py-14 sm:py-20 lg:py-24">
           <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-xs)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent)]" aria-hidden="true" />
-                <span>Simple, step-by-step civic &amp; community collaboration</span>
-              </div>
+              <p className="text-sm font-medium text-[var(--accent)]">
+                Civic and community problem solving
+              </p>
 
               <h1 className="text-3xl sm:text-4xl lg:text-[2.75rem] font-semibold tracking-[-0.025em] leading-[1.12] text-[var(--text-primary)]">
                 Where challenges meet builders and turn into real solutions.
@@ -147,7 +142,7 @@ export function LandingPage() {
               <div className="flex flex-wrap items-center gap-3 pt-1">
                 <Button asChild size="lg">
                   <Link to="/challenges">
-                    Explore Challenges
+                    Browse Open Challenges
                     <ArrowRight className="h-4 w-4" aria-hidden="true" />
                   </Link>
                 </Button>
@@ -158,10 +153,9 @@ export function LandingPage() {
                 </Button>
                 <Link
                   to="/how-it-works"
-                  className="inline-flex items-center gap-1 px-1.5 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
+                  className="px-1.5 py-2 text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors"
                 >
-                  <span>How it works</span>
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                  How it works
                 </Link>
               </div>
 
@@ -298,7 +292,7 @@ export function LandingPage() {
               </h2>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
                 Organizations explain real constraints, expected deliverables, and how solutions
-                will be judged — so nobody guesses what good work looks like.
+                will be judged so nobody has to guess what good work looks like.
               </p>
             </div>
             <div className="space-y-2 md:px-6">
@@ -332,10 +326,7 @@ export function LandingPage() {
             description="Whether you are technical or completely new to project tools, every step shows you clearly what comes next."
             actions={
               <Button asChild variant="outline" size="sm">
-                <Link to="/how-it-works">
-                  Read step-by-step guide
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
+                <Link to="/how-it-works">Read step-by-step guide</Link>
               </Button>
             }
           />
@@ -379,15 +370,11 @@ export function LandingPage() {
       <section className="bg-[var(--bg-surface)] py-16 sm:py-20">
         <div className="synergia-container space-y-8">
           <SectionHeader
-            eyebrow="Challenge Directory"
-            title="Open challenges seeking execution teams"
-            description="Live briefs queried directly from the SYNERGIA backend across civic technology, climate engineering, public health, and education."
+            title="Open challenges seeking project teams"
+            description="Active briefs published by municipal housing offices, water districts, transit agencies, and school programs."
             actions={
               <Button asChild variant="outline" size="sm">
-                <Link to="/challenges">
-                  Browse all challenges
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
+                <Link to="/challenges">Browse all challenges</Link>
               </Button>
             }
           />
@@ -414,12 +401,12 @@ export function LandingPage() {
         <div className="synergia-container grid gap-6 lg:grid-cols-2">
           <Card className="p-6 sm:p-8 flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
                 <Users className="h-4 w-4" aria-hidden="true" />
                 <span>For Builders &amp; Contributors</span>
               </div>
               <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-                Use your skills on meaningful work — and keep permanent credit
+                Use your skills on meaningful work and keep permanent credit
               </h2>
               <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
                 Share the hours you have available, see why a project fits you in plain English,
@@ -459,7 +446,7 @@ export function LandingPage() {
 
           <Card className="p-6 sm:p-8 flex flex-col justify-between space-y-6">
             <div className="space-y-4">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--accent)]">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent)]">
                 <Layers className="h-4 w-4" aria-hidden="true" />
                 <span>For Organizations</span>
               </div>
@@ -507,9 +494,7 @@ export function LandingPage() {
       <section className="bg-[var(--bg-surface)] py-16 sm:py-20">
         <div className="synergia-container grid gap-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-5 space-y-4">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-              Workspaces &amp; Reviews
-            </p>
+            <p className="text-xs font-medium text-[var(--accent)]">Workspaces &amp; Reviews</p>
             <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
               No scattered emails or lost spreadsheets
             </h2>
@@ -552,12 +537,12 @@ export function LandingPage() {
           </div>
 
           <div className="lg:col-span-7">
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-px overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border-hairline)] bg-[var(--border-hairline)] sm:grid-cols-2">
               {[
                 {
                   title: 'Checklists & Visual Task Board',
                   detail:
-                    'View work as a simple list or drag cards across To Do, In Progress, Review, and Done.',
+                    'View work as a simple list or move cards across To Do, In Progress, Review, and Done.',
                 },
                 {
                   title: 'Shared Decision Log',
@@ -575,14 +560,14 @@ export function LandingPage() {
                     'When turned on, reviewers focus strictly on the submitted work without seeing team names.',
                 },
               ].map((panel) => (
-                <Card key={panel.title} variant="subtle" className="p-5 space-y-1.5">
+                <div key={panel.title} className="bg-[var(--bg-canvas)] p-5 space-y-1.5">
                   <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                     {panel.title}
                   </h3>
                   <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                     {panel.detail}
                   </p>
-                </Card>
+                </div>
               ))}
             </div>
           </div>
@@ -593,15 +578,11 @@ export function LandingPage() {
       <section className="py-16 sm:py-20">
         <div className="synergia-container space-y-8">
           <SectionHeader
-            eyebrow="Completed Work"
-            title="Real outcomes with transparent proof"
+            title="Published solutions with transparent proof"
             description="Completed team projects showing measured results, how they were checked, and who built them."
             actions={
               <Button asChild variant="outline" size="sm">
-                <Link to="/solutions">
-                  Explore impact registry
-                  <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                </Link>
+                <Link to="/solutions">Browse verified solutions</Link>
               </Button>
             }
           />
@@ -674,8 +655,7 @@ export function LandingPage() {
       <section className="bg-[var(--bg-surface)] py-16">
         <div className="synergia-container space-y-8">
           <SectionHeader
-            eyebrow="Trust &amp; Privacy"
-            title="Built to protect your team, your privacy, and your credit"
+            title="Built to protect your team, privacy, and credit"
             actions={
               <Button asChild variant="outline" size="sm">
                 <Link to="/trust-and-safety">Read trust &amp; safety policy</Link>
@@ -683,12 +663,12 @@ export function LandingPage() {
             }
           />
 
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-6 border-t border-[var(--border-hairline)] pt-6 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 Icon: Lock,
                 title: 'Private Team Spaces',
-                body: 'Workspaces, files, and discussions are locked strictly to your team, project organizers, and reviewers.',
+                body: 'Workspaces, files, and discussions are restricted strictly to your team, project organizers, and reviewers.',
               },
               {
                 Icon: ShieldCheck,
@@ -703,18 +683,22 @@ export function LandingPage() {
               {
                 Icon: Scale,
                 title: 'Confidential Safety Reports',
-                body: 'Flag anything concerning privately — moderators review every report without sharing who raised it.',
+                body: 'Flag anything concerning privately. Moderators review every report without sharing who raised it.',
               },
             ].map((item) => {
               const Icon = item.Icon;
               return (
-                <Card key={item.title} className="p-5 space-y-2">
-                  <Icon className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                  <h3 className="text-sm font-semibold text-[var(--text-primary)]">{item.title}</h3>
+                <div key={item.title} className="space-y-2">
+                  <div className="flex items-center gap-2">
+                    <Icon className="h-4 w-4 text-[var(--accent)] shrink-0" aria-hidden="true" />
+                    <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+                      {item.title}
+                    </h3>
+                  </div>
                   <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                     {item.body}
                   </p>
-                </Card>
+                </div>
               );
             })}
           </div>
@@ -728,18 +712,18 @@ export function LandingPage() {
             <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
               <div className="max-w-2xl space-y-2">
                 <h2 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
-                  Ready to move a real problem through structured execution?
+                  Ready to publish a problem or join a project team?
                 </h2>
                 <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-                  Join as an independent builder to contribute to active briefs, or set up an
-                  organization console to publish challenges and verify deliverables.
+                  Join as a builder to contribute to open briefs, or create an organization console
+                  to publish challenges and review finished work.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3 shrink-0">
                 <Button asChild size="lg">
                   <Link to="/challenges">
                     <Award className="h-4 w-4" aria-hidden="true" />
-                    Explore Open Challenges
+                    Browse Open Challenges
                   </Link>
                 </Button>
                 <Button asChild size="lg" variant="outline">

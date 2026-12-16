@@ -196,7 +196,7 @@ export function EvaluationTab({ workspace, challenge }) {
                     Score Version {latestSubmission.versionNumber}: {latestSubmission.title}
                   </CardTitle>
                   <p className="text-xs text-[var(--text-muted)] mt-0.5">
-                    Rate each goal on its own scale — the total score calculates automatically.
+                    Rate each goal on its own scale. The total score calculates automatically.
                   </p>
                 </div>
                 <div className="text-right">

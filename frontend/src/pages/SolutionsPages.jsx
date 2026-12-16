@@ -1,15 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  ExternalLink,
-  Search,
-  Sparkles,
-  X,
-} from 'lucide-react';
+import { ArrowLeft, ArrowRight, Award, CheckCircle2, ExternalLink, Search, X } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -111,9 +103,6 @@ export function SolutionsPage() {
     <div className="synergia-container py-10 space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between border-b border-[var(--border-hairline)] pb-6">
         <div className="space-y-1">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-            Verified Outcomes
-          </p>
           <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
             Public Impact Registry
           </h1>
@@ -209,7 +198,7 @@ export function SolutionsPage() {
         />
       ) : items.length === 0 ? (
         <EmptyState
-          icon={<Sparkles className="h-5 w-5" aria-hidden="true" />}
+          icon={<Award className="h-5 w-5" aria-hidden="true" />}
           title="No published solutions match this filter"
           description="Try clearing verification filters or adjusting your search query."
           action={

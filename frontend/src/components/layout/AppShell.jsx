@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  Award,
   Bell,
   Building2,
   ChevronDown,
@@ -13,7 +14,6 @@ import {
   Moon,
   Settings,
   ShieldAlert,
-  Sparkles,
   Sun,
   User as UserIcon,
   X,
@@ -111,7 +111,7 @@ export function AppShell({ children }) {
                   Challenges
                 </NavLink>
                 <NavLink to="/solutions" className={navLinkClass}>
-                  <Sparkles className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
+                  <Award className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
                   Solutions
                 </NavLink>
                 {isAuthenticated ? (
@@ -386,18 +386,15 @@ export function AppShell({ children }) {
               <div className="md:col-span-5 space-y-3">
                 <SynergiaLogo lockup />
                 <p className="max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
-                  A calm place where real-world problems meet capable people — from first question
+                  A calm workspace where real-world problems meet capable teams, from first question
                   to tested solution.
                 </p>
-                <div className="inline-flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-muted)]">
-                  <span>Private team spaces</span>
-                  <span>·</span>
-                  <span>No platform fees</span>
+                <div className="inline-flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)]">
+                  <span>Private team spaces, zero platform fees.</span>
                   {capabilities?.demoAccountsEnabled ? (
-                    <>
-                      <span>·</span>
-                      <span className="font-mono text-[var(--accent)]">Local Demo Active</span>
-                    </>
+                    <span className="rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--accent)]">
+                      Local Demo Active
+                    </span>
                   ) : null}
                 </div>
               </div>
@@ -478,8 +475,8 @@ export function AppShell({ children }) {
             </div>
 
             <div className="mt-10 flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:justify-between">
-              <p>SYNERGIA — Problems turned into tested solutions</p>
-              <p>Clear scoring rules · Private team spaces · Zero payment fees</p>
+              <p>SYNERGIA: Problems turned into tested solutions</p>
+              <p>Clear scoring rules, private team spaces, zero payment fees</p>
             </div>
           </div>
         </footer>

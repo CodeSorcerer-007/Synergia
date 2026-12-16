@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, Award, Calendar, Flag, Scale, Shield, Sparkles, Users } from 'lucide-react';
+import { ArrowLeft, Award, Calendar, Flag, Scale, Shield, Users } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { applicationSchema } from '@/lib/validation/schemas';
@@ -241,7 +241,7 @@ export function ChallengeDetailPage() {
                   <DialogHeader>
                     <DialogTitle>Apply to {challenge.title}</DialogTitle>
                     <DialogDescription>
-                      Plain, honest answers work best — no formal cover letter needed. Tell the
+                      Plain, honest answers work best; no formal cover letter is needed. Tell the
                       organizer how you&apos;d like to help and how many hours you have.
                     </DialogDescription>
                   </DialogHeader>
@@ -476,7 +476,7 @@ export function ChallengeDetailPage() {
           {challenge.canManage ? (
             <section className="space-y-4 border-t border-[var(--border-hairline)] pt-6">
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <Users className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                 <h2 className="text-lg font-semibold text-[var(--text-primary)]">
                   People Who Fit This Project
                 </h2>
@@ -501,9 +501,9 @@ export function ChallengeDetailPage() {
                           Score {b.matchScore}
                         </Badge>
                       </div>
-                      <ul className="space-y-0.5 text-xs text-[var(--text-secondary)]">
+                      <ul className="list-disc pl-4 space-y-0.5 text-xs text-[var(--text-secondary)]">
                         {b.reasons?.slice(0, 3).map((r) => (
-                          <li key={r}>· {r}</li>
+                          <li key={r}>{r}</li>
                         ))}
                       </ul>
                     </Card>

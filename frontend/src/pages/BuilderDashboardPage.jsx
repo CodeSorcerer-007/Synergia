@@ -8,9 +8,9 @@ import {
   Building2,
   CheckCircle2,
   ClipboardList,
+  Compass,
   FolderKanban,
   MessageSquare,
-  Sparkles,
 } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -114,7 +114,7 @@ export function BuilderDashboardPage() {
             <Link to="/settings/profile">Profile Settings</Link>
           </Button>
           <Button asChild size="sm">
-            <Link to="/challenges">Explore Challenges</Link>
+            <Link to="/challenges">Browse Challenges</Link>
           </Button>
         </div>
       </header>
@@ -126,7 +126,7 @@ export function BuilderDashboardPage() {
               Welcome! What would you like to do first?
             </h2>
             <p className="text-sm text-[var(--text-secondary)]">
-              Pick one simple starting point — you can always switch or do both later.
+              Pick one starting point. You can always switch or do both later.
             </p>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
@@ -291,7 +291,7 @@ export function BuilderDashboardPage() {
                 description="Once an organization accepts your application or you join a team via invite code, your workspace appears here."
                 action={
                   <Button asChild size="sm" variant="outline">
-                    <Link to="/challenges">Discover Challenges</Link>
+                    <Link to="/challenges">Browse Challenges</Link>
                   </Button>
                 }
               />
@@ -424,7 +424,7 @@ export function BuilderDashboardPage() {
           <Card>
             <CardHeader>
               <div className="flex items-center gap-2">
-                <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                <Compass className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
                 <CardTitle>Recommended Challenges</CardTitle>
               </div>
             </CardHeader>
@@ -544,7 +544,7 @@ export function ApplicationsPage() {
           </p>
         </div>
         <Button asChild size="sm" variant="outline">
-          <Link to="/challenges">Discover Challenges</Link>
+          <Link to="/challenges">Browse Challenges</Link>
         </Button>
       </header>
 

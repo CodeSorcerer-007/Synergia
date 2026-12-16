@@ -597,7 +597,7 @@ export function ChallengeEditorPage() {
               {skills.length > 0 ? (
                 <div className="space-y-2 border-t border-[var(--border-hairline)] pt-4">
                   <p className="text-xs font-medium text-[var(--text-primary)]">
-                    Helpful Skills (optional — helps match the right builders)
+                    Helpful Skills (optional, helps match the right builders)
                   </p>
                   <div className="flex flex-wrap gap-1.5">
                     {skills.map((sk) => {

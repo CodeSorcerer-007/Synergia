@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Sparkles } from 'lucide-react';
+import { CheckCircle2 } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import { FormField, Input, Textarea } from '@/components/ui/input';
@@ -148,7 +148,7 @@ export function ImpactTab({ workspace }) {
             </div>
             <div className="flex justify-end">
               <Button type="submit" loading={publishMutation.isPending}>
-                <Sparkles className="h-4 w-4" aria-hidden="true" />
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Publish Solution
               </Button>
             </div>

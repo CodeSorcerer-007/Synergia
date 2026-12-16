@@ -5,6 +5,7 @@ import { Client } from '@stomp/stompjs';
 import {
   Activity,
   ArrowLeft,
+  Award,
   Check,
   Copy,
   FileText,
@@ -13,7 +14,6 @@ import {
   PackageCheck,
   Radio,
   Scale,
-  Sparkles,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -276,7 +276,7 @@ export function WorkspacePage() {
         let nextTab = 'plan';
         let nextLabel = 'Go to Plan & Tasks';
         if (ws.status === 'COMPLETED') {
-          nextTitle = 'This project is complete — view or share your published solution';
+          nextTitle = 'This project is complete. View or share your published solution';
           nextTab = 'impact';
           nextLabel = 'Open Impact & Solution';
         } else if (!ws.milestones?.length || ws.totalActiveTasks === 0) {
@@ -284,7 +284,7 @@ export function WorkspacePage() {
           nextTab = 'plan';
           nextLabel = 'Start in Plan & Tasks';
         } else if (ws.overallProgressPercent >= 100 && ws.canSubmitDeliverables) {
-          nextTitle = 'All tasks are done — upload or submit your finished package for review';
+          nextTitle = 'All tasks are done. Upload or submit your finished package for review';
           nextTab = 'deliverables';
           nextLabel = 'Open Deliverables';
         }
@@ -332,7 +332,7 @@ export function WorkspacePage() {
             Evaluation
           </TabsTrigger>
           <TabsTrigger value="impact">
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <Award className="h-3.5 w-3.5" aria-hidden="true" />
             Impact &amp; Solution
           </TabsTrigger>
         </TabsList>

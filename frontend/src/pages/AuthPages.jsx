@@ -90,7 +90,7 @@ export function LoginPage() {
       subtitle={
         redirectTarget && redirectTarget !== '/dashboard'
           ? 'Sign in and we will take you right back to what you were viewing.'
-          : 'Pick up where you left off — your teams, applications, and saved projects.'
+          : 'Pick up where you left off with your teams, applications, and saved projects.'
       }
       sideTitle="Safe, worry-free access"
       sidePoints={[
@@ -327,7 +327,7 @@ export function RegisterPage() {
       subtitle="Create one free account to join teams, offer your skills, or post a problem for your organization."
       sideTitle="Simple from day one"
       sidePoints={[
-        'Free to join — no credit cards or setup checklists required.',
+        'Free to join with no credit cards or extra fees.',
         'Includes 8 backup recovery codes in case you forget your password.',
         'Control who sees your profile and recommendations anytime in Settings.',
       ]}
@@ -385,19 +385,19 @@ export function RegisterPage() {
 
         <div className="flex flex-wrap gap-3 text-[11px] text-[var(--text-muted)]">
           <span className={watchedPassword.length >= 10 ? 'text-[var(--success)] font-medium' : ''}>
-            {watchedPassword.length >= 10 ? '✓' : '·'} 10+ characters ({watchedPassword.length})
+            {watchedPassword.length >= 10 ? '✓ ' : ''}10+ characters ({watchedPassword.length})
           </span>
           <span
             className={/[0-9]/.test(watchedPassword) ? 'text-[var(--success)] font-medium' : ''}
           >
-            {/[0-9]/.test(watchedPassword) ? '✓' : '·'} Includes a number
+            {/[0-9]/.test(watchedPassword) ? '✓ ' : ''}Includes a number
           </span>
           <span
             className={
               /[^A-Za-z0-9]/.test(watchedPassword) ? 'text-[var(--success)] font-medium' : ''
             }
           >
-            {/[^A-Za-z0-9]/.test(watchedPassword) ? '✓' : '·'} Includes a symbol
+            {/[^A-Za-z0-9]/.test(watchedPassword) ? '✓ ' : ''}Includes a symbol
           </span>
         </div>
 
@@ -476,7 +476,7 @@ export function RecoverPage() {
       subtitle="Enter your email address and one of the 8 backup recovery codes you saved at signup."
       sideTitle="Get back in without waiting for email"
       sidePoints={[
-        'Works instantly — no waiting around for reset emails to arrive.',
+        'Works immediately, with no waiting for reset emails to arrive.',
         'Each backup code works once, keeping older codes safe.',
         'Signs out older devices automatically once your new password is saved.',
       ]}

@@ -86,7 +86,7 @@ export function DiscussionTab({ workspace }) {
         <EmptyState
           icon={<MessageSquare className="h-5 w-5" aria-hidden="true" />}
           title="No workspace messages yet"
-          description="Start the team conversation above — updates appear live for your teammates."
+          description="Start the team conversation above. Updates appear live for your teammates."
         />
       ) : (
         <div className="space-y-3">
@@ -306,7 +306,7 @@ export function DecisionsTab({ workspace }) {
           <CardHeader>
             <CardTitle>Team Decision Log (ADRs)</CardTitle>
             <p className="text-xs text-[var(--text-muted)]">
-              Save important choices your team agreed on — and why — so everyone stays aligned.
+              Record important choices your team agreed on and why so everyone stays aligned.
             </p>
           </CardHeader>
           <CardContent>

@@ -14,10 +14,12 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
     await expect(
       page.getByRole('heading', { name: /Where challenges meet builders/i })
     ).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Explore Challenges' })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: 'Browse Open Challenges' }).first()
+    ).toBeVisible();
 
     // Navigate to Challenges and search
-    await page.getByRole('link', { name: 'Explore Challenges' }).click();
+    await page.getByRole('link', { name: 'Browse Open Challenges' }).first().click();
     await expect(page.getByRole('heading', { name: 'Challenge Directory' })).toBeVisible();
     await page.getByLabel('Search challenges').fill('Shelter');
     await expect(page).toHaveURL(/q=Shelter/);

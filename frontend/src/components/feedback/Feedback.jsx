@@ -88,7 +88,11 @@ export function useToast() {
 
 export function PageSkeleton({ rows = 4 }) {
   return (
-    <div className="space-y-4 animate-pulse" aria-busy="true" aria-label="Loading content">
+    <div
+      className="space-y-4 motion-safe:animate-pulse"
+      aria-busy="true"
+      aria-label="Loading content"
+    >
       <div className="h-8 w-64 rounded-[var(--radius-md)] bg-[var(--bg-subtle)]" />
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: rows }).map((_, i) => (
@@ -110,7 +114,7 @@ export function PageSkeleton({ rows = 4 }) {
 export function CardGridSkeleton({ count = 6, columns = 'sm:grid-cols-2 lg:grid-cols-3' }) {
   return (
     <div
-      className={cn('grid gap-4 animate-pulse', columns)}
+      className={cn('grid gap-4 motion-safe:animate-pulse', columns)}
       aria-busy="true"
       aria-label="Loading list"
     >

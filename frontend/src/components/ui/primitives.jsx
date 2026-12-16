@@ -239,11 +239,7 @@ export function SectionHeader({ eyebrow, title, description, actions, className 
       className={cn('flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between', className)}
     >
       <div className="space-y-1">
-        {eyebrow ? (
-          <p className="text-[11px] font-semibold uppercase tracking-[0.08em] text-[var(--text-muted)]">
-            {eyebrow}
-          </p>
-        ) : null}
+        {eyebrow ? <p className="text-xs font-medium text-[var(--accent)]">{eyebrow}</p> : null}
         <h2 className="text-xl sm:text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
           {title}
         </h2>

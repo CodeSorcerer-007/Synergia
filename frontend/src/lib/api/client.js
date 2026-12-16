@@ -45,14 +45,14 @@ export function setSlowWakeupListener(cb) {
 function friendlyHttpFallback(status) {
   if (status === 401) return 'Your session expired. Sign in again to continue.';
   if (status === 403) return "You don't have permission to view or change this item.";
-  if (status === 404) return "We couldn't find what you were looking for — it may have moved.";
+  if (status === 404) return "We couldn't find what you were looking for. It may have moved.";
   if (status === 413) return 'That file is too big to upload. Try a smaller file.';
-  if (status === 429) return 'Too many quick requests — wait a minute and try again.';
+  if (status === 429) return 'Too many quick requests. Please wait a minute and try again.';
   if (status === 502 || status === 503 || status === 504) {
     return 'The service is waking up or busy right now. Wait a moment and try again.';
   }
   if (status >= 500) {
-    return 'Something went wrong on our side — please try again in a moment.';
+    return 'Something went wrong on our side. Please try again in a moment.';
   }
   return "We couldn't complete that request. Please check your details and try again.";
 }

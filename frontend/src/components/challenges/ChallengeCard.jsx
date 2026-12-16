@@ -72,10 +72,9 @@ export function ChallengeCard({ challenge }) {
             )}
             {challenge.blindEvaluation ? (
               <span
-                className="inline-flex items-center gap-1 text-[11px] text-[var(--text-muted)]"
+                className="inline-flex items-center gap-1 rounded-[var(--radius-xs)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--text-muted)]"
                 title="Blind rubric evaluation enabled"
               >
-                <span>·</span>
                 <Shield className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>Blind review</span>
               </span>
@@ -119,7 +118,7 @@ export function ChallengeCard({ challenge }) {
         <Link
           to={`/challenges/${challenge.slug}`}
           aria-label={`View ${challenge.title}`}
-          className="inline-flex items-center gap-1 font-medium text-[var(--accent)] group-hover:gap-1.5 transition-all"
+          className="inline-flex items-center gap-1 font-medium text-[var(--accent)] group-hover:gap-1.5 transition-[gap,color] duration-150"
         >
           <span>View</span>
           <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />

@@ -102,7 +102,7 @@ export function NewOrganizationPage() {
               htmlFor="org-slug"
               required
               error={form.formState.errors.slug?.message}
-              hint="Auto-filled from your name — lowercase letters, numbers, and dashes only."
+              hint="Auto-filled from your name (lowercase letters, numbers, and dashes only)."
             >
               <Input
                 id="org-slug"
