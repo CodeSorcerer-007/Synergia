@@ -289,6 +289,9 @@ public class ChallengeService {
         if (!Set.of("DRAFT", "PENDING_REVIEW", "PAUSED").contains(current)) {
             throw new InvalidStateTransitionException("Cannot publish challenge from state " + current);
         }
+        if ("PENDING_REVIEW".equals(current) && !isMod) {
+            throw new ForbiddenActionException("This challenge is awaiting moderator review and cannot be self-published.");
+        }
 
         List<EvaluationCriterion> criteria = criterionRepository.findByChallengeIdOrderBySortOrderAsc(challengeId);
         int weightSum = criteria.stream().mapToInt(cr -> cr.getWeightPercent()).sum();

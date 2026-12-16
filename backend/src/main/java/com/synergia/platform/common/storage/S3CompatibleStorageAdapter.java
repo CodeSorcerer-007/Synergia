@@ -92,10 +92,13 @@ public class S3CompatibleStorageAdapter implements FileStorageAdapter {
 
     @Override
     public Optional<String> createSignedDownloadUrl(String objectKey, String downloadFilename) {
+        String safeName = downloadFilename == null
+            ? "attachment"
+            : downloadFilename.replaceAll("[\\r\\n\"\\\\]", "_");
         GetObjectRequest getReq = GetObjectRequest.builder()
             .bucket(bucket)
             .key(objectKey)
-            .responseContentDisposition("attachment; filename=\"" + downloadFilename.replace("\"", "_") + "\"")
+            .responseContentDisposition("attachment; filename=\"" + safeName + "\"")
             .build();
         GetObjectPresignRequest presignReq = GetObjectPresignRequest.builder()
             .signatureDuration(presignedTtl)

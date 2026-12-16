@@ -88,7 +88,11 @@ export function TaskKanbanBoard({
   onSelectTask,
 }) {
   return (
-    <div className="grid gap-3 overflow-x-auto pb-2 md:grid-cols-5">
+    <div
+      className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 md:grid md:grid-cols-5 md:overflow-visible"
+      role="region"
+      aria-label="Kanban task board"
+    >
       {KANBAN_COLUMNS.map((col) => {
         const colTasks = tasks.filter((t) => t.status === col.status);
         const isDropActive = dropTargetCol === col.status;
@@ -108,7 +112,7 @@ export function TaskKanbanBoard({
               onDropOnCol(taskObj, col.status);
             }}
             className={cn(
-              'flex min-h-[260px] flex-col gap-2.5 rounded-[var(--radius-lg)] border p-3 transition-colors',
+              'flex w-[268px] shrink-0 snap-start min-h-[240px] flex-col gap-2.5 rounded-[var(--radius-lg)] border p-3 transition-colors md:w-auto md:min-h-[260px]',
               isDropActive
                 ? 'border-[var(--accent)] bg-[var(--accent-soft)]/50'
                 : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65'
@@ -159,6 +163,21 @@ export function TaskKanbanBoard({
                     </Badge>
                     <span>{task.assigneeDisplayName || 'Unassigned'}</span>
                   </div>
+
+                  {canWrite ? (
+                    <SelectNative
+                      aria-label={`Move "${task.title}" to column`}
+                      value={task.status}
+                      onChange={(e) => onDropOnCol(task, e.target.value)}
+                      className="h-7 text-[11px] py-0 px-2"
+                    >
+                      {KANBAN_COLUMNS.map((opt) => (
+                        <option key={opt.status} value={opt.status}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </SelectNative>
+                  ) : null}
                 </div>
               ))}
             </div>

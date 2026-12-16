@@ -187,6 +187,24 @@ export function BuilderDashboardPage() {
             />
           ))}
 
+          {blockedOrUrgentTasks.slice(0, 2).map((task) => (
+            <InlineAlert
+              key={task.id}
+              tone="danger"
+              title={`${humanizeToken(task.status === 'BLOCKED' ? 'BLOCKED' : task.priority)} task: ${task.title}`}
+              description={
+                task.dueAt
+                  ? `Due ${formatDate(task.dueAt)}${task.milestoneTitle ? ` · ${task.milestoneTitle}` : ''}`
+                  : task.milestoneTitle || 'Needs attention in your workspace.'
+              }
+              action={
+                <Button asChild size="xs" variant="outline">
+                  <Link to={`/workspaces/${task.workspaceId}?tab=plan`}>Open Task</Link>
+                </Button>
+              }
+            />
+          ))}
+
           {d.unreadNotifications > 0 ? (
             <InlineAlert
               tone="info"
@@ -339,7 +357,11 @@ export function BuilderDashboardPage() {
               </Card>
             ) : (
               <p className="text-sm text-[var(--text-muted)]">
-                No open tasks currently assigned to you.
+                No open tasks currently assigned to you.{' '}
+                <Link to="/workspaces" className="font-medium text-[var(--accent)] hover:underline">
+                  Open workspaces
+                </Link>
+                .
               </p>
             )}
           </section>
@@ -384,7 +406,14 @@ export function BuilderDashboardPage() {
                 ))
               ) : (
                 <p className="text-xs text-[var(--text-muted)]">
-                  No challenge applications submitted yet.
+                  No challenge applications submitted yet.{' '}
+                  <Link
+                    to="/challenges"
+                    className="font-medium text-[var(--accent)] hover:underline"
+                  >
+                    Explore open challenges
+                  </Link>
+                  .
                 </p>
               )}
             </CardContent>
@@ -463,7 +492,13 @@ export function BuilderDashboardPage() {
                 ))
               ) : (
                 <p className="text-xs text-[var(--text-muted)]">
-                  Add a few skills to your profile to see matching projects here.
+                  <Link
+                    to="/settings/profile"
+                    className="font-medium text-[var(--accent)] hover:underline"
+                  >
+                    Add a few skills to your profile
+                  </Link>{' '}
+                  to see matching projects here.
                 </p>
               )}
             </CardContent>

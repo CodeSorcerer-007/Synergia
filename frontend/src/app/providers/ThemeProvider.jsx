@@ -14,10 +14,24 @@ const ThemeContext = createContext({
  * @param {{ children: import('react').ReactNode }} props
  */
 export function ThemeProvider({ children }) {
-  const [theme, setTheme] = useState(() => {
+  const [explicitChoice, setExplicitChoice] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = window.localStorage.getItem(THEME_KEY);
+      return saved === 'light' || saved === 'dark';
+    } catch {
+      return false;
+    }
+  });
+
+  const [theme, setThemeState] = useState(() => {
     if (typeof window === 'undefined') return 'light';
-    const saved = window.localStorage.getItem(THEME_KEY);
-    if (saved === 'light' || saved === 'dark') return saved;
+    try {
+      const saved = window.localStorage.getItem(THEME_KEY);
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {
+      // ignore storage errors in restricted contexts
+    }
     return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   });
 
@@ -28,18 +42,34 @@ export function ThemeProvider({ children }) {
     } else {
       root.classList.remove('dark');
     }
-    try {
-      window.localStorage.setItem(THEME_KEY, theme);
-    } catch {
-      // ignore storage failure in restricted environments
+    if (explicitChoice) {
+      try {
+        window.localStorage.setItem(THEME_KEY, theme);
+      } catch {
+        // ignore storage failure in restricted environments
+      }
     }
-  }, [theme]);
+  }, [theme, explicitChoice]);
+
+  useEffect(() => {
+    if (explicitChoice || typeof window === 'undefined' || !window.matchMedia) return;
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const handler = (e) => setThemeState(e.matches ? 'dark' : 'light');
+    mq.addEventListener?.('change', handler);
+    return () => mq.removeEventListener?.('change', handler);
+  }, [explicitChoice]);
 
   const value = useMemo(
     () => ({
       theme,
-      setTheme,
-      toggleTheme: () => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark')),
+      setTheme: (next) => {
+        setExplicitChoice(true);
+        setThemeState(next);
+      },
+      toggleTheme: () => {
+        setExplicitChoice(true);
+        setThemeState((prev) => (prev === 'dark' ? 'light' : 'dark'));
+      },
     }),
     [theme]
   );

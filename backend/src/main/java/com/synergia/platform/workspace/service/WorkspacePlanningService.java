@@ -103,9 +103,10 @@ public class WorkspacePlanningService {
 
     @Transactional(readOnly = true)
     public List<TaskResponse> listTasks(UUID workspaceId, SynergiaUserPrincipal actor) {
-        accessGuard.requireReadAccess(workspaceId, actor);
+        var ctx = accessGuard.requireReadAccess(workspaceId, actor);
+        boolean maskBlind = ctx.challenge().isBlindEvaluation() && ctx.isEvaluator();
         List<Task> tasks = taskRepository.findByWorkspaceIdOrderByCreatedAtDesc(workspaceId);
-        return mapTaskResponses(workspaceId, tasks);
+        return mapTaskResponses(workspaceId, tasks, maskBlind);
     }
 
     @Transactional(readOnly = true)
@@ -114,12 +115,22 @@ public class WorkspacePlanningService {
             userId, List.of("DONE", "CANCELLED")
         );
         if (tasks.isEmpty()) return List.of();
+        SynergiaUserPrincipal principal = new SynergiaUserPrincipal(userId, "", "USER");
+        java.util.Set<UUID> accessibleWorkspaceIds = tasks.stream()
+            .map(t -> t.getWorkspaceId())
+            .distinct()
+            .filter(wsId -> accessGuard.hasReadAccess(wsId, principal))
+            .collect(Collectors.toSet());
+        List<Task> visibleTasks = tasks.stream()
+            .filter(t -> accessibleWorkspaceIds.contains(t.getWorkspaceId()))
+            .toList();
+        if (visibleTasks.isEmpty()) return List.of();
         Map<UUID, Milestone> msMap = milestoneRepository.findAllById(
-            tasks.stream().map(t -> t.getMilestoneId()).filter(Objects::nonNull).distinct().toList()
+            visibleTasks.stream().map(t -> t.getMilestoneId()).filter(Objects::nonNull).distinct().toList()
         ).stream().collect(Collectors.toMap(m -> m.getId(), Function.identity()));
         UserProfile me = profileRepository.findById(userId).orElse(null);
 
-        return tasks.stream().map(t -> new TaskResponse(
+        return visibleTasks.stream().map(t -> new TaskResponse(
             t.getId(),
             t.getWorkspaceId(),
             t.getMilestoneId(),
@@ -267,18 +278,19 @@ public class WorkspacePlanningService {
     public List<TaskHistoryResponse> getTaskHistory(UUID taskId, SynergiaUserPrincipal actor) {
         Task task = taskRepository.findById(taskId)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found."));
-        accessGuard.requireReadAccess(task.getWorkspaceId(), actor);
+        var ctx = accessGuard.requireReadAccess(task.getWorkspaceId(), actor);
+        boolean maskBlind = ctx.challenge().isBlindEvaluation() && ctx.isEvaluator();
         List<TaskHistory> history = taskHistoryRepository.findByTaskIdOrderByCreatedAtDesc(taskId);
-        Map<UUID, UserProfile> profiles = history.isEmpty() ? Map.of() :
+        Map<UUID, UserProfile> profiles = (history.isEmpty() || maskBlind) ? Map.of() :
             profileRepository.findByUserIdIn(history.stream().map(h -> h.getActorId()).distinct().toList())
                 .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return history.stream().map(h -> new TaskHistoryResponse(
             h.getId(),
-            h.getActorId(),
-            profiles.containsKey(h.getActorId()) ? profiles.get(h.getActorId()).getDisplayName() : "Member",
+            maskBlind ? null : h.getActorId(),
+            maskBlind ? "Team Participant" : (profiles.containsKey(h.getActorId()) ? profiles.get(h.getActorId()).getDisplayName() : "Member"),
             h.getFieldName(),
-            h.getOldValue(),
-            h.getNewValue(),
+            maskBlind && "assignee".equals(h.getFieldName()) ? null : h.getOldValue(),
+            maskBlind && "assignee".equals(h.getFieldName()) ? null : h.getNewValue(),
             h.getCreatedAt()
         )).toList();
     }
@@ -302,21 +314,28 @@ public class WorkspacePlanningService {
     }
 
     private List<TaskResponse> mapTaskResponses(UUID workspaceId, List<Task> tasks) {
+        return mapTaskResponses(workspaceId, tasks, false);
+    }
+
+    private List<TaskResponse> mapTaskResponses(UUID workspaceId, List<Task> tasks, boolean maskBlind) {
         if (tasks.isEmpty()) return List.of();
         Map<UUID, Milestone> msMap = milestoneRepository.findByWorkspaceIdOrderBySortOrderAscCreatedAtAsc(workspaceId)
             .stream().collect(Collectors.toMap(m -> m.getId(), Function.identity()));
-        List<UUID> assigneeIds = tasks.stream().map(t -> t.getAssigneeId()).filter(Objects::nonNull).distinct().toList();
+        List<UUID> assigneeIds = maskBlind ? List.of() :
+            tasks.stream().map(t -> t.getAssigneeId()).filter(Objects::nonNull).distinct().toList();
         Map<UUID, UserProfile> profiles = assigneeIds.isEmpty() ? Map.of() :
             profileRepository.findByUserIdIn(assigneeIds).stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         return tasks.stream().map(t -> {
             Milestone ms = t.getMilestoneId() != null ? msMap.get(t.getMilestoneId()) : null;
-            UserProfile p = t.getAssigneeId() != null ? profiles.get(t.getAssigneeId()) : null;
+            UserProfile p = (!maskBlind && t.getAssigneeId() != null) ? profiles.get(t.getAssigneeId()) : null;
             return new TaskResponse(
                 t.getId(), t.getWorkspaceId(), t.getMilestoneId(), ms != null ? ms.getTitle() : null,
                 t.getTitle(), t.getDescription(), t.getStatus(), t.getPriority(),
-                t.getAssigneeId(), p != null ? p.getUsername() : null, p != null ? p.getDisplayName() : null,
-                t.getDueAt(), t.getLabels(), t.getCreatedBy(), t.getVersion(), t.getCreatedAt(), t.getUpdatedAt()
+                maskBlind ? null : t.getAssigneeId(),
+                maskBlind ? (t.getAssigneeId() != null ? "anonymous-contributor" : null) : (p != null ? p.getUsername() : null),
+                maskBlind ? (t.getAssigneeId() != null ? "Team Participant" : null) : (p != null ? p.getDisplayName() : null),
+                t.getDueAt(), t.getLabels(), maskBlind ? null : t.getCreatedBy(), t.getVersion(), t.getCreatedAt(), t.getUpdatedAt()
             );
         }).toList();
     }

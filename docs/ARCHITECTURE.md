@@ -2,37 +2,82 @@
 
 ## System Topology
 
-SYNERGIA runs as a **package-by-feature modular monolith** backed by PostgreSQL (`ddl-auto=validate` + Flyway schema migrations) paired with a React 19 Vite SPA.
+SYNERGIA runs as a **package-by-feature modular monolith** backed by PostgreSQL (`ddl-auto=validate` + Flyway schema migrations `V1`–`V6`) paired with a React 19 Vite SPA.
 
+```mermaid
+flowchart LR
+    subgraph Client["Browser (React 19 + Vite SPA)"]
+        UI["Pages & Workspace UI\n(Tailwind CSS v4, Radix UI,\nTanStack Query, Framer Motion)"]
+        Sync["Cross-Tab Session Sync\n(navigator.locks + BroadcastChannel)"]
+        Recharts["Lazy Analytics\n(Recharts)"]
+    end
+
+    subgraph Vercel["Vercel Hobby Edge (synergia-zeta.vercel.app)"]
+        SPA["Static Assets (/assets/* immutable)\nCSP, HSTS, X-Frame-Options"]
+        Rewrite["/api/* First-Party Rewrite"]
+    end
+
+    subgraph Render["Render Web Service (synergia-api.onrender.com)"]
+        API["Spring Boot 4.2 · Java 25 Virtual Threads\nREST /api/v1/* + RFC 9457 ProblemDetail"]
+        Sec["Spring Security + JwtAuthFilter\nArgon2id · Rotating Refresh · Origin Guard"]
+        RT["STOMP WebSocket (/ws) + SSE (/notifications/stream)\nSingle-Use Tickets · RealtimeSessionRegistry"]
+        Outbox["Transactional Outbox Processor\n(FOR UPDATE SKIP LOCKED)"]
+        Cache["Rate Limiter & Auth State Cache\n(Valkey/Redis or Caffeine Fallback)"]
+    end
+
+    subgraph Data["Persistence & Pluggable Adapters"]
+        PG[("PostgreSQL 17/18\nFlyway V1–V6 · pg_trgm & FTS GIN")]
+        Storage["FileStorageAdapter\n(local disk / S3-R2 / disabled)"]
+        Mail["EmailDeliveryService\n(Resend / Mailpit SMTP / disabled)"]
+    end
+
+    UI --> SPA
+    UI -- "REST JSON + HttpOnly Cookie + SSE" --> Rewrite
+    Rewrite --> Sec
+    UI -- "Direct TLS STOMP WS (wss://)" --> RT
+    Sec --> API
+    API --> PG
+    API --> Cache
+    API --> Storage
+    API --> Outbox
+    Outbox --> Mail
+    API --> RT
 ```
-[ React 19 + Vite SPA (Vercel: synergia-zeta.vercel.app) ]
-    ├── REST JSON (/api/v1/*) + SSE (/api/v1/notifications/stream)  ──(Vercel /api rewrite)──▶  [ Render API ]
-    └── STOMP WebSocket (wss://synergia-api.onrender.com/ws)         ──(Direct TLS WS)────────▶  [ Render API ]
 
-[ Spring Boot 4.2 API (Java 25 Virtual Threads · synergia-api.onrender.com) ]
-    ├── auth          : Argon2id/Bcrypt passwords, JWT access tokens, rotating HttpOnly refresh sessions, recovery codes
-    ├── user          : Builder profiles, skills taxonomy, availability, data export & deactivation
-    ├── organization  : Sponsoring orgs, RBAC (OWNER/ADMIN/CHALLENGE_MANAGER/MEMBER), dashboard analytics
-    ├── challenge     : Draft -> Pending Review -> Published -> Paused/Closed/Archived + 100%-weighted rubric
-    ├── application   : Submit -> Shortlist / Clarify -> Accept (atomic team+workspace tx) / Reject / Withdraw
-    ├── team          : Team formation, invite codes, single-team-per-challenge enforcement, deterministic matching
-    ├── workspace     : Milestones, List/Kanban tasks, history, discussions, research notes, ADR decisions
-    ├── attachment    : Pluggable FileStorageAdapter (local / s3 / none) with magic-byte & UTF-8 text verification
-    ├── submission    : Versioned deliverables, evaluator assignment, rubric scoring, blind review, finalization
-    ├── impact        : Searchable/filterable solutions registry, baseline metrics, confirmation, contribution ledger
-    ├── moderation    : Confidential reporting, authorized appeal workflow (APPEALED status), challenge queue, audit log
-    └── notification  : Persisted in-app feed, category preferences, real-time SSE + transactional outbox email
-```
+## Backend Modular Monolith (`com.synergia.platform`)
 
-## Production Deployment & Networking
-- **Frontend (`https://synergia-zeta.vercel.app`)**: Served as a static Vite SPA via Vercel (`frontend/vercel.json` and `infrastructure/deployment/vercel.json`), using `React.lazy` route-level splitting, lazy-loaded `OrgApplicationFunnelChart` analytics (`charts-vendor` isolated from non-org routes), modular page/workspace slices (`pages/landing/*`, `pages/admin/*`, `pages/challenge-editor/*`, `pages/org/*`, `pages/settings/*`, `components/workspace/plan/*`, `DeliverablesTab`, `EvaluationTab`, `ImpactTab`), and Rollup vendor chunking (`react-vendor`, `radix-vendor`, `charts-vendor`, `realtime-vendor`, `icons-vendor`) with immutable asset caching headers on `/assets/*`.
-- **API Rewrite, Realtime & WebSockets**: `/api/:path*` rewrites transparently to `https://synergia-api.onrender.com/api/:path*` so `SameSite=Lax` refresh cookies operate as first-party cookies. `client.js` coordinates token refresh across browser tabs via `navigator.locks` + `BroadcastChannel`, tracks active slow requests cleanly, and `AuthProvider` renews single-use SSE notification tickets with exponential backoff on reconnect. Because Vercel static rewrites do not proxy WebSocket upgrades, `WorkspacePage` uses `resolveWsBrokerUrl()` (`VITE_WS_URL`, `wss://synergia-api.onrender.com/ws` on `*.vercel.app`, or `${wsProto}//${window.location.host}/ws` locally) and guards `@stomp/stompjs` `beforeConnect` ticket fetching cleanly. `RealtimeSessionRegistry` tracks live STOMP sessions and SSE emitters for immediate revocation when a user loses team/org access or is deactivated.
-- **Reverse Proxy Trust**: `server.forward-headers-strategy` defaults to `none` and switches to `native` in [render.yaml](../infrastructure/deployment/render.yaml), paired with `ClientIpResolver` (`SYNERGIA_PROXY_TRUSTED_HOPS=1` in production, `0` locally) so Vercel -> Render proxy hops resolve the true client IP right-to-left while blocking client-supplied `X-Forwarded-For` spoofing.
-- **CORS & WebSocket Origins**: Production defaults in `application-prod.properties` and `render.yaml` explicitly authorize `https://synergia-zeta.vercel.app` via `setAllowedOriginPatterns` (`SYNERGIA_CORS_ALLOWED_ORIGINS`, `SYNERGIA_WS_ALLOWED_ORIGINS`, `SYNERGIA_FRONTEND_ORIGIN`).
+- **`auth`**: Argon2id password hashing (with BCrypt upgrade support), short-lived HS256 JWTs, rotating `HttpOnly` refresh cookies with `PESSIMISTIC_WRITE` row locking and reuse detection, 8 one-time recovery codes, `Origin` allowlist verification on cookie-authenticated endpoints, and single-use WebSocket/SSE tickets.
+- **`user`**: Builder profiles, skill taxonomy, availability, portfolio links, profile visibility (`PUBLIC` / `MEMBERS_ONLY` / `PRIVATE`), personal JSON data export, and instant account deactivation.
+- **`organization`**: Sponsoring organizations, role-based access (`OWNER`, `ADMIN`, `CHALLENGE_MANAGER`, `MEMBER`), invitation lifecycle, and application funnel analytics.
+- **`challenge`**: Lifecycle (`DRAFT` → `PENDING_REVIEW` → `PUBLISHED` → `PAUSED` / `CLOSED` / `ARCHIVED`), 100%-weighted rubric criteria, visibility scopes (`PUBLIC` / `ORGANIZATION` / `INVITE_ONLY`), and optional moderator pre-approval.
+- **`application`**: Application submission, visibility & capacity enforcement, shortlisting, clarification Q&A, atomic acceptance (provisions team + private workspace in one transaction), rejection, and withdrawal.
+- **`team`**: Team formation, 12-character CSPRNG invite codes, single-team-per-challenge enforcement, rate-limited invite-code joining, and deterministic skill-based matching (`MatchingService`).
+- **`workspace`**: Private team execution split across `WorkspaceCollaborationService`, `WorkspacePlanningService` (milestones, tasks with optimistic locking, history), `WorkspaceDiscussionService` (scoped `@mentions`), `WorkspaceKnowledgeService` (research library, ADR decisions with flush-safe superseding), and `WorkspaceEventPublisher` (after-commit STOMP broadcasts).
+- **`attachment`**: Pluggable `FileStorageAdapter` (`local` / `s3` / `disabled`) with magic-byte + extension-to-MIME cross-validation, UTF-8/NUL text inspection, after-commit storage deletion, and rollback blob cleanup.
+- **`submission` / `evaluation`**: Versioned deliverables, late-submission extension justification, evaluator assignment, bidirectional blind evaluation masking, rubric scoring, revision requests, and finalization.
+- **`impact`**: Public Impact Registry with full-text + trigram search, baseline metrics, publisher confirmation (blocked on showcase records), and privacy-respecting contribution ledger with dispute workflow.
+- **`moderation`**: Confidential safety reporting across 6 target types, owner appeal workflow (`APPEALED` state), challenge review queue, platform-admin-only audit logs, and peer-moderator/admin restriction protection.
+- **`notification`**: Persisted in-app feed (with field-length clamping), category channel preferences, after-commit SSE push (capped at 5 emitters per user), and transactional outbox email delivery.
 
-## Storage & Runtime Modularity
-- **PostgreSQL 17/18**: Authoritative state for users, organizations, challenges, workspaces, submissions, audit logs, and outbox events across Flyway migrations `V1`–`V4` (`pg_trgm` trigram GIN indexes, `solutions` FTS GIN index, FK/sort indexes, and Indian `INR` / `Asia/Kolkata` catalog defaults) alongside batched N+1 query loading across applications, teams, organizations, and submissions.
-- **Transaction & Outbox Resilience**: `AuthService` executes Argon2id hashing and transactional registration emails outside database transactions via `TransactionTemplate` with `OutboxEvent` fallback (`FOR UPDATE SKIP LOCKED`), and `OutboxProcessor` inspects `DeliveryResult` to schedule exponential retries rather than silently dropping failed emails.
-- **Caching & Rate Limiting**: Optional Valkey/Redis (`synergia.redis.enabled=true`) with automatic in-process Caffeine fallback (`RateLimiterService`, `CacheConfig`).
-- **Storage & Seeding**: `FileStorageAdapter` supports `local` filesystem (`./uploads`), `s3` (Cloudflare R2 / S3-compatible via AWS SDK v2), or `none` (clean capability downgrade). `PlatformCatalogSeedSupport` loads structured catalog fixtures from `classpath:seed/catalog-seed.json` (`CatalogSeedDefinitions`) to back both `DevSeedInitializer` (`@Profile("dev")`, interactive quick-fill accounts) and `ShowcaseCatalogInitializer` (`synergia.showcase.enabled=true`, idempotent non-loginable catalog seeding for empty production databases). Workspace collaboration is split cleanly across `WorkspacePlanningService`, `WorkspaceDiscussionService`, `WorkspaceKnowledgeService`, and `WorkspaceEventPublisher`, while challenge DTO assembly and validation are separated into `ChallengeMapper` and `ChallengeValidator`.
-- **Email Delivery**: Optional `smtp` (Mailpit) or `resend` adapter via transactional `OutboxProcessor`; defaults to `none` with 8 single-use account recovery codes displayed once on registration.
+## Frontend SPA Architecture (`frontend/src`)
+
+- **Core Stack**: React 19 (pure JavaScript `.js`/`.jsx`), Vite 7, Tailwind CSS v4, Radix UI primitives, TanStack Query v5, React Hook Form + Zod v4, Framer Motion, Recharts, Lucide React.
+- **Code Splitting & Performance**: Route-level `React.lazy`/`Suspense` across all major views, lazy-loaded `OrgApplicationFunnelChart` (`charts-vendor` isolated from non-org routes), explicit Rollup vendor chunks (`react-vendor`, `radix-vendor`, `charts-vendor`, `realtime-vendor`, `icons-vendor`), and immutable asset caching on `/assets/*`.
+- **Networking & Realtime**:
+  - Vercel `/api/:path*` rewrites transparently to `https://synergia-api.onrender.com/api/:path*` so `SameSite=Lax` refresh cookies operate as first-party cookies.
+  - `client.js` coordinates token refresh across tabs via `navigator.locks` + `BroadcastChannel` and retries authenticated attachment downloads transparently on expired tokens.
+  - `WorkspacePage` connects `@stomp/stompjs` via `resolveWsBrokerUrl()` only after workspace authorization succeeds, using single-use `POST /api/v1/auth/ws-ticket` tokens.
+  - `AuthProvider` maintains SSE notification streams with single-use tickets and exponential backoff on reconnect.
+
+## Database & Runtime Modularity
+
+- **PostgreSQL 17/18 (Flyway `V1`–`V6`)**:
+  - `V1__init_schema.sql`: 35 normalized core tables and foreign keys.
+  - `V2__taxonomy_defaults.sql`: Challenge categories and curated skill taxonomy.
+  - `V3__search_and_performance_indexes.sql`: `pg_trgm` trigram GIN indexes, `solutions` FTS GIN index, and FK/sort indexes.
+  - `V4__indian_inr_localization.sql`: `INR` / `Asia/Kolkata` catalog defaults.
+  - `V5__normalize_dev_demo_emails_to_local.sql`: Dev account domain normalization.
+  - `V6__showcase_provenance_and_performance_indexes.sql`: Explicit `is_showcase` provenance columns across `organizations`, `challenges`, `teams`, `workspaces`, `solutions`, and `contribution_records`; clears hardcoded public invite codes on showcase teams; adds 14 composite/partial indexes including partial unique challenge-wide evaluator assignment enforcement.
+- **Reverse Proxy Trust**: `server.forward-headers-strategy` defaults to `none` locally and switches to `native` in [render.yaml](../infrastructure/deployment/render.yaml), paired with `ClientIpResolver` (`SYNERGIA_PROXY_TRUSTED_HOPS=1` in production, `0` locally).
+- **Showcase vs. Dev Seeding**: `PlatformCatalogSeedSupport` loads normalized fixtures from `classpath:seed/catalog-seed.json` to power `DevSeedInitializer` (`@Profile("dev")`) and `ShowcaseCatalogInitializer` (`synergia.showcase.enabled=true`). All seeded showcase entities are explicitly flagged `is_showcase = true` in PostgreSQL and visibly labeled across the UI.
+- **Caching & Email Fallbacks**: Optional Valkey/Redis with automatic in-process Caffeine fallback; optional Mailpit SMTP or Resend HTTP API (explicit 5s connect / 10s read timeouts) with zero-cost `none` default backed by 8 recovery codes.

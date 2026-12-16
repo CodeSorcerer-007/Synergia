@@ -32,6 +32,7 @@ public class SystemCapabilitiesController {
         String emailProvider,
         boolean redisEnabled,
         boolean demoAccountsEnabled,
+        boolean showcaseCatalogEnabled,
         boolean paymentsEnabled
     ) {}
 
@@ -45,6 +46,7 @@ public class SystemCapabilitiesController {
             emailDeliveryService.effectiveMode(),
             properties.redis() != null && properties.redis().enabled(),
             properties.seed() != null && properties.seed().enabled(),
+            properties.showcase() != null && properties.showcase().enabled(),
             false
         );
     }

@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface UserProfileRepository extends JpaRepository<UserProfile, UUID> {
     Optional<UserProfile> findByUsername(String username);
+    List<UserProfile> findByUsernameIn(Collection<String> usernames);
     boolean existsByUsername(String username);
     List<UserProfile> findByUserIdIn(Collection<UUID> userIds);
 }

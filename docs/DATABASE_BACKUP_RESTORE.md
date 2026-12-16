@@ -1,6 +1,13 @@
 # SYNERGIA Database Backup & Restore Guide
 
-SYNERGIA keeps all authoritative application state inside PostgreSQL (`public` schema managed by Flyway migrations `V1__init_schema.sql`, `V2__taxonomy_defaults.sql`, `V3__search_and_performance_indexes.sql`, and `V4__indian_inr_localization.sql`).
+SYNERGIA keeps all authoritative application state inside PostgreSQL (`public` schema managed by Flyway migrations `V1` through `V6`):
+
+- `V1__init_schema.sql` — 35 core tables and relational constraints
+- `V2__taxonomy_defaults.sql` — Categories and curated skills
+- `V3__search_and_performance_indexes.sql` — `pg_trgm` trigram and FTS GIN indexes
+- `V4__indian_inr_localization.sql` — `INR` / `Asia/Kolkata` catalog defaults
+- `V5__normalize_dev_demo_emails_to_local.sql` — Dev account normalization
+- `V6__showcase_provenance_and_performance_indexes.sql` — `is_showcase` provenance columns, showcase invite-code cleanup, and composite/partial indexes
 
 ## Backup (PostgreSQL `pg_dump`)
 
@@ -27,7 +34,7 @@ createdb -h localhost -p 5432 -U synergia synergia_restored
 pg_restore -h localhost -p 5432 -U synergia -d synergia_restored --clean --if-exists --no-owner synergia_backup.dump
 ```
 
-## Notes for Zero-Cost Cloud Databases
-- Always back up both the PostgreSQL database dump and the local `./uploads` directory (or Cloudflare R2 bucket objects when `SYNERGIA_STORAGE_MODE=r2`) before schema upgrades, since attachment metadata (`workspace_attachments`) references object keys in storage.
-- Note that Render Free instances have ephemeral disks and configure `SYNERGIA_STORAGE_MODE=disabled` unless Cloudflare R2 (`r2`) is connected.
-- Flyway schema validation (`spring.jpa.hibernate.ddl-auto=validate`) verifies migration integrity at every application startup without mutating tables unexpectedly.
+## Operational Notes
+- Back up both the PostgreSQL dump and the local `./uploads` directory (or Cloudflare R2 bucket objects when `SYNERGIA_STORAGE_MODE=r2`) before schema upgrades, since `workspace_attachments` stores object keys pointing to uploaded blobs.
+- Render Free instances use ephemeral local storage and run with `SYNERGIA_STORAGE_MODE=disabled` unless an S3/R2 bucket is configured.
+- `spring.jpa.hibernate.ddl-auto=validate` checks Flyway schema alignment on every startup without auto-mutating tables.

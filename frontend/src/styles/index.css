@@ -31,6 +31,9 @@
   --accent: #2f54eb;
   --accent-hover: #2242c7;
   --accent-active: #1b36a8;
+  --accent-solid: #2f54eb;
+  --accent-solid-hover: #2242c7;
+  --accent-solid-active: #1b36a8;
   --accent-soft: #eef2ff;
   --accent-border: #c7d2fe;
   --accent-fg: #ffffff;
@@ -46,6 +49,8 @@
 
   --danger: #be123c;
   --danger-hover: #9f1239;
+  --danger-solid: #be123c;
+  --danger-solid-hover: #9f1239;
   --danger-soft: #fff1f2;
   --danger-border: #fecdd3;
 
@@ -116,10 +121,13 @@
   --text-muted: #98a2b3;
   --text-subtle: #848da0;
 
-  /* Primary Brand Accent — Calibrated Luminous Cobalt */
+  /* Primary Brand Accent — Calibrated Luminous Cobalt (solid fills >= 4.9:1 with #fff) */
   --accent: #5c7cfa;
   --accent-hover: #748ffc;
   --accent-active: #4c6ef5;
+  --accent-solid: #3b5bdb;
+  --accent-solid-hover: #4263eb;
+  --accent-solid-active: #364fc7;
   --accent-soft: rgba(92, 124, 250, 0.14);
   --accent-border: rgba(92, 124, 250, 0.32);
   --accent-fg: #ffffff;
@@ -135,6 +143,8 @@
 
   --danger: #fb7185;
   --danger-hover: #f43f5e;
+  --danger-solid: #be123c;
+  --danger-solid-hover: #9f1239;
   --danger-soft: rgba(244, 63, 94, 0.14);
   --danger-border: rgba(251, 113, 133, 0.3);
 

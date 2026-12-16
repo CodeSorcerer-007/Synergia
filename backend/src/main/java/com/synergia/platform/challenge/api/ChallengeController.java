@@ -78,7 +78,7 @@ public class ChallengeController {
     @PostMapping("/challenges/{challengeId}/publish")
     public ChallengeDetailResponse publish(
         @PathVariable UUID challengeId,
-        @RequestBody(required = false) ChallengeStatusActionRequest req
+        @Valid @RequestBody(required = false) ChallengeStatusActionRequest req
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
         return challengeService.publish(challengeId, user, req);
@@ -87,7 +87,7 @@ public class ChallengeController {
     @PostMapping("/challenges/{challengeId}/pause")
     public ChallengeDetailResponse pause(
         @PathVariable UUID challengeId,
-        @RequestBody(required = false) ChallengeStatusActionRequest req
+        @Valid @RequestBody(required = false) ChallengeStatusActionRequest req
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
         return challengeService.pause(challengeId, user, req);
@@ -96,7 +96,7 @@ public class ChallengeController {
     @PostMapping("/challenges/{challengeId}/close")
     public ChallengeDetailResponse close(
         @PathVariable UUID challengeId,
-        @RequestBody(required = false) ChallengeStatusActionRequest req
+        @Valid @RequestBody(required = false) ChallengeStatusActionRequest req
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
         return challengeService.close(challengeId, user, req);

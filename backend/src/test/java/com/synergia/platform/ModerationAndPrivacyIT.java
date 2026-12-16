@@ -88,10 +88,23 @@ class ModerationAndPrivacyIT extends AbstractIntegrationTest {
             get(owner.accessToken(), "/admin/moderation/reports").toBodilessEntity()
         );
 
-        // Moderator can read reports (including APPEALED status) and resolve, but cannot access PLATFORM_ADMIN-only /admin/users
+        // Moderator can read reports (including APPEALED status) and resolve, but cannot access PLATFORM_ADMIN-only /admin/users or /admin/audit-logs
         assertEquals(200, get(modToken, "/admin/moderation/reports?status=APPEALED").toBodilessEntity().getStatusCode().value());
         assertThrows(HttpClientErrorException.Forbidden.class, () ->
             get(modToken, "/admin/users").toBodilessEntity()
+        );
+        assertThrows(HttpClientErrorException.Forbidden.class, () ->
+            get(modToken, "/admin/audit-logs").toBodilessEntity()
+        );
+
+        // Double-appealing an already APPEALED report is rejected (400 Bad Request)
+        assertThrows(HttpClientErrorException.BadRequest.class, () ->
+            authedClient(owner.accessToken()).post()
+                .uri("/reports/" + reportId + "/appeal")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("appealNote", "Duplicate appeal while already appealed."))
+                .retrieve()
+                .toBodilessEntity()
         );
 
         Map<String, Object> resolved = requireMap(authedClient(modToken).post()
@@ -102,9 +115,10 @@ class ModerationAndPrivacyIT extends AbstractIntegrationTest {
             .body(MAP_TYPE));
         assertEquals("RESOLVED", resolved.get("status"));
 
-        // Platform admin can list users & verify organizations
+        // Platform admin can list users, read audit logs & verify organizations
         Map<String, Object> usersPage = requireMap(get(adminToken, "/admin/users").body(MAP_TYPE));
         assertTrue(((List<?>) usersPage.get("content")).size() >= 4);
+        assertEquals(200, get(adminToken, "/admin/audit-logs").toBodilessEntity().getStatusCode().value());
 
         // Restricting an account immediately revokes active refresh sessions
         RegisteredActor badActor = registerUser("Bad Actor", "mod-bad");

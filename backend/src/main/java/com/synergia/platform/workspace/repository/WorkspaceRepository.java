@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.Query;
 public interface WorkspaceRepository extends JpaRepository<Workspace, UUID> {
     Optional<Workspace> findByTeamId(UUID teamId);
     List<Workspace> findByChallengeIdOrderByCreatedAtDesc(UUID challengeId);
+    List<Workspace> findByChallengeIdIn(Collection<UUID> challengeIds);
     List<Workspace> findByTeamIdIn(Collection<UUID> teamIds);
 
     @Query("""

@@ -12,8 +12,15 @@ import {
   CardTitle,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
-import { EmptyState, InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import {
+  EmptyState,
+  ErrorState,
+  InlineAlert,
+  PageSkeleton,
+  useToast,
+} from '@/components/feedback/Feedback';
 import { formatDateTime, humanizeToken } from '@/lib/formatters';
+import { safeExternalHref } from '@/lib/utils';
 
 export function DeliverablesTab({ workspace }) {
   const { notify } = useToast();
@@ -55,6 +62,15 @@ export function DeliverablesTab({ workspace }) {
   });
 
   if (submissionsQuery.isLoading) return <PageSkeleton rows={2} />;
+  if (submissionsQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load submissions"
+        message={submissionsQuery.error?.message}
+        onRetry={() => submissionsQuery.refetch()}
+      />
+    );
+  }
   const submissions = submissionsQuery.data || [];
 
   return (
@@ -172,6 +188,8 @@ export function DeliverablesTab({ workspace }) {
                 </label>
                 {extensionRequested ? (
                   <Input
+                    required
+                    minLength={5}
                     placeholder="Explain extension justification..."
                     aria-label="Extension reason"
                     value={extensionReason}
@@ -240,9 +258,9 @@ export function DeliverablesTab({ workspace }) {
                 {sub.demoUrl || sub.repoUrl || sub.items?.length > 0 ? (
                   <div className="space-y-2 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 p-3.5 text-xs">
                     <div className="flex flex-wrap gap-4">
-                      {sub.demoUrl ? (
+                      {safeExternalHref(sub.demoUrl) ? (
                         <a
-                          href={sub.demoUrl}
+                          href={safeExternalHref(sub.demoUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
@@ -251,9 +269,9 @@ export function DeliverablesTab({ workspace }) {
                           <span>Live Demo</span>
                         </a>
                       ) : null}
-                      {sub.repoUrl ? (
+                      {safeExternalHref(sub.repoUrl) ? (
                         <a
-                          href={sub.repoUrl}
+                          href={safeExternalHref(sub.repoUrl)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
@@ -273,15 +291,15 @@ export function DeliverablesTab({ workspace }) {
                           >
                             <div className="min-w-0">
                               <span className="font-mono text-[10px] text-[var(--text-muted)] mr-1.5">
-                                {item.itemType}
+                                {humanizeToken(item.itemType)}
                               </span>
                               <span className="font-medium text-[var(--text-primary)] truncate">
                                 {item.title}
                               </span>
                             </div>
-                            {item.externalUrl ? (
+                            {safeExternalHref(item.externalUrl) ? (
                               <a
-                                href={item.externalUrl}
+                                href={safeExternalHref(item.externalUrl)}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-[var(--accent)] hover:underline shrink-0"

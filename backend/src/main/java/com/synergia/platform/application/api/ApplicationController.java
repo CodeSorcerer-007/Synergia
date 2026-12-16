@@ -62,7 +62,7 @@ public class ApplicationController {
     @PostMapping("/applications/{applicationId}/shortlist")
     public ApplicationResponse shortlist(
         @PathVariable UUID applicationId,
-        @RequestBody(required = false) ReviewDecisionRequest req
+        @Valid @RequestBody(required = false) ReviewDecisionRequest req
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
         return applicationService.shortlist(applicationId, user, req);
@@ -89,7 +89,7 @@ public class ApplicationController {
     @PostMapping("/applications/{applicationId}/accept")
     public ApplicationResponse accept(
         @PathVariable UUID applicationId,
-        @RequestBody(required = false) ReviewDecisionRequest req
+        @Valid @RequestBody(required = false) ReviewDecisionRequest req
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
         return applicationService.accept(applicationId, user, req);
@@ -98,7 +98,7 @@ public class ApplicationController {
     @PostMapping("/applications/{applicationId}/reject")
     public ApplicationResponse reject(
         @PathVariable UUID applicationId,
-        @RequestBody(required = false) ReviewDecisionRequest req
+        @Valid @RequestBody(required = false) ReviewDecisionRequest req
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
         return applicationService.reject(applicationId, user, req);

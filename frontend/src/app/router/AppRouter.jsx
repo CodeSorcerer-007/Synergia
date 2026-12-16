@@ -15,6 +15,7 @@ const ForOrganizationsPage = lazyNamed(
   'ForOrganizationsPage'
 );
 const TrustAndSafetyPage = lazyNamed(() => import('@/pages/StaticInfoPages'), 'TrustAndSafetyPage');
+const PresentationPage = lazyNamed(() => import('@/pages/PresentationPage'), 'PresentationPage');
 const LegalPage = lazyNamed(() => import('@/pages/StaticInfoPages'), 'LegalPage');
 const NotFoundPage = lazyNamed(() => import('@/pages/StaticInfoPages'), 'NotFoundPage');
 const LoginPage = lazyNamed(() => import('@/pages/AuthPages'), 'LoginPage');
@@ -117,6 +118,11 @@ const ROUTE_META = {
     description:
       'Publish structured problem briefs, review applicants side by side, and verify completed team work.',
   },
+  '/presentation': {
+    title: 'Project Presentation',
+    description:
+      'Interactive 7-slide SYNERGIA project overview, screenshots, sample code, and downloadable .pptx deck.',
+  },
   '/trust-and-safety': {
     title: 'Trust, Safety & Verification Policy',
     description:
@@ -216,6 +222,7 @@ export function AppRouter() {
         <Route path="/how-it-works" element={<HowItWorksPage />} />
         <Route path="/for-organizations" element={<ForOrganizationsPage />} />
         <Route path="/trust-and-safety" element={<TrustAndSafetyPage />} />
+        <Route path="/presentation" element={<PresentationPage />} />
         <Route path="/privacy" element={<LegalPage type="privacy" />} />
         <Route path="/terms" element={<LegalPage type="terms" />} />
 

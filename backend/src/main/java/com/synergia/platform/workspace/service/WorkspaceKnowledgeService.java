@@ -52,9 +52,10 @@ public class WorkspaceKnowledgeService {
 
     @Transactional(readOnly = true)
     public List<ResearchItemResponse> listResearch(UUID workspaceId, SynergiaUserPrincipal actor) {
-        accessGuard.requireReadAccess(workspaceId, actor);
+        var ctx = accessGuard.requireReadAccess(workspaceId, actor);
+        boolean maskBlind = ctx.challenge().isBlindEvaluation() && ctx.isEvaluator();
         List<ResearchItem> items = researchRepository.findByWorkspaceIdOrderByCreatedAtDesc(workspaceId);
-        Map<UUID, UserProfile> profiles = items.isEmpty() ? Map.of() :
+        Map<UUID, UserProfile> profiles = (items.isEmpty() || maskBlind) ? Map.of() :
             profileRepository.findByUserIdIn(items.stream().map(r -> r.getAddedBy()).distinct().toList())
                 .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return items.stream().map(r -> new ResearchItemResponse(
@@ -67,8 +68,8 @@ public class WorkspaceKnowledgeService {
             r.getSourceType(),
             r.getTags(),
             r.getNotes(),
-            r.getAddedBy(),
-            profiles.containsKey(r.getAddedBy()) ? profiles.get(r.getAddedBy()).getDisplayName() : "Member",
+            maskBlind ? null : r.getAddedBy(),
+            maskBlind ? "Team Participant" : (profiles.containsKey(r.getAddedBy()) ? profiles.get(r.getAddedBy()).getDisplayName() : "Member"),
             r.getCreatedAt()
         )).toList();
     }
@@ -112,9 +113,10 @@ public class WorkspaceKnowledgeService {
 
     @Transactional(readOnly = true)
     public List<DecisionRecordResponse> listDecisions(UUID workspaceId, SynergiaUserPrincipal actor) {
-        accessGuard.requireReadAccess(workspaceId, actor);
+        var ctx = accessGuard.requireReadAccess(workspaceId, actor);
+        boolean maskBlind = ctx.challenge().isBlindEvaluation() && ctx.isEvaluator();
         List<DecisionRecord> list = decisionRepository.findByWorkspaceIdOrderByDecidedAtDesc(workspaceId);
-        Map<UUID, UserProfile> profiles = list.isEmpty() ? Map.of() :
+        Map<UUID, UserProfile> profiles = (list.isEmpty() || maskBlind) ? Map.of() :
             profileRepository.findByUserIdIn(list.stream().map(d -> d.getOwnerId()).distinct().toList())
                 .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
         return list.stream().map(d -> new DecisionRecordResponse(
@@ -126,8 +128,8 @@ public class WorkspaceKnowledgeService {
             d.getAlternativesConsidered(),
             d.getConsequences(),
             d.getStatus(),
-            d.getOwnerId(),
-            profiles.containsKey(d.getOwnerId()) ? profiles.get(d.getOwnerId()).getDisplayName() : "Member",
+            maskBlind ? null : d.getOwnerId(),
+            maskBlind ? "Team Participant" : (profiles.containsKey(d.getOwnerId()) ? profiles.get(d.getOwnerId()).getDisplayName() : "Member"),
             d.getSupersededById(),
             d.getDecidedAt(),
             d.getCreatedAt()
@@ -139,14 +141,13 @@ public class WorkspaceKnowledgeService {
         accessGuard.requireCollaborationWrite(workspaceId, actor);
         UUID newId = UUID.randomUUID();
 
+        DecisionRecord oldToSupersede = null;
         if (req.supersedesDecisionId() != null) {
-            DecisionRecord old = decisionRepository.findById(req.supersedesDecisionId())
+            oldToSupersede = decisionRepository.findById(req.supersedesDecisionId())
                 .orElseThrow(() -> new ResourceNotFoundException("Superseded decision record not found."));
-            if (!old.getWorkspaceId().equals(workspaceId)) {
+            if (!oldToSupersede.getWorkspaceId().equals(workspaceId)) {
                 throw new BadRequestException("Decision belongs to a different workspace.");
             }
-            old.markSupersededBy(newId);
-            decisionRepository.save(old);
         }
 
         DecisionRecord record = new DecisionRecord(
@@ -160,7 +161,12 @@ public class WorkspaceKnowledgeService {
             req.status(),
             actor.userId()
         );
-        decisionRepository.save(record);
+        // Persist and flush new record BEFORE updating old.superseded_by_id so the self-referential FK never fails
+        decisionRepository.saveAndFlush(record);
+        if (oldToSupersede != null) {
+            oldToSupersede.markSupersededBy(newId);
+            decisionRepository.save(oldToSupersede);
+        }
         auditService.record("DECISION_RECORDED", "WORKSPACE", workspaceId, Map.of("decisionId", newId.toString()));
         eventPublisher.broadcast(workspaceId, "DECISION_RECORDED", Map.of("decisionId", newId));
         UserProfile p = profileRepository.findById(actor.userId()).orElse(null);

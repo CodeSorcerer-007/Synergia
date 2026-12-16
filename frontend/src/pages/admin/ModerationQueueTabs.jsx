@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { CheckCircle2, XCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge, Card, statusToBadgeVariant } from '@/components/ui/primitives';
+import { Badge, Card, ShowcaseBadge, statusToBadgeVariant } from '@/components/ui/primitives';
 import { EmptyState } from '@/components/feedback/Feedback';
 import { humanizeToken } from '@/lib/formatters';
 
@@ -29,10 +29,11 @@ export function PendingChallengesTab({
               className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
             >
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={statusToBadgeVariant(ch.status)}>
                     {humanizeToken(ch.status)}
                   </Badge>
+                  {ch.showcase ? <ShowcaseBadge kind="challenge" /> : null}
                   <span className="text-xs text-[var(--text-muted)]">
                     {ch.publisher?.organizationName || ch.publisher?.creatorDisplayName}
                   </span>
@@ -86,6 +87,7 @@ export function ModerationReportsTab({ reports, reportFilter, onFilterChange, on
             <button
               key={st || 'ALL'}
               type="button"
+              aria-pressed={reportFilter === st}
               onClick={() => onFilterChange(st)}
               className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer ${
                 reportFilter === st
@@ -93,7 +95,7 @@ export function ModerationReportsTab({ reports, reportFilter, onFilterChange, on
                   : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
               }`}
             >
-              {st || 'ALL'}
+              {st ? humanizeToken(st) : 'All'}
             </button>
           ))}
         </div>
@@ -111,8 +113,10 @@ export function ModerationReportsTab({ reports, reportFilter, onFilterChange, on
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant={statusToBadgeVariant(rep.status)}>{rep.status}</Badge>
-                    <Badge variant="outline">{rep.targetType}</Badge>
+                    <Badge variant={statusToBadgeVariant(rep.status)}>
+                      {humanizeToken(rep.status)}
+                    </Badge>
+                    <Badge variant="outline">{humanizeToken(rep.targetType)}</Badge>
                     <span className="font-mono text-xs text-[var(--text-muted)]">
                       {rep.targetId}
                     </span>
@@ -144,7 +148,7 @@ export function ModerationReportsTab({ reports, reportFilter, onFilterChange, on
 
               {rep.resolutionNotes ? (
                 <p className="text-xs text-[var(--text-muted)]">
-                  Resolution ({rep.resolutionAction}): {rep.resolutionNotes}
+                  Resolution ({humanizeToken(rep.resolutionAction)}): {rep.resolutionNotes}
                 </p>
               ) : null}
             </Card>

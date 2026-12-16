@@ -135,8 +135,13 @@ public class SubmissionAndEvaluationService {
             targetStatus = "REVISION_REQUESTED".equals(latest.getStatus()) ? "RESUBMITTED" : "SUBMITTED";
         }
 
-        if (ch.getDueAt() != null && Instant.now().isAfter(ch.getDueAt()) && !req.extensionRequested()) {
-            throw new BadRequestException("PAST_DEADLINE", "Challenge deadline has passed. Request an extension if allowed.");
+        if (ch.getDueAt() != null && Instant.now().isAfter(ch.getDueAt())) {
+            if (!req.extensionRequested()) {
+                throw new BadRequestException("PAST_DEADLINE", "Challenge deadline has passed. Request an extension if allowed.");
+            }
+            if (req.extensionReason() == null || req.extensionReason().isBlank()) {
+                throw new BadRequestException("EXTENSION_REASON_REQUIRED", "A written justification is required when requesting a post-deadline extension.");
+            }
         }
 
         UUID subId = UUID.randomUUID();
@@ -156,12 +161,24 @@ public class SubmissionAndEvaluationService {
         );
         submissionRepository.save(submission);
 
+        List<UUID> itemAttachmentIds = req.items().stream()
+            .map(i -> i.attachmentId())
+            .filter(id -> id != null)
+            .distinct()
+            .toList();
+        Map<UUID, com.synergia.platform.attachment.domain.Attachment> attachmentsById = itemAttachmentIds.isEmpty()
+            ? Map.of()
+            : attachmentRepository.findAllById(itemAttachmentIds).stream()
+                .collect(Collectors.toMap(a -> a.getId(), Function.identity()));
+
         List<SubmissionItem> items = new ArrayList<>();
         for (SubmissionItemInput input : req.items()) {
             String extUrl = UrlValidator.requireSafeHttpUrl(input.externalUrl(), "Deliverable URL");
             if (input.attachmentId() != null) {
-                var att = attachmentRepository.findById(input.attachmentId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Deliverable attachment not found."));
+                var att = attachmentsById.get(input.attachmentId());
+                if (att == null) {
+                    throw new ResourceNotFoundException("Deliverable attachment not found.");
+                }
                 if (!"WORKSPACE".equals(att.getResourceType()) || !att.getResourceId().equals(workspaceId)) {
                     throw new BadRequestException("Attachment does not belong to this workspace.");
                 }
@@ -307,10 +324,17 @@ public class SubmissionAndEvaluationService {
         var ctx = accessGuard.requireReadAccess(sub.getWorkspaceId(), actor);
         Challenge ch = ctx.challenge();
 
+        boolean isTeamParticipant = teamMemberRepository
+            .findByTeamIdAndUserIdAndStatus(ctx.workspace().getTeamId(), actor.userId(), "ACTIVE")
+            .map(m -> Set.of("TEAM_LEAD", "CONTRIBUTOR").contains(m.getRole()))
+            .orElse(false);
+        if (isTeamParticipant && !ctx.isOrgManager() && !actor.isAdmin()) {
+            throw new ForbiddenActionException("Team members cannot evaluate their own team's submission.");
+        }
+
         boolean isAssignedEvaluator = assignmentRepository.findByChallengeIdAndWorkspaceIdAndEvaluatorId(
             ch.getId(), sub.getWorkspaceId(), actor.userId()).isPresent()
             || assignmentRepository.findByChallengeIdAndWorkspaceIdAndEvaluatorId(ch.getId(), null, actor.userId()).isPresent()
-            || "EVALUATOR".equals(ctx.workspaceRole())
             || ctx.isOrgManager();
 
         if (!isAssignedEvaluator) {
@@ -381,7 +405,7 @@ public class SubmissionAndEvaluationService {
             Map.of("evaluationId", evalId.toString(), "weightedScore", weightedTotal.toString()));
 
         return mapEvaluation(evaluation, criterionMap, scoreEntities,
-            Map.of(actor.userId(), profileRepository.findById(actor.userId()).orElse(null)));
+            Map.of(actor.userId(), profileRepository.findById(actor.userId()).orElse(null)), false, 1);
     }
 
     @Transactional
@@ -542,16 +566,26 @@ public class SubmissionAndEvaluationService {
             profileRepository.findByUserIdIn(profileIds).stream()
                 .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
+        boolean maskSubmitterForBlindEvaluator = ch.isBlindEvaluation()
+            && !isOrgManager && !viewer.isAdmin() && !isTeamNonEvaluator;
+        boolean maskEvaluatorForBlindTeam = ch.isBlindEvaluation()
+            && isTeamNonEvaluator && !isOrgManager && !viewer.isAdmin();
+
         List<SubmissionResponse> out = new ArrayList<>(submissions.size());
         for (Submission s : submissions) {
-            UserProfile submitter = profilesById.get(s.getSubmittedBy());
+            UserProfile submitter = maskSubmitterForBlindEvaluator ? null : profilesById.get(s.getSubmittedBy());
             List<SubmissionItemDto> items = itemsBySub.getOrDefault(s.getId(), List.of()).stream()
                 .map(i -> new SubmissionItemDto(i.getId(), i.getItemType(), i.getTitle(), i.getDescription(), i.getExternalUrl(), i.getAttachmentId()))
                 .toList();
             List<Evaluation> visibleEvals = evalsBySub.getOrDefault(s.getId(), List.of());
-            List<EvaluationDto> evalDtos = visibleEvals.stream()
-                .map(e -> mapEvaluation(e, criterionMap, scoresByEval.getOrDefault(e.getId(), List.of()), profilesById))
-                .toList();
+            List<EvaluationDto> evalDtos = new ArrayList<>(visibleEvals.size());
+            int evalIdx = 1;
+            for (Evaluation e : visibleEvals) {
+                evalDtos.add(mapEvaluation(
+                    e, criterionMap, scoresByEval.getOrDefault(e.getId(), List.of()), profilesById,
+                    maskEvaluatorForBlindTeam, evalIdx++
+                ));
+            }
 
             BigDecimal avgScore = null;
             if (!evalDtos.isEmpty()) {
@@ -564,8 +598,8 @@ public class SubmissionAndEvaluationService {
                 s.getWorkspaceId(),
                 s.getChallengeId(),
                 s.getVersionNumber(),
-                s.getSubmittedBy(),
-                submitter != null ? submitter.getDisplayName() : "Team Lead",
+                maskSubmitterForBlindEvaluator ? null : s.getSubmittedBy(),
+                maskSubmitterForBlindEvaluator ? "Team Participant" : (submitter != null ? submitter.getDisplayName() : "Team Lead"),
                 s.getTitle(),
                 s.getSummary(),
                 s.getDemoUrl(),
@@ -589,9 +623,11 @@ public class SubmissionAndEvaluationService {
         Evaluation e,
         Map<UUID, EvaluationCriterion> criterionMap,
         List<EvaluationScore> scores,
-        Map<UUID, UserProfile> evaluatorProfiles
+        Map<UUID, UserProfile> evaluatorProfiles,
+        boolean maskEvaluatorIdentity,
+        int blindIndex
     ) {
-        UserProfile p = evaluatorProfiles.get(e.getEvaluatorId());
+        UserProfile p = maskEvaluatorIdentity ? null : evaluatorProfiles.get(e.getEvaluatorId());
         List<CriterionScoreDto> scoreDtos = scores.stream().map(sc -> {
             EvaluationCriterion c = criterionMap.get(sc.getCriterionId());
             return new CriterionScoreDto(
@@ -605,8 +641,8 @@ public class SubmissionAndEvaluationService {
         }).toList();
         return new EvaluationDto(
             e.getId(),
-            e.getEvaluatorId(),
-            p != null ? p.getDisplayName() : "Evaluator",
+            maskEvaluatorIdentity ? null : e.getEvaluatorId(),
+            maskEvaluatorIdentity ? ("Blind Evaluator #" + blindIndex) : (p != null ? p.getDisplayName() : "Evaluator"),
             e.getWeightedScore(),
             e.getFeedback(),
             e.isFeedbackReleased(),

@@ -234,7 +234,10 @@ public class AdminAndDashboardService {
         List<ApplicationResponse> apps = applicationService.listMine(userId);
         List<MyWorkspaceSummaryResponse> workspaces = workspaceService.listMyWorkspaces(userId);
         List<TaskResponse> tasks = workspaceService.listMyAssignedTasks(userId);
-        List<ContributionResponse> contributions = solutionService.listContributionsForUsername(me.username());
+        List<ContributionResponse> contributions = solutionService.listContributionsForUsername(
+            me.username(),
+            java.util.Optional.of(new SynergiaUserPrincipal(userId, me.email(), me.platformRole()))
+        );
         long unread = notificationRepository.countByRecipientIdAndReadAtIsNull(userId);
         return new BuilderDashboardResponse(me, recs, apps, workspaces, tasks, contributions, unread);
     }

@@ -27,8 +27,10 @@ import com.synergia.platform.team.domain.Team;
 import com.synergia.platform.team.domain.TeamMember;
 import com.synergia.platform.team.repository.TeamMemberRepository;
 import com.synergia.platform.team.repository.TeamRepository;
+import com.synergia.platform.user.domain.User;
 import com.synergia.platform.user.domain.UserProfile;
 import com.synergia.platform.user.repository.UserProfileRepository;
+import com.synergia.platform.user.repository.UserRepository;
 import com.synergia.platform.workspace.domain.Workspace;
 import com.synergia.platform.workspace.repository.WorkspaceRepository;
 import com.synergia.platform.workspace.service.WorkspaceAccessGuard;
@@ -61,6 +63,7 @@ public class SolutionService {
     private final MilestoneRepository milestoneRepository;
     private final SubmissionRepository submissionRepository;
     private final UserProfileRepository profileRepository;
+    private final UserRepository userRepository;
     private final AuditService auditService;
 
     public SolutionService(
@@ -77,6 +80,7 @@ public class SolutionService {
         MilestoneRepository milestoneRepository,
         SubmissionRepository submissionRepository,
         UserProfileRepository profileRepository,
+        UserRepository userRepository,
         AuditService auditService
     ) {
         this.solutionRepository = solutionRepository;
@@ -92,6 +96,7 @@ public class SolutionService {
         this.milestoneRepository = milestoneRepository;
         this.submissionRepository = submissionRepository;
         this.profileRepository = profileRepository;
+        this.userRepository = userRepository;
         this.auditService = auditService;
     }
 
@@ -186,6 +191,9 @@ public class SolutionService {
         boolean canConfirm = actor.isAdmin() || challengeService.canUserManage(ch, actor);
         if (!canConfirm) {
             throw new ForbiddenActionException("Only the challenge publisher or platform admin can confirm solution impact.");
+        }
+        if (sol.isShowcase() || sol.isSampleDemo()) {
+            throw new BadRequestException("SHOWCASE_IMMUTABLE", "Illustrative showcase solutions cannot be verified as real-world outcomes.");
         }
 
         String targetStatus = (req != null && "PLATFORM_VERIFIED".equals(req.verificationStatus()) && actor.isAdmin())
@@ -288,7 +296,7 @@ public class SolutionService {
                 org != null ? org.getSlug() : null,
                 team != null ? team.getName() : "Team",
                 s.getVerificationStatus(),
-                s.isSampleDemo(),
+                s.isSampleDemo() || s.isShowcase(),
                 metricMap.getOrDefault(s.getId(), List.of()).stream().map(this::toMetricDto).toList(),
                 s.getPublishedAt()
             );
@@ -318,9 +326,22 @@ public class SolutionService {
     }
 
     @Transactional(readOnly = true)
-    public List<ContributionResponse> listContributionsForUsername(String username) {
+    public List<ContributionResponse> listContributionsForUsername(String username, Optional<SynergiaUserPrincipal> viewer) {
         UserProfile profile = profileRepository.findByUsername(username)
             .orElseThrow(() -> new ResourceNotFoundException("Builder not found."));
+        User user = userRepository.findById(profile.getUserId())
+            .orElseThrow(() -> new ResourceNotFoundException("Builder not found."));
+        if (!"ACTIVE".equals(user.getStatus())) {
+            throw new ResourceNotFoundException("Builder not found.");
+        }
+        boolean isOwner = viewer.map(v -> v.userId().equals(user.getId())).orElse(false);
+        boolean isModOrAdmin = viewer.map(v -> v.isModeratorOrAdmin()).orElse(false);
+        if ("PRIVATE".equals(profile.getVisibility()) && !isOwner && !isModOrAdmin) {
+            throw new ResourceNotFoundException("Builder not found.");
+        }
+        if ("MEMBERS_ONLY".equals(profile.getVisibility()) && viewer.isEmpty()) {
+            throw new ResourceNotFoundException("Builder not found.");
+        }
         List<ContributionRecord> records = contributionRepository.findByUserIdOrderByCreatedAtDesc(profile.getUserId());
         if (records.isEmpty()) return List.of();
         Map<UUID, Challenge> chMap = challengeRepository.findByIdIn(
@@ -342,6 +363,7 @@ public class SolutionService {
                 r.getEvidenceUrl(),
                 r.getVerificationStatus(),
                 r.getDisputeNote(),
+                r.isShowcase(),
                 r.getVerifiedAt(),
                 r.getCreatedAt()
             );
@@ -367,7 +389,7 @@ public class SolutionService {
             record.getId(), record.getUserId(), record.getWorkspaceId(), record.getChallengeId(),
             ch != null ? ch.getSlug() : "", ch != null ? ch.getTitle() : "Challenge",
             record.getContributionType(), record.getTitle(), record.getSummary(), record.getEvidenceUrl(),
-            record.getVerificationStatus(), record.getDisputeNote(), record.getVerifiedAt(), record.getCreatedAt()
+            record.getVerificationStatus(), record.getDisputeNote(), record.isShowcase(), record.getVerifiedAt(), record.getCreatedAt()
         );
     }
 
@@ -405,7 +427,8 @@ public class SolutionService {
         List<ImpactMetricDto> metricDtos = metricRepository.findBySolutionIdOrderByCreatedAtAsc(sol.getId())
             .stream().map(this::toMetricDto).toList();
 
-        boolean canConfirm = viewer.map(v -> v.isAdmin() || challengeService.canUserManage(ch, v)).orElse(false);
+        boolean canConfirm = !sol.isShowcase() && !sol.isSampleDemo()
+            && viewer.map(v -> v.isAdmin() || challengeService.canUserManage(ch, v)).orElse(false);
 
         return new SolutionDetailResponse(
             sol.getId(),
@@ -418,7 +441,7 @@ public class SolutionService {
             sol.getDemoUrl(),
             sol.getVisibility(),
             sol.getVerificationStatus(),
-            sol.isSampleDemo(),
+            sol.isSampleDemo() || sol.isShowcase(),
             ch.getId(),
             ch.getSlug(),
             ch.getTitle(),

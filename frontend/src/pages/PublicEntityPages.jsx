@@ -23,9 +23,12 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ShowcaseBadge,
+  ShowcaseNotice,
   VerificationBadge,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
+import { safeExternalHref } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -95,6 +98,7 @@ export function BuilderProfilePage() {
         <ErrorState
           title="Builder profile unavailable"
           message={profileQuery.error?.message || 'This profile may be private or does not exist.'}
+          onRetry={() => profileQuery.refetch()}
         />
       </div>
     );
@@ -429,6 +433,7 @@ export function OrganizationProfilePage() {
         <ErrorState
           title="Organization unavailable"
           message={orgQuery.error?.message || 'Organization not found or private.'}
+          onRetry={() => orgQuery.refetch()}
         />
       </div>
     );
@@ -438,6 +443,13 @@ export function OrganizationProfilePage() {
 
   return (
     <div className="synergia-container py-10 space-y-8">
+      {org.showcase ? (
+        <ShowcaseNotice
+          title="Sample Showcase Organization"
+          description="This organization profile is part of SYNERGIA's illustrative showcase catalog demonstrating organization briefs and review workflows."
+        />
+      ) : null}
+
       <Card className="p-6 sm:p-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-2">
@@ -446,7 +458,11 @@ export function OrganizationProfilePage() {
               <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
                 {org.name}
               </h1>
-              <VerificationBadge status={org.verificationStatus || 'UNVERIFIED'} />
+              <VerificationBadge
+                status={org.verificationStatus || 'UNVERIFIED'}
+                showcase={Boolean(org.showcase)}
+              />
+              {org.showcase ? <ShowcaseBadge kind="organization" /> : null}
               <Badge variant="outline">{humanizeToken(org.orgType)}</Badge>
             </div>
             {org.description ? (
@@ -459,9 +475,9 @@ export function OrganizationProfilePage() {
                 <Users className="h-3.5 w-3.5" aria-hidden="true" />
                 {org.memberCount} member{org.memberCount === 1 ? '' : 's'}
               </span>
-              {org.website ? (
+              {safeExternalHref(org.website) ? (
                 <a
-                  href={org.website}
+                  href={safeExternalHref(org.website)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
@@ -489,6 +505,13 @@ export function OrganizationProfilePage() {
           <EmptyState
             title="No public challenges listed"
             description="This organization has not published public challenges yet."
+            action={
+              org.myRole ? (
+                <Button asChild size="sm">
+                  <Link to={`/org/${org.slug}/challenges/new`}>Publish First Challenge</Link>
+                </Button>
+              ) : undefined
+            }
           />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

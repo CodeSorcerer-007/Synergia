@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation } from '@tanstack/react-query';
-import { Download, KeyRound } from 'lucide-react';
+import { Copy, Download, KeyRound } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,7 @@ export function AccountSettingsPage() {
   const [rotatePassword, setRotatePassword] = useState('');
   const [rotatedCodes, setRotatedCodes] = useState(null);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const changePwdMutation = useMutation({
     mutationFn: (payload) => api.post('/auth/change-password', payload),
@@ -57,6 +58,7 @@ export function AccountSettingsPage() {
   });
 
   const handleExportData = async () => {
+    setExporting(true);
     try {
       const data = await api.get('/users/me/export');
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
@@ -69,7 +71,22 @@ export function AccountSettingsPage() {
       notify({ title: 'Personal data JSON exported', tone: 'success' });
     } catch (err) {
       notify({ title: 'Export failed', description: err.message, tone: 'danger' });
+    } finally {
+      setExporting(false);
     }
+  };
+
+  const handleDownloadCodes = () => {
+    if (!rotatedCodes?.length) return;
+    const blob = new Blob([`SYNERGIA Recovery Codes\n\n${rotatedCodes.join('\n')}\n`], {
+      type: 'text/plain',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `synergia-recovery-codes-${user?.username || 'account'}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
@@ -161,12 +178,36 @@ export function AccountSettingsPage() {
             </form>
 
             {rotatedCodes ? (
-              <div className="grid grid-cols-2 gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 font-mono text-xs">
-                {rotatedCodes.map((c) => (
-                  <div key={c} className="rounded bg-[var(--bg-surface)] px-2 py-1 text-center">
-                    {c}
-                  </div>
-                ))}
+              <div className="space-y-2.5">
+                <div className="grid grid-cols-2 gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3 font-mono text-xs">
+                  {rotatedCodes.map((c) => (
+                    <div key={c} className="rounded bg-[var(--bg-surface)] px-2 py-1 text-center">
+                      {c}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    size="xs"
+                    variant="outline"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(rotatedCodes.join('\n'));
+                        notify({ title: 'Recovery codes copied', tone: 'success' });
+                      } catch {
+                        notify({ title: 'Could not access clipboard', tone: 'warning' });
+                      }
+                    }}
+                  >
+                    <Copy className="h-3 w-3" aria-hidden="true" />
+                    Copy Codes
+                  </Button>
+                  <Button type="button" size="xs" variant="outline" onClick={handleDownloadCodes}>
+                    <Download className="h-3 w-3" aria-hidden="true" />
+                    Download .txt
+                  </Button>
+                </div>
               </div>
             ) : null}
           </CardContent>
@@ -187,7 +228,13 @@ export function AccountSettingsPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="outline" size="sm" onClick={handleExportData}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={exporting}
+              onClick={handleExportData}
+            >
               <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export Personal JSON
             </Button>

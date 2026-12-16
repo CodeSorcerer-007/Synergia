@@ -115,11 +115,12 @@ export function AdminActionDialogs({
       </Dialog>
 
       <ConfirmDialog
-        open={confirmDecision?.kind === 'user-status'}
+        open={confirmDecision?.kind === 'user-status' || confirmDecision?.kind === 'user-role'}
         onOpenChange={(o) => !o && onCloseConfirm()}
         title={confirmDecision?.title}
         description={confirmDecision?.desc}
-        confirmLabel="Confirm Action"
+        confirmLabel={confirmDecision?.kind === 'user-role' ? 'Update Role' : 'Confirm Action'}
+        variant={confirmDecision?.kind === 'user-role' ? 'primary' : 'danger'}
         loading={isUpdatingUser}
         onConfirm={onConfirmUserStatus}
       />

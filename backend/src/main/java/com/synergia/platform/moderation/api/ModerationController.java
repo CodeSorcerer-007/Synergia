@@ -5,6 +5,7 @@ import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.moderation.service.ModerationService;
 import com.synergia.platform.moderation.service.ModerationService.*;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -27,7 +28,10 @@ public class ModerationController {
         this.moderationService = moderationService;
     }
 
-    public record ChallengeReportPayload(String reason, String details) {}
+    public record ChallengeReportPayload(
+        @Size(max = 120) String reason,
+        @Size(max = 2000) String details
+    ) {}
 
     @PostMapping("/reports")
     public ResponseEntity<ReportReceiptResponse> createReport(@Valid @RequestBody CreateReportRequest req) {
@@ -38,7 +42,7 @@ public class ModerationController {
     @PostMapping("/challenges/{challengeId}/report")
     public ResponseEntity<ReportReceiptResponse> reportChallenge(
         @PathVariable UUID challengeId,
-        @RequestBody ChallengeReportPayload payload
+        @Valid @RequestBody(required = false) ChallengeReportPayload payload
     ) {
         var user = SynergiaUserPrincipal.currentRequired();
         String reason = payload != null && payload.reason() != null && !payload.reason().isBlank()

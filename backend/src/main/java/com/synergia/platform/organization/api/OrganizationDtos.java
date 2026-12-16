@@ -84,6 +84,7 @@ public final class OrganizationDtos {
         String status,
         String myRole,
         long memberCount,
+        boolean showcase,
         Instant createdAt
     ) {}
 
@@ -117,7 +118,8 @@ public final class OrganizationDtos {
         String slug,
         String orgType,
         String myRole,
-        String verificationStatus
+        String verificationStatus,
+        boolean showcase
     ) {}
 
     public record OrganizationDashboardResponse(

@@ -14,7 +14,7 @@ import {
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
 import { ConfirmDialog } from '@/components/ui/overlay';
-import { InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { ErrorState, InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
 import { humanizeToken } from '@/lib/formatters';
 import {
   OptionalSettingsCard,
@@ -256,6 +256,21 @@ export function ChallengeEditorPage() {
     );
   }
 
+  if (orgQuery.isError || (isEditing && existingQuery.isError)) {
+    return (
+      <div className="synergia-container py-10">
+        <ErrorState
+          title="Could not load challenge editor"
+          message={orgQuery.error?.message || existingQuery.error?.message}
+          onRetry={() => {
+            orgQuery.refetch();
+            if (isEditing) existingQuery.refetch();
+          }}
+        />
+      </div>
+    );
+  }
+
   const ch = existingQuery.data;
   const categories = Array.isArray(categoriesQuery.data) ? categoriesQuery.data : [];
   const skills = Array.isArray(skillsQuery.data) ? skillsQuery.data : [];
@@ -316,7 +331,13 @@ export function ChallengeEditorPage() {
                 type="button"
                 size="sm"
                 loading={lifecycleMutation.isPending}
-                onClick={() => lifecycleMutation.mutate('publish')}
+                onClick={() =>
+                  setLifecycleConfirm({
+                    action: 'publish',
+                    title: 'Publish challenge live?',
+                    desc: 'Verified organizations publish immediately to the public directory; unverified organizations are routed to moderation review.',
+                  })
+                }
               >
                 Publish Live
               </Button>
@@ -337,7 +358,14 @@ export function ChallengeEditorPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => lifecycleMutation.mutate('pause')}
+                  loading={lifecycleMutation.isPending}
+                  onClick={() =>
+                    setLifecycleConfirm({
+                      action: 'pause',
+                      title: 'Pause incoming applications?',
+                      desc: 'Builders will not be able to submit new applications until you publish the challenge again.',
+                    })
+                  }
                 >
                   Pause Applications
                 </Button>
@@ -467,6 +495,7 @@ export function ChallengeEditorPage() {
               <div className="border-t border-[var(--border-hairline)] pt-3">
                 <button
                   type="button"
+                  aria-expanded={showOptionalSettings}
                   onClick={() => setShowOptionalSettings((prev) => !prev)}
                   className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
                 >
@@ -555,6 +584,7 @@ export function ChallengeEditorPage() {
                         <button
                           key={sk.slug}
                           type="button"
+                          aria-pressed={active}
                           onClick={() =>
                             setSelectedSkills((prev) =>
                               active ? prev.filter((x) => x !== sk.slug) : [...prev, sk.slug]

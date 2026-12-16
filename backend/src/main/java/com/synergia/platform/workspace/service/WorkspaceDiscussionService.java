@@ -54,8 +54,9 @@ public class WorkspaceDiscussionService {
 
     @Transactional(readOnly = true)
     public List<CommentResponse> listWorkspaceDiscussions(UUID workspaceId, SynergiaUserPrincipal actor) {
-        accessGuard.requireReadAccess(workspaceId, actor);
-        return mapComments(commentRepository.findByWorkspaceIdAndTaskIdIsNullOrderByCreatedAtAsc(workspaceId));
+        var ctx = accessGuard.requireReadAccess(workspaceId, actor);
+        boolean maskBlind = ctx.challenge().isBlindEvaluation() && ctx.isEvaluator();
+        return mapComments(commentRepository.findByWorkspaceIdAndTaskIdIsNullOrderByCreatedAtAsc(workspaceId), maskBlind);
     }
 
     @Transactional
@@ -68,8 +69,9 @@ public class WorkspaceDiscussionService {
     public List<CommentResponse> listTaskComments(UUID taskId, SynergiaUserPrincipal actor) {
         Task task = taskRepository.findById(taskId)
             .orElseThrow(() -> new ResourceNotFoundException("Task not found."));
-        accessGuard.requireReadAccess(task.getWorkspaceId(), actor);
-        return mapComments(commentRepository.findByTaskIdOrderByCreatedAtAsc(taskId));
+        var ctx = accessGuard.requireReadAccess(task.getWorkspaceId(), actor);
+        boolean maskBlind = ctx.challenge().isBlindEvaluation() && ctx.isEvaluator();
+        return mapComments(commentRepository.findByTaskIdOrderByCreatedAtAsc(taskId), maskBlind);
     }
 
     @Transactional
@@ -98,22 +100,25 @@ public class WorkspaceDiscussionService {
 
         Matcher matcher = MENTION_PATTERN.matcher(comment.getContent());
         Set<String> mentionedUsernames = new HashSet<>();
-        while (matcher.find()) {
+        while (matcher.find() && mentionedUsernames.size() < 15) {
             mentionedUsernames.add(matcher.group(1));
         }
-        for (String uname : mentionedUsernames) {
-            profileRepository.findByUsername(uname).ifPresent(target -> {
+        if (!mentionedUsernames.isEmpty()) {
+            for (UserProfile target : profileRepository.findByUsernameIn(mentionedUsernames)) {
                 if (!target.getUserId().equals(authorId)) {
-                    notificationService.notifyUser(
-                        target.getUserId(),
-                        "WORKSPACE_ACTIVITY",
-                        authorName + " mentioned you",
-                        comment.getContent().length() > 140 ? comment.getContent().substring(0, 140) + "..." : comment.getContent(),
-                        "/workspaces/" + workspaceId + "?tab=" + (taskId != null ? "plan" : "discussion"),
-                        Map.of("workspaceId", workspaceId.toString(), "commentId", comment.getId().toString())
-                    );
+                    SynergiaUserPrincipal targetPrincipal = new SynergiaUserPrincipal(target.getUserId(), "", "USER");
+                    if (accessGuard.hasReadAccess(workspaceId, targetPrincipal)) {
+                        notificationService.notifyUser(
+                            target.getUserId(),
+                            "WORKSPACE_ACTIVITY",
+                            authorName + " mentioned you",
+                            comment.getContent().length() > 140 ? comment.getContent().substring(0, 140) + "..." : comment.getContent(),
+                            "/workspaces/" + workspaceId + "?tab=" + (taskId != null ? "plan" : "discussion"),
+                            Map.of("workspaceId", workspaceId.toString(), "commentId", comment.getId().toString())
+                        );
+                    }
                 }
-            });
+            }
         }
 
         CommentResponse dto = new CommentResponse(
@@ -132,22 +137,23 @@ public class WorkspaceDiscussionService {
         return dto;
     }
 
-    private List<CommentResponse> mapComments(List<TaskComment> comments) {
+    private List<CommentResponse> mapComments(List<TaskComment> comments, boolean maskBlind) {
         if (comments.isEmpty()) return List.of();
-        Map<UUID, UserProfile> profiles = profileRepository.findByUserIdIn(
-            comments.stream().map(c -> c.getAuthorId()).distinct().toList()
-        ).stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
+        Map<UUID, UserProfile> profiles = maskBlind ? Map.of() :
+            profileRepository.findByUserIdIn(
+                comments.stream().map(c -> c.getAuthorId()).distinct().toList()
+            ).stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
 
         return comments.stream().map(c -> {
-            UserProfile p = profiles.get(c.getAuthorId());
+            UserProfile p = maskBlind ? null : profiles.get(c.getAuthorId());
             return new CommentResponse(
                 c.getId(),
                 c.getWorkspaceId(),
                 c.getTaskId(),
                 c.getParentCommentId(),
-                c.getAuthorId(),
-                p != null ? p.getUsername() : "member",
-                p != null ? p.getDisplayName() : "Member",
+                maskBlind ? null : c.getAuthorId(),
+                maskBlind ? "anonymous-contributor" : (p != null ? p.getUsername() : "member"),
+                maskBlind ? "Team Participant" : (p != null ? p.getDisplayName() : "Member"),
                 c.isHidden() ? "[Content hidden by moderation]" : c.getContent(),
                 c.isHidden(),
                 c.getCreatedAt()

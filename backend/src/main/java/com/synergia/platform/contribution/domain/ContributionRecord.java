@@ -47,6 +47,9 @@ public class ContributionRecord {
     @Column(name = "dispute_note", length = 500)
     private String disputeNote;
 
+    @Column(name = "is_showcase", nullable = false)
+    private boolean showcase;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -87,6 +90,8 @@ public class ContributionRecord {
     public UUID getVerifiedBy() { return verifiedBy; }
     public Instant getVerifiedAt() { return verifiedAt; }
     public String getDisputeNote() { return disputeNote; }
+    public boolean isShowcase() { return showcase; }
+    public void setShowcase(boolean showcase) { this.showcase = showcase; }
     public Instant getCreatedAt() { return createdAt; }
 
     public void verify(String status, UUID actorId) {

@@ -18,12 +18,13 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
       page.getByRole('link', { name: 'Browse Open Challenges' }).first()
     ).toBeVisible();
 
-    // Navigate to Challenges and search
+    // Navigate to Challenges and search (verifying Showcase label on seeded showcase challenge)
     await page.getByRole('link', { name: 'Browse Open Challenges' }).first().click();
     await expect(page.getByRole('heading', { name: 'Challenge Directory' })).toBeVisible();
     await page.getByLabel('Search challenges').fill('Shelter');
     await expect(page).toHaveURL(/q=Shelter/);
     await expect(page.getByRole('link', { name: /Shelter Intake/i }).first()).toBeVisible();
+    await expect(page.getByText('Showcase').first()).toBeVisible();
 
     await page
       .getByRole('link', { name: /Shelter Intake/i })
@@ -32,9 +33,10 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
     await expect(page.getByText(/Evaluation Rubric/i)).toBeVisible();
     await expect(page.getByText(/100% Weighted/i)).toBeVisible();
 
-    // Check Impact Registry & Solution Detail
+    // Check Impact Registry & Solution Detail (seeded showcase solutions clearly marked)
     await page.goto('/solutions');
     await expect(page.getByRole('heading', { name: 'Public Impact Registry' })).toBeVisible();
+    await expect(page.getByText('Illustrative Solution').first()).toBeVisible();
     await page
       .getByRole('link', { name: /Case study/i })
       .first()
@@ -53,12 +55,14 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
     await page.getByRole('button', { name: /Switch to light theme/i }).click();
 
     await page.setViewportSize({ width: 360, height: 780 });
-    await page.goto('/challenges');
-    await expect(page.getByRole('heading', { name: 'Challenge Directory' })).toBeVisible();
-    const overflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > window.innerWidth + 4
-    );
-    expect(overflow).toBe(false);
+    for (const route of ['/', '/challenges', '/solutions']) {
+      await page.goto(route);
+      await expect(page.locator('h1').first()).toBeVisible();
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth + 4
+      );
+      expect(overflow, `Horizontal overflow at 360px on ${route}`).toBe(false);
+    }
 
     // Unauthenticated route protection & 404 check
     await page.goto('/nonexistent-route-check');
@@ -175,6 +179,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
     await expect(orgPage.getByRole('heading', { name: 'Edit Challenge' })).toBeVisible();
 
     await orgPage.getByRole('button', { name: 'Publish Live' }).click();
+    await orgPage.getByRole('button', { name: 'Confirm Status Change' }).click();
     await expect(orgPage.getByText('Open').first()).toBeVisible();
 
     // Journey 4: Builder discovers challenge & applies -> Org shortlists, asks clarification, Builder replies, Org accepts
@@ -287,6 +292,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
 
     await orgPage.reload();
     await orgPage.getByRole('button', { name: 'Finalize Submission Outcome' }).click();
+    await orgPage.getByRole('button', { name: 'Confirm Finalization' }).click();
     await expect(orgPage.getByText('Submission finalized').first()).toBeVisible();
 
     // Journey 8: Graduate to Solution & Confirm
@@ -302,9 +308,10 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
 
     await orgPage.goto(`/workspaces/${wsId}?tab=impact`);
     await orgPage.getByRole('button', { name: /Confirm Solution/i }).click();
+    await orgPage.getByRole('dialog').getByRole('button', { name: 'Confirm Solution' }).click();
     await expect(orgPage.getByText('Publisher Confirmed').first()).toBeVisible();
 
-    // Journey 10 (Public visitor): Verified graduated solution appears in Public Impact Registry
+    // Journey 10 (Public visitor): Verified graduated real solution appears in Public Impact Registry WITHOUT showcase label
     const visitorContext = await browser.newContext();
     const visitorPage = await visitorContext.newPage();
     await visitorPage.goto('/solutions');
@@ -315,6 +322,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
       .getByRole('link', { name: `River Alert Verified Solution ${tag}`, exact: true })
       .click();
     await expect(visitorPage.getByText('Publisher Confirmed').first()).toBeVisible();
+    await expect(visitorPage.getByText('Illustrative Solution')).toHaveCount(0);
     await expect(
       visitorPage.getByText(/Delivered field-ready offline alert receiver with zero message drop/i)
     ).toBeVisible();
@@ -337,5 +345,7 @@ test.describe('SYNERGIA End-to-End Journeys', () => {
       page.getByRole('heading', { name: /Moderation & Platform Console/i })
     ).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Pending Review Challenges' })).toBeVisible();
+    // Moderator role must not see Platform Admin-only Audit Logs tab
+    await expect(page.getByRole('tab', { name: 'Audit Logs' })).toHaveCount(0);
   });
 });

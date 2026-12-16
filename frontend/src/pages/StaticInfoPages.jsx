@@ -220,50 +220,70 @@ export function TrustAndSafetyPage() {
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-3">
-        <Card className="p-5 space-y-2">
-          <Lock className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Safe Sign-In &amp; Recovery Codes
-          </h3>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Modern password protection (Argon2id), rotating HttpOnly session cookies that guard
-            against replay, and 8 single-use recovery codes saved at signup.
-          </p>
-        </Card>
-        <Card className="p-5 space-y-2">
-          <ShieldCheck className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Private Team Workspace Controls
-          </h3>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Every workspace screen, live update stream, team discussion, and file download checks
-            your project membership on the server before returning any data.
-          </p>
-        </Card>
-        <Card className="p-5 space-y-2">
-          <Scale className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">
-            Moderation &amp; Confidential Reporting
-          </h3>
-          <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-            Reporter identity is masked from challenge owners. Affected owners can file structured
-            appeals reviewed by moderators and recorded in immutable audit logs.
-          </p>
-        </Card>
+      <section className="space-y-4">
+        <h2 className="text-xl font-semibold text-[var(--text-primary)]">
+          Platform Security &amp; Governance
+        </h2>
+        <div className="grid gap-4 md:grid-cols-3">
+          <Card className="p-5 space-y-2">
+            <Lock className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              Safe Sign-In &amp; Recovery Codes
+            </h3>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              Modern password protection (Argon2id), rotating HttpOnly session cookies that guard
+              against replay, and 8 single-use recovery codes saved at signup.
+            </p>
+          </Card>
+          <Card className="p-5 space-y-2">
+            <ShieldCheck className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              Private Team Workspace Controls
+            </h3>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              Every workspace screen, live update stream, team discussion, and file download checks
+              your project membership on the server before returning any data.
+            </p>
+          </Card>
+          <Card className="p-5 space-y-2">
+            <Scale className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            <h3 className="text-sm font-semibold text-[var(--text-primary)]">
+              Moderation &amp; Confidential Reporting
+            </h3>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+              Reporter identity is masked from challenge owners. Affected owners can file structured
+              appeals reviewed by moderators and recorded in immutable audit logs.
+            </p>
+          </Card>
+        </div>
       </section>
 
-      <Card variant="subtle" className="p-6 space-y-2">
-        <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
-          <ClipboardCheck className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-          <span>Off-Platform Award Policy</span>
-        </div>
-        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
-          SYNERGIA never processes, holds, escrows, or disburses monetary awards or grants. Any
-          award or stipend displayed on a challenge brief is informational metadata managed directly
-          outside the platform by the sponsoring organization.
-        </p>
-      </Card>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card variant="subtle" className="p-6 space-y-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <ClipboardCheck className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            <span>Off-Platform Award Policy</span>
+          </div>
+          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+            SYNERGIA never processes, holds, escrows, or disburses monetary awards or grants. Any
+            award or stipend displayed on a challenge brief is informational metadata managed
+            directly outside the platform by the sponsoring organization.
+          </p>
+        </Card>
+
+        <Card variant="subtle" className="p-6 space-y-2">
+          <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text-primary)]">
+            <ShieldCheck className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+            <span>Showcase &amp; Demonstration Data Policy</span>
+          </div>
+          <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+            Deployments with the showcase catalog enabled include clearly labeled illustrative
+            organizations, challenges, workspaces, and sample solutions so visitors can inspect the
+            full workflow. Showcase entries are database-flagged and cannot be confirmed as
+            independently verified real-world outcomes.
+          </p>
+        </Card>
+      </div>
     </div>
   );
 }

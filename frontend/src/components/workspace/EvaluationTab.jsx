@@ -14,13 +14,20 @@ import {
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
 import {
+  ConfirmDialog,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/overlay';
-import { EmptyState, InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import {
+  EmptyState,
+  ErrorState,
+  InlineAlert,
+  PageSkeleton,
+  useToast,
+} from '@/components/feedback/Feedback';
 import { humanizeToken } from '@/lib/formatters';
 
 export function EvaluationTab({ workspace, challenge }) {
@@ -38,6 +45,8 @@ export function EvaluationTab({ workspace, challenge }) {
   );
   const [revisionOpen, setRevisionOpen] = useState(false);
   const [revisionReason, setRevisionReason] = useState('');
+  const [finalizeConfirmOpen, setFinalizeConfirmOpen] = useState(false);
+  const [selectedVersion, setSelectedVersion] = useState(null);
 
   const submissionsQuery = useQuery({
     queryKey: ['workspace-submissions', workspace.id],
@@ -91,6 +100,7 @@ export function EvaluationTab({ workspace, challenge }) {
     mutationFn: ({ submissionId, payload }) =>
       api.post(`/submissions/${submissionId}/finalize`, payload),
     onSuccess: () => {
+      setFinalizeConfirmOpen(false);
       notify({ title: 'Submission finalized', tone: 'success' });
       queryClient.invalidateQueries({ queryKey: ['workspace-submissions', workspace.id] });
       queryClient.invalidateQueries({ queryKey: ['workspace', workspace.id] });
@@ -115,8 +125,20 @@ export function EvaluationTab({ workspace, challenge }) {
   });
 
   if (submissionsQuery.isLoading) return <PageSkeleton rows={2} />;
+  if (submissionsQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load submissions for evaluation"
+        message={submissionsQuery.error?.message}
+        onRetry={() => submissionsQuery.refetch()}
+      />
+    );
+  }
   const submissions = submissionsQuery.data || [];
-  const latestSubmission = submissions[0];
+  const latestSubmission =
+    (selectedVersion != null
+      ? submissions.find((s) => s.versionNumber === selectedVersion)
+      : null) || submissions[0];
   const evaluators = evaluatorsQuery.data || [];
 
   const liveWeightedScore = criteria.reduce((acc, c) => {
@@ -271,6 +293,7 @@ export function EvaluationTab({ workspace, challenge }) {
                             </div>
                           </div>
                           <Input
+                            aria-label={`Criterion note for ${c.name}`}
                             placeholder="Optional criterion note..."
                             value={scores[c.id]?.comment || ''}
                             onChange={(e) =>
@@ -372,16 +395,7 @@ export function EvaluationTab({ workspace, challenge }) {
                   <Button
                     type="button"
                     loading={finalizeMutation.isPending}
-                    onClick={() =>
-                      finalizeMutation.mutate({
-                        submissionId: latestSubmission.id,
-                        payload: {
-                          outcome: finalOutcome,
-                          decisionNote: finalNote,
-                          releaseAllFeedback: true,
-                        },
-                      })
-                    }
+                    onClick={() => setFinalizeConfirmOpen(true)}
                   >
                     <Shield className="h-4 w-4" aria-hidden="true" />
                     Finalize Submission Outcome
@@ -393,9 +407,25 @@ export function EvaluationTab({ workspace, challenge }) {
 
           {/* Recorded Evaluations List (with per-criterion breakdown!) */}
           <section className="space-y-3">
-            <h3 className="text-base font-semibold text-[var(--text-primary)]">
-              Recorded Evaluations ({latestSubmission.evaluations?.length || 0})
-            </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-[var(--text-primary)]">
+                Recorded Evaluations ({latestSubmission.evaluations?.length || 0})
+              </h2>
+              {submissions.length > 1 ? (
+                <SelectNative
+                  aria-label="Select submission version to inspect"
+                  value={String(latestSubmission.versionNumber)}
+                  onChange={(e) => setSelectedVersion(Number(e.target.value))}
+                  className="h-8 w-auto text-xs py-0 px-2.5"
+                >
+                  {submissions.map((sub) => (
+                    <option key={sub.id} value={String(sub.versionNumber)}>
+                      Version {sub.versionNumber} ({humanizeToken(sub.status)})
+                    </option>
+                  ))}
+                </SelectNative>
+              ) : null}
+            </div>
             {(latestSubmission.evaluations || []).length === 0 ? (
               <p className="text-sm text-[var(--text-muted)]">
                 No rubric scores released for Version {latestSubmission.versionNumber} yet.
@@ -498,6 +528,26 @@ export function EvaluationTab({ workspace, challenge }) {
           </form>
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={finalizeConfirmOpen}
+        onOpenChange={setFinalizeConfirmOpen}
+        title={`Finalize Version ${latestSubmission?.versionNumber || ''} as ${humanizeToken(finalOutcome)}?`}
+        description="Finalizing locks rubric scoring for this deliverable version and publishes the formal outcome to the team."
+        confirmLabel="Confirm Finalization"
+        variant={finalOutcome === 'NOT_ACCEPTED' ? 'danger' : 'primary'}
+        loading={finalizeMutation.isPending}
+        onConfirm={() => {
+          if (!latestSubmission) return;
+          finalizeMutation.mutate({
+            submissionId: latestSubmission.id,
+            payload: {
+              outcome: finalOutcome,
+              decisionNote: finalNote.trim() || 'Finalized by organization manager.',
+              releaseAllFeedback: true,
+            },
+          });
+        }}
+      />
     </div>
   );
 }

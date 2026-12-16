@@ -26,7 +26,7 @@ public interface SolutionRepository extends JpaRepository<Solution, UUID> {
                    @@ plainto_tsquery('english', :q)
                    OR s.title ILIKE CONCAT('%', :q, '%')
                    OR s.outcome_summary ILIKE CONCAT('%', :q, '%')
-                   OR COALESCE(c.title, '') ILIKE CONCAT('%', :q, '%'))
+                   OR c.title ILIKE CONCAT('%', :q, '%'))
             ORDER BY s.published_at DESC
             """,
         countQuery = """
@@ -39,7 +39,7 @@ public interface SolutionRepository extends JpaRepository<Solution, UUID> {
                    @@ plainto_tsquery('english', :q)
                    OR s.title ILIKE CONCAT('%', :q, '%')
                    OR s.outcome_summary ILIKE CONCAT('%', :q, '%')
-                   OR COALESCE(c.title, '') ILIKE CONCAT('%', :q, '%'))
+                   OR c.title ILIKE CONCAT('%', :q, '%'))
             """,
         nativeQuery = true
     )

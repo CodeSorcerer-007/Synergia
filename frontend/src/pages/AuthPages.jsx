@@ -20,9 +20,9 @@ function AuthSplitShell({ title, subtitle, sideTitle, sidePoints, children }) {
         <div className="hidden lg:block lg:col-span-5 space-y-6 pt-4">
           <SynergiaLogo lockup />
           <div className="space-y-2">
-            <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+            <p className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
               {sideTitle}
-            </h2>
+            </p>
             <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
               Private team workspaces, clear scoring rules, and backup access codes so you never get
               stuck or lose your work.
@@ -406,7 +406,12 @@ export function RegisterPage() {
             htmlFor="reg-terms"
             className="flex items-start gap-2.5 text-xs leading-relaxed text-[var(--text-secondary)] cursor-pointer"
           >
-            <Checkbox id="reg-terms" className="mt-0.5" {...form.register('termsAccepted')} />
+            <Checkbox
+              id="reg-terms"
+              className="mt-0.5"
+              error={form.formState.errors.termsAccepted?.message}
+              {...form.register('termsAccepted')}
+            />
             <span>
               I agree to SYNERGIA&apos;s{' '}
               <Link to="/terms" className="font-medium text-[var(--accent)] hover:underline">

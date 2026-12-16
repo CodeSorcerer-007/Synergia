@@ -294,7 +294,7 @@ public class PlatformCatalogSeedSupport {
             );
         }
 
-        Workspace ws1 = seedApplicationsAndActiveWorkspaces(challenges, users, now);
+        Workspace ws1 = seedApplicationsAndActiveWorkspaces(interactiveDevMode, challenges, users, now);
         seedGovernanceAndAudit(interactiveDevMode, users, challenges, ws1);
 
         log.info("SYNERGIA catalog dataset initialized cleanly (interactiveDevMode={}).", interactiveDevMode);
@@ -382,6 +382,7 @@ public class PlatformCatalogSeedSupport {
     }
 
     private Workspace seedApplicationsAndActiveWorkspaces(
+        boolean interactiveDevMode,
         Map<String, Challenge> challenges,
         Map<String, User> users,
         Instant now
@@ -437,7 +438,9 @@ public class PlatformCatalogSeedSupport {
         saveApplication(ch1.getId(), b6.getId(), "ACCEPTED", "Reviewing shift-key IndexedDB encryption and export sanitization.", "AppSec & browser threat modeling", "Security review & CSV escaping", "15 hrs/wk", null);
 
         Team team1 = new Team(UUID.randomUUID(), ch1.getId(), "Kochi Relief Camp Crew",
-            "Building conflict-safe offline tablet intake and zero-leak CSV sync for monsoon relief camps.", b1.getId(), 5, "SYN-CIVIC01");
+            "Building conflict-safe offline tablet intake and zero-leak CSV sync for monsoon relief camps.",
+            b1.getId(), 5, interactiveDevMode ? "SYN-CIVIC01" : null);
+        team1.setShowcase(true);
         teamRepository.save(team1);
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team1.getId(), b1.getId(), "TEAM_LEAD", "Sync API & Team Coordination"));
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team1.getId(), b2.getId(), "CONTRIBUTOR", "Accessible Offline Intake UI"));
@@ -445,6 +448,7 @@ public class PlatformCatalogSeedSupport {
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team1.getId(), orgLeadEdu.getId(), "MENTOR", "Field Usability Advisor"));
 
         Workspace ws1 = new Workspace(UUID.randomUUID(), ch1.getId(), team1.getId(), "Kochi Relief Camp Crew Workspace");
+        ws1.setShowcase(true);
         workspaceRepository.save(ws1);
         assignmentRepository.save(new EvaluatorAssignment(UUID.randomUUID(), ch1.getId(), ws1.getId(), orgLeadHousing.getId(), orgLeadHousing.getId()));
 
@@ -535,13 +539,16 @@ public class PlatformCatalogSeedSupport {
         saveApplication(ch4.getId(), b3.getId(), "ACCEPTED", "Familiar with ward tree-census CSVs and GTFS spatial joins.", "Transit GIS pipelines", "Priority index & GeoJSON export", "18 hrs/wk", null);
         saveApplication(ch4.getId(), b8.getId(), "ACCEPTED", "Can optimize PostgreSQL stop-to-canopy buffer queries.", "PostGIS joins & benchmarks", "SQL exposure index", "10 hrs/wk", null);
         Team team2 = new Team(UUID.randomUUID(), ch4.getId(), "Bengaluru Shade Mapping",
-            "Inspectable tree-shade priority scores for high-heat concrete bus bays.", b3.getId(), 3, "SYN-HEAT04");
+            "Inspectable tree-shade priority scores for high-heat concrete bus bays.",
+            b3.getId(), 3, interactiveDevMode ? "SYN-HEAT04" : null);
+        team2.setShowcase(true);
         teamRepository.save(team2);
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team2.getId(), b3.getId(), "TEAM_LEAD", "Hydrology & GIS Priority Scoring"));
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team2.getId(), b8.getId(), "CONTRIBUTOR", "PostgreSQL Spatial Joins"));
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team2.getId(), b1.getId(), "CONTRIBUTOR", "API & Ward Export Review"));
 
         Workspace ws2 = new Workspace(UUID.randomUUID(), ch4.getId(), team2.getId(), "Bengaluru Shade Mapping Workspace");
+        ws2.setShowcase(true);
         workspaceRepository.save(ws2);
         assignmentRepository.save(new EvaluatorAssignment(UUID.randomUUID(), ch4.getId(), ws2.getId(), orgLeadTransit.getId(), orgLeadTransit.getId()));
 
@@ -577,12 +584,15 @@ public class PlatformCatalogSeedSupport {
         saveApplication(ch9.getId(), b4.getId(), "ACCEPTED", "Designed DS18B20 temperature loggers with local buzzer relays.", "Embedded sensors & KiCad", "Firmware & wiring guide", "22 hrs/wk", null);
         saveApplication(ch9.getId(), b5.getId(), "ACCEPTED", "Can design laminated co-op alarm-check cards in Punjabi and Hindi.", "Service documentation", "Setup card & UI labels", "12 hrs/wk", null);
         Team team3 = new Team(UUID.randomUUID(), ch9.getId(), "Punjab Chiller Bench",
-            "Building a ₹2,000 milk chiller alarm logger with zero cloud lock-in.", b4.getId(), 3, "SYN-COOL09");
+            "Building a ₹2,000 milk chiller alarm logger with zero cloud lock-in.",
+            b4.getId(), 3, interactiveDevMode ? "SYN-COOL09" : null);
+        team3.setShowcase(true);
         teamRepository.save(team3);
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team3.getId(), b4.getId(), "TEAM_LEAD", "ESP32 Firmware & Sensor Probe"));
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team3.getId(), b5.getId(), "CONTRIBUTOR", "Co-op Hallway Setup Guide"));
 
         Workspace ws3 = new Workspace(UUID.randomUUID(), ch9.getId(), team3.getId(), "Punjab Chiller Bench Workspace");
+        ws3.setShowcase(true);
         workspaceRepository.save(ws3);
         Milestone ws3m1 = new Milestone(UUID.randomUUID(), ws3.getId(), "Dual-Probe Breadboard & Hysteresis Alarm",
             "Prevent false buzzer alarms during normal 20-minute defrost cycles.", now.plus(Duration.ofDays(12)), 0, b4.getId());
@@ -725,6 +735,7 @@ public class PlatformCatalogSeedSupport {
         UUID id = UUID.randomUUID();
         Organization org = new Organization(id, def.name(), slug, def.description(), def.orgType(), def.website(), null, "PUBLIC", owner.getId());
         org.setVerificationStatus(def.verificationStatus());
+        org.setShowcase(true);
         organizationRepository.save(org);
         orgMemberRepository.save(new OrganizationMember(UUID.randomUUID(), id, owner.getId(), "OWNER"));
         return org;
@@ -765,6 +776,7 @@ public class PlatformCatalogSeedSupport {
             ch.setClosedAt(due);
         }
         ch.incrementPopularity(def.popularity());
+        ch.setShowcase(true);
         challengeRepository.save(ch);
 
         def.tags().forEach(t -> tagRepository.save(new ChallengeTag(id, t)));
@@ -799,16 +811,18 @@ public class PlatformCatalogSeedSupport {
     ) {
         Team team = new Team(
             UUID.randomUUID(), ch.getId(), solDef.teamName(),
-            "Completed verified delivery for " + ch.getTitle(),
+            "Completed showcase delivery for " + ch.getTitle(),
             lead.getId(), ch.getMaxTeamSize(),
-            "SYN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase()
+            null
         );
+        team.setShowcase(true);
         teamRepository.save(team);
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team.getId(), lead.getId(), "TEAM_LEAD", "Architecture & Implementation"));
         teamMemberRepository.save(new TeamMember(UUID.randomUUID(), team.getId(), contributor.getId(), "CONTRIBUTOR", "Field Testing & Verification"));
 
         Workspace ws = new Workspace(UUID.randomUUID(), ch.getId(), team.getId(), solDef.teamName() + " Workspace");
         ws.setStatus("COMPLETED");
+        ws.setShowcase(true);
         workspaceRepository.save(ws);
 
         Milestone ms1 = new Milestone(UUID.randomUUID(), ws.getId(), "Field Pilot & Rubric Verification",
@@ -852,8 +866,12 @@ public class PlatformCatalogSeedSupport {
         Solution sol = new Solution(
             UUID.randomUUID(), solSlug, ch.getId(), team.getId(), ws.getId(), sub.getId(),
             solDef.title(), solDef.outcomeSummary(), solDef.validationNotes(), solDef.lessonsLearned(), solDef.futureWork(),
-            solDef.demoUrl(), "PUBLIC", solDef.verificationStatus(), false, lead.getId()
+            solDef.demoUrl(), "PUBLIC", solDef.verificationStatus(), true, lead.getId()
         );
+        sol.setShowcase(true);
+        if (publishedAt != null) {
+            sol.setPublishedAt(publishedAt);
+        }
         sol.confirmByPublisher(publisher.getId(), solDef.verificationStatus());
         solutionRepository.save(sol);
 
@@ -872,11 +890,13 @@ public class PlatformCatalogSeedSupport {
             UUID.randomUUID(), lead.getId(), ws.getId(), ch.getId(),
             "ACCEPTED_DELIVERABLE", solDef.title(), "Architecture and deliverable package lead", solDef.demoUrl(), "PUBLISHER_CONFIRMED"
         );
+        cr1.setShowcase(true);
         cr1.verify("PUBLISHER_CONFIRMED", publisher.getId());
         ContributionRecord cr2 = new ContributionRecord(
             UUID.randomUUID(), contributor.getId(), ws.getId(), ch.getId(),
             "ACCEPTED_DELIVERABLE", solDef.title(), "Field measurements and test evidence verification", solDef.demoUrl(), "PUBLISHER_CONFIRMED"
         );
+        cr2.setShowcase(true);
         cr2.verify("PUBLISHER_CONFIRMED", publisher.getId());
         contributionRepository.saveAll(List.of(cr1, cr2));
     }

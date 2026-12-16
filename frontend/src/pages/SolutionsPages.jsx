@@ -13,26 +13,29 @@ import {
   CardHeader,
   CardTitle,
   Pagination,
+  ShowcaseBadge,
+  ShowcaseNotice,
   VerificationBadge,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
+import { ConfirmDialog } from '@/components/ui/overlay';
 import {
   CardGridSkeleton,
   EmptyState,
   ErrorState,
-  InlineAlert,
   PageSkeleton,
   useToast,
 } from '@/components/feedback/Feedback';
-import { cn } from '@/lib/utils';
+import { cn, safeExternalHref } from '@/lib/utils';
 import { formatDate, formatMetricValue, humanizeToken } from '@/lib/formatters';
 import { usePageMeta } from '@/lib/seo';
 
 const VERIFICATION_FILTER_OPTIONS = [
-  { key: '', label: 'ALL PROVENANCE' },
-  { key: 'PLATFORM_VERIFIED', label: 'PLATFORM VERIFIED' },
-  { key: 'PUBLISHER_CONFIRMED', label: 'PUBLISHER CONFIRMED' },
-  { key: 'EVIDENCE_ATTACHED', label: 'EVIDENCE ATTACHED' },
+  { key: '', label: 'All provenance' },
+  { key: 'PLATFORM_VERIFIED', label: 'Platform Verified' },
+  { key: 'PUBLISHER_CONFIRMED', label: 'Publisher Confirmed' },
+  { key: 'EVIDENCE_ATTACHED', label: 'Evidence Attached' },
+  { key: 'SELF_REPORTED', label: 'Self Reported' },
 ];
 
 export function SolutionsPage() {
@@ -121,20 +124,36 @@ export function SolutionsPage() {
 
       {/* Provenance Legend */}
       <div className="flex flex-wrap items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-xs text-[var(--text-secondary)]">
-        <span className="font-semibold text-[var(--text-primary)]">Verification badges:</span>
+        <span className="font-semibold text-[var(--text-primary)]">Verification tiers:</span>
         <div className="flex items-center gap-1.5">
           <VerificationBadge status="PLATFORM_VERIFIED" />
-          <span>Tested &amp; checked on site</span>
+          <span>Admin &amp; evidence verified</span>
         </div>
         <div className="flex items-center gap-1.5">
           <VerificationBadge status="PUBLISHER_CONFIRMED" />
-          <span>Confirmed by project owner</span>
+          <span>Confirmed by challenge publisher</span>
         </div>
         <div className="flex items-center gap-1.5">
           <VerificationBadge status="EVIDENCE_ATTACHED" />
           <span>Supporting proof attached</span>
         </div>
+        <div className="flex items-center gap-1.5">
+          <VerificationBadge status="SELF_REPORTED" />
+          <span>Team-reported outcome</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <ShowcaseBadge kind="solution" />
+          <span>Seeded demonstration example</span>
+        </div>
       </div>
+
+      {items.some((s) => s.sampleDemo) ? (
+        <ShowcaseNotice
+          compact
+          title="Illustrative showcase solutions included below"
+          description="Entries tagged Illustrative Solution are seeded examples demonstrating verification labels and evidence provenance — not independently audited real-world deployments."
+        />
+      ) : null}
 
       {/* Filters */}
       <Card className="p-4 space-y-3">
@@ -175,6 +194,7 @@ export function SolutionsPage() {
               <button
                 key={opt.key || 'ALL'}
                 type="button"
+                aria-pressed={status === opt.key}
                 onClick={() => updateParam('verificationStatus', opt.key)}
                 className={cn(
                   'rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer',
@@ -222,13 +242,16 @@ export function SolutionsPage() {
               <Card
                 key={sol.id}
                 variant="interactive"
-                className="flex flex-col justify-between p-6"
+                className="flex min-w-0 flex-col justify-between p-5 sm:p-6"
               >
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <VerificationBadge status={sol.verificationStatus} />
-                      {sol.sampleDemo ? <Badge variant="outline">Sample Demo</Badge> : null}
+                      <VerificationBadge
+                        status={sol.verificationStatus}
+                        showcase={Boolean(sol.sampleDemo)}
+                      />
+                      {sol.sampleDemo ? <ShowcaseBadge kind="solution" /> : null}
                     </div>
                     <span className="text-xs text-[var(--text-muted)]">
                       {sol.publishedAt ? formatDate(sol.publishedAt) : ''}
@@ -274,13 +297,13 @@ export function SolutionsPage() {
                       {sol.impactMetrics.slice(0, 4).map((m) => (
                         <div
                           key={m.id}
-                          className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-2.5 text-xs"
+                          className="min-w-0 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-2.5 text-xs"
                         >
-                          <div className="flex items-baseline justify-between gap-2">
+                          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                             <span className="min-w-0 truncate text-[var(--text-secondary)]">
                               {m.metricName}
                             </span>
-                            <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-[var(--text-primary)] tnum">
+                            <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tnum">
                               {formatMetricValue(m.metricValue, m.unit)}
                             </span>
                           </div>
@@ -325,6 +348,7 @@ export function SolutionDetailPage() {
   const { idOrSlug } = useParams();
   const { notify } = useToast();
   const queryClient = useQueryClient();
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const solQuery = useQuery({
     queryKey: ['solution', idOrSlug],
@@ -343,6 +367,7 @@ export function SolutionDetailPage() {
         confirmedMetricIds: (solQuery.data.impactMetrics || []).map((m) => m.id),
       }),
     onSuccess: () => {
+      setConfirmOpen(false);
       notify({
         title: 'Solution verified by publisher',
         description: 'Verification status updated to Publisher Confirmed.',
@@ -403,17 +428,16 @@ export function SolutionDetailPage() {
       </nav>
 
       {sol.sampleDemo ? (
-        <InlineAlert
-          tone="info"
-          title="Sample Demonstration Case Study"
-          description="This entry is explicitly marked as a seeded reference demonstration illustrating SYNERGIA verification labels and evidence provenance."
+        <ShowcaseNotice
+          title="Illustrative Showcase Case Study"
+          description="This entry is explicitly marked as seeded demonstration data illustrating SYNERGIA verification provenance and rubric outcomes — not an independently verified real-world deployment."
         />
       ) : null}
 
       <header className="space-y-4 border-b border-[var(--border-hairline)] pb-6">
         <div className="flex flex-wrap items-center gap-2">
-          <VerificationBadge status={sol.verificationStatus} />
-          {sol.sampleDemo ? <Badge variant="outline">Sample Demo</Badge> : null}
+          <VerificationBadge status={sol.verificationStatus} showcase={Boolean(sol.sampleDemo)} />
+          {sol.sampleDemo ? <ShowcaseBadge kind="solution" /> : null}
           {sol.evaluationOutcome ? (
             <Badge variant={statusToBadgeVariant(sol.evaluationOutcome)}>
               Rubric Outcome: {humanizeToken(sol.evaluationOutcome)}
@@ -457,20 +481,22 @@ export function SolutionDetailPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {sol.demoUrl ? (
+            {safeExternalHref(sol.demoUrl) ? (
               <Button asChild variant="outline" size="sm">
-                <a href={sol.demoUrl} target="_blank" rel="noopener noreferrer">
+                <a href={safeExternalHref(sol.demoUrl)} target="_blank" rel="noopener noreferrer">
                   <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Open Demo / Evidence</span>
                 </a>
               </Button>
             ) : null}
-            {sol.canPublisherConfirm && sol.verificationStatus !== 'PUBLISHER_CONFIRMED' ? (
+            {sol.canPublisherConfirm &&
+            !sol.sampleDemo &&
+            sol.verificationStatus !== 'PUBLISHER_CONFIRMED' ? (
               <Button
                 type="button"
                 size="sm"
                 loading={confirmMutation.isPending}
-                onClick={() => confirmMutation.mutate()}
+                onClick={() => setConfirmOpen(true)}
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Confirm Outcome as Publisher
@@ -547,7 +573,11 @@ export function SolutionDetailPage() {
                       <h3 className="text-sm font-semibold text-[var(--text-primary)]">
                         {m.metricName}
                       </h3>
-                      <VerificationBadge status={m.verificationStatus} showIcon={false} />
+                      <VerificationBadge
+                        status={m.verificationStatus}
+                        showcase={Boolean(sol.sampleDemo)}
+                        showIcon={false}
+                      />
                     </div>
                     <p className="font-mono text-xl font-semibold text-[var(--accent)] tnum">
                       {String(m.metricValue ?? '').replace(/\+-/g, '±')}
@@ -567,9 +597,9 @@ export function SolutionDetailPage() {
                     <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                       Method: {m.measurementMethod}
                     </p>
-                    {m.evidenceUrl ? (
+                    {safeExternalHref(m.evidenceUrl) ? (
                       <a
-                        href={m.evidenceUrl}
+                        href={safeExternalHref(m.evidenceUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
@@ -657,6 +687,17 @@ export function SolutionDetailPage() {
           ) : null}
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Confirm solution outcome as publisher?"
+        description="This permanently updates the public verification badge to Publisher Confirmed and confirms all attached impact metrics."
+        confirmLabel="Confirm Outcome"
+        variant="primary"
+        loading={confirmMutation.isPending}
+        onConfirm={() => confirmMutation.mutate()}
+      />
     </div>
   );
 }

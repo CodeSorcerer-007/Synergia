@@ -167,6 +167,7 @@ public final class ChallengeDtos {
         String organizationName,
         String organizationSlug,
         String verificationStatus,
+        boolean showcase,
         UUID creatorUserId,
         String creatorDisplayName
     ) {}
@@ -190,6 +191,7 @@ public final class ChallengeDtos {
         Instant dueAt,
         Instant publishedAt,
         int popularityScore,
+        boolean showcase,
         PublisherSummary publisher,
         List<String> tags,
         List<RequiredSkillDto> requiredSkills
@@ -228,6 +230,7 @@ public final class ChallengeDtos {
         Instant publishedAt,
         Instant closedAt,
         int popularityScore,
+        boolean showcase,
         long version,
         PublisherSummary publisher,
         List<String> tags,

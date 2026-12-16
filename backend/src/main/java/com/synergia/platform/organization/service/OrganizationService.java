@@ -111,7 +111,7 @@ public class OrganizationService {
             .orElseThrow(() -> new ResourceNotFoundException("Organization not found."));
         String myRole = resolveViewerRole(org.getId(), viewer);
         enforceOrgVisibility(org, myRole, viewer);
-        long count = memberRepository.findByOrganizationIdAndStatusOrderByJoinedAtAsc(org.getId(), "ACTIVE").size();
+        long count = memberRepository.countByOrganizationIdAndStatus(org.getId(), "ACTIVE");
         return toSummary(org, myRole, count);
     }
 
@@ -135,7 +135,8 @@ public class OrganizationService {
                     org.getSlug(),
                     org.getOrgType(),
                     m.getRole(),
-                    org.getVerificationStatus()
+                    org.getVerificationStatus(),
+                    org.isShowcase()
                 );
             })
             .toList();
@@ -167,7 +168,7 @@ public class OrganizationService {
         }
         organizationRepository.save(org);
         auditService.record("ORGANIZATION_UPDATED", "ORGANIZATION", orgId, Map.of("slug", org.getSlug()));
-        long count = memberRepository.findByOrganizationIdAndStatusOrderByJoinedAtAsc(orgId, "ACTIVE").size();
+        long count = memberRepository.countByOrganizationIdAndStatus(orgId, "ACTIVE");
         return toSummary(org, actor.getRole(), count);
     }
 
@@ -250,7 +251,7 @@ public class OrganizationService {
                 "Organization invitation: " + org.getName(),
                 inviterName + " invited you to join " + org.getName() + " as " + req.role() + ".",
                 "/workspaces?tab=invitations",
-                Map.of("organizationId", orgId.toString(), "invitationId", invitation.getId().toString(), "acceptToken", rawToken)
+                Map.of("organizationId", orgId.toString(), "invitationId", invitation.getId().toString())
             );
         }
 
@@ -540,6 +541,7 @@ public class OrganizationService {
             org.getStatus(),
             myRole,
             memberCount,
+            org.isShowcase(),
             org.getCreatedAt()
         );
     }

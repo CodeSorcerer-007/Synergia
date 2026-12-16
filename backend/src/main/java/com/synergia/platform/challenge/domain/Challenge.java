@@ -115,6 +115,9 @@ public class Challenge {
     @Column(name = "popularity_score", nullable = false)
     private int popularityScore;
 
+    @Column(name = "is_showcase", nullable = false)
+    private boolean showcase;
+
     @Version
     private long version;
 
@@ -205,6 +208,8 @@ public class Challenge {
     public void setClosedAt(Instant closedAt) { this.closedAt = closedAt; this.updatedAt = Instant.now(); }
     public int getPopularityScore() { return popularityScore; }
     public void incrementPopularity(int delta) { this.popularityScore += delta; }
+    public boolean isShowcase() { return showcase; }
+    public void setShowcase(boolean showcase) { this.showcase = showcase; }
     public long getVersion() { return version; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

@@ -56,6 +56,9 @@ public class Solution {
     @Column(name = "is_sample_demo", nullable = false)
     private boolean sampleDemo;
 
+    @Column(name = "is_showcase", nullable = false)
+    private boolean showcase;
+
     @Column(name = "published_by", nullable = false)
     private UUID publishedBy;
 
@@ -133,6 +136,8 @@ public class Solution {
     public String getVerificationStatus() { return verificationStatus; }
     public void setVerificationStatus(String verificationStatus) { this.verificationStatus = verificationStatus; this.updatedAt = Instant.now(); }
     public boolean isSampleDemo() { return sampleDemo; }
+    public boolean isShowcase() { return showcase; }
+    public void setShowcase(boolean showcase) { this.showcase = showcase; }
     public UUID getPublishedBy() { return publishedBy; }
     public UUID getConfirmedBy() { return confirmedBy; }
     public void confirmByPublisher(UUID publisherId, String status) {
@@ -143,5 +148,6 @@ public class Solution {
     }
     public Instant getConfirmedAt() { return confirmedAt; }
     public Instant getPublishedAt() { return publishedAt; }
+    public void setPublishedAt(Instant publishedAt) { this.publishedAt = publishedAt; }
     public Instant getCreatedAt() { return createdAt; }
 }

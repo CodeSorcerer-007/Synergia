@@ -1,8 +1,8 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Award, FileCheck2, Lock, Scale, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge, Card, SectionHeader, VerificationBadge } from '@/components/ui/primitives';
-import { CardGridSkeleton, ErrorState } from '@/components/feedback/Feedback';
+import { Card, SectionHeader, ShowcaseBadge, VerificationBadge } from '@/components/ui/primitives';
+import { CardGridSkeleton, EmptyState, ErrorState } from '@/components/feedback/Feedback';
 import { formatMetricValue } from '@/lib/formatters';
 
 export function SolutionsAndTrustSections({ solutionsQuery, isAuthenticated }) {
@@ -29,18 +29,31 @@ export function SolutionsAndTrustSections({ solutionsQuery, isAuthenticated }) {
               message="Could not load published solutions right now."
               onRetry={() => solutionsQuery.refetch()}
             />
+          ) : solutions.length === 0 ? (
+            <EmptyState
+              title="No published solutions yet"
+              description="Once teams complete workspaces and pass rubric evaluation, their documented outcomes appear here."
+              action={
+                <Button asChild variant="outline" size="sm">
+                  <Link to="/challenges">Explore open challenges</Link>
+                </Button>
+              }
+            />
           ) : (
             <div className="grid gap-4 md:grid-cols-3">
               {solutions.map((sol) => (
                 <Card
                   key={sol.id}
                   variant="interactive"
-                  className="flex flex-col justify-between p-5"
+                  className="flex min-w-0 flex-col justify-between p-5"
                 >
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <VerificationBadge status={sol.verificationStatus} />
-                      {sol.sampleDemo ? <Badge variant="outline">Sample Demo</Badge> : null}
+                      <VerificationBadge
+                        status={sol.verificationStatus}
+                        showcase={Boolean(sol.sampleDemo)}
+                      />
+                      {sol.sampleDemo ? <ShowcaseBadge kind="solution" /> : null}
                     </div>
                     <h3 className="text-base font-semibold leading-snug text-[var(--text-primary)]">
                       <Link to={`/solutions/${sol.slug}`} className="hover:text-[var(--accent)]">
@@ -55,13 +68,16 @@ export function SolutionsAndTrustSections({ solutionsQuery, isAuthenticated }) {
                       {sol.outcomeSummary}
                     </p>
                     {sol.impactMetrics?.length ? (
-                      <div className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-2.5 text-xs space-y-1">
+                      <div className="min-w-0 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-2.5 text-xs space-y-1">
                         {sol.impactMetrics.slice(0, 2).map((m) => (
-                          <div key={m.id} className="flex items-center justify-between gap-2">
+                          <div
+                            key={m.id}
+                            className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5"
+                          >
                             <span className="min-w-0 truncate text-[var(--text-secondary)]">
                               {m.metricName}
                             </span>
-                            <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-[var(--text-primary)] tnum">
+                            <span className="shrink-0 font-mono font-semibold text-[var(--text-primary)] tnum">
                               {formatMetricValue(m.metricValue, m.unit)}
                             </span>
                           </div>

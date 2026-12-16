@@ -44,7 +44,7 @@ public class SolutionController {
     @PostMapping("/solutions/{solutionId}/confirm")
     public SolutionDetailResponse confirmSolution(
         @PathVariable UUID solutionId,
-        @RequestBody(required = false) ConfirmSolutionRequest req
+        @Valid @RequestBody(required = false) ConfirmSolutionRequest req
     ) {
         return solutionService.confirmSolution(solutionId, SynergiaUserPrincipal.currentRequired(), req);
     }
@@ -80,7 +80,7 @@ public class SolutionController {
 
     @GetMapping("/users/{username}/contributions")
     public List<ContributionResponse> listUserContributions(@PathVariable String username) {
-        return solutionService.listContributionsForUsername(username);
+        return solutionService.listContributionsForUsername(username, SynergiaUserPrincipal.currentOptional());
     }
 
     @PostMapping("/contributions/{contributionId}/dispute")

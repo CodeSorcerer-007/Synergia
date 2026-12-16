@@ -6,7 +6,7 @@ import { api } from '@/lib/api/client';
 import { ChallengeCard } from '@/components/challenges/ChallengeCard';
 import { Button } from '@/components/ui/button';
 import { Input, SelectNative } from '@/components/ui/input';
-import { Badge, Card, Pagination } from '@/components/ui/primitives';
+import { Badge, Card, Pagination, ShowcaseNotice } from '@/components/ui/primitives';
 import { CardGridSkeleton, EmptyState, ErrorState } from '@/components/feedback/Feedback';
 import { cn } from '@/lib/utils';
 import { humanizeToken } from '@/lib/formatters';
@@ -251,6 +251,7 @@ export function ChallengesPage() {
               <button
                 key={st.id}
                 type="button"
+                aria-pressed={status === st.id}
                 onClick={() => updateParam('status', st.id)}
                 className={cn(
                   'rounded-[var(--radius-sm)] border px-2.5 py-1 font-medium transition-colors cursor-pointer',
@@ -279,6 +280,7 @@ export function ChallengesPage() {
 
             <button
               type="button"
+              aria-pressed={hasReward === 'true'}
               onClick={() => updateParam('hasReward', hasReward === 'true' ? '' : 'true')}
               className={cn(
                 'rounded-[var(--radius-sm)] border px-2.5 py-1 font-medium transition-colors cursor-pointer',
@@ -305,6 +307,7 @@ export function ChallengesPage() {
               <button
                 key={chip.key}
                 type="button"
+                aria-label={`Remove ${chip.label} filter`}
                 onClick={() => {
                   if (chip.key === 'q') setSearchText('');
                   updateParam(chip.key, '');
@@ -318,6 +321,8 @@ export function ChallengesPage() {
           </div>
         ) : null}
       </Card>
+
+      {items.some((ch) => ch.showcase) ? <ShowcaseNotice compact /> : null}
 
       {challengesQuery.isLoading ? (
         <CardGridSkeleton count={6} />

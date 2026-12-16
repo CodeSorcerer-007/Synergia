@@ -59,7 +59,7 @@ public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
                    @@ plainto_tsquery('english', :q)
                    OR c.title ILIKE CONCAT('%', :q, '%')
                    OR c.summary ILIKE CONCAT('%', :q, '%')
-                   OR coalesce(o.name, '') ILIKE CONCAT('%', :q, '%')
+                   OR o.name ILIKE CONCAT('%', :q, '%')
                    OR EXISTS (
                        SELECT 1 FROM challenge_tags ct
                        WHERE ct.challenge_id = c.id AND ct.tag ILIKE CONCAT('%', :q, '%')
@@ -93,7 +93,7 @@ public interface ChallengeRepository extends JpaRepository<Challenge, UUID> {
                    @@ plainto_tsquery('english', :q)
                    OR c.title ILIKE CONCAT('%', :q, '%')
                    OR c.summary ILIKE CONCAT('%', :q, '%')
-                   OR coalesce(o.name, '') ILIKE CONCAT('%', :q, '%')
+                   OR o.name ILIKE CONCAT('%', :q, '%')
                    OR EXISTS (
                        SELECT 1 FROM challenge_tags ct
                        WHERE ct.challenge_id = c.id AND ct.tag ILIKE CONCAT('%', :q, '%')

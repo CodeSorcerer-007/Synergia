@@ -10,7 +10,7 @@ import {
   Trash2,
   Upload,
 } from 'lucide-react';
-import { api, getAccessToken } from '@/lib/api/client';
+import { api, getAccessToken, refreshSessionToken } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import { FormField, Input, SelectNative, Textarea } from '@/components/ui/input';
 import {
@@ -23,8 +23,9 @@ import {
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
 import { ConfirmDialog } from '@/components/ui/overlay';
-import { EmptyState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
 import { formatDateTime, humanizeToken } from '@/lib/formatters';
+import { safeExternalHref } from '@/lib/utils';
 
 export function DiscussionTab({ workspace }) {
   const { notify } = useToast();
@@ -49,6 +50,15 @@ export function DiscussionTab({ workspace }) {
   });
 
   if (discussionsQuery.isLoading) return <PageSkeleton rows={2} />;
+  if (discussionsQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load workspace discussion"
+        message={discussionsQuery.error?.message}
+        onRetry={() => discussionsQuery.refetch()}
+      />
+    );
+  }
   const messages = discussionsQuery.data || [];
 
   return (
@@ -144,6 +154,15 @@ export function ResearchTab({ workspace }) {
   });
 
   if (researchQuery.isLoading) return <PageSkeleton rows={2} />;
+  if (researchQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load research notes"
+        message={researchQuery.error?.message}
+        onRetry={() => researchQuery.refetch()}
+      />
+    );
+  }
   const items = researchQuery.data || [];
 
   return (
@@ -246,9 +265,9 @@ export function ResearchTab({ workspace }) {
                   {item.summary}
                 </p>
               ) : null}
-              {item.url ? (
+              {safeExternalHref(item.url) ? (
                 <a
-                  href={item.url}
+                  href={safeExternalHref(item.url)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium text-[var(--accent)] hover:underline"
@@ -297,6 +316,15 @@ export function DecisionsTab({ workspace }) {
   });
 
   if (decisionsQuery.isLoading) return <PageSkeleton rows={2} />;
+  if (decisionsQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load team decisions"
+        message={decisionsQuery.error?.message}
+        onRetry={() => decisionsQuery.refetch()}
+      />
+    );
+  }
   const items = decisionsQuery.data || [];
 
   return (
@@ -476,11 +504,20 @@ export function FilesTab({ workspace }) {
   const handleAuthenticatedDownload = async (attachment) => {
     try {
       const base = (import.meta.env.VITE_API_BASE_URL || '/api/v1').replace(/\/$/, '');
-      const token = getAccessToken();
-      const response = await fetch(`${base}/attachments/${attachment.id}/download`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
-        credentials: 'include',
-      });
+      const doFetch = () => {
+        const token = getAccessToken();
+        return fetch(`${base}/attachments/${attachment.id}/download`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          credentials: 'include',
+        });
+      };
+      let response = await doFetch();
+      if (response.status === 401) {
+        const refreshed = await refreshSessionToken();
+        if (refreshed?.accessToken) {
+          response = await doFetch();
+        }
+      }
       if (!response.ok) {
         throw new Error(`Download failed (${response.status})`);
       }
@@ -497,6 +534,15 @@ export function FilesTab({ workspace }) {
   };
 
   if (filesQuery.isLoading) return <PageSkeleton rows={2} />;
+  if (filesQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load workspace files"
+        message={filesQuery.error?.message}
+        onRetry={() => filesQuery.refetch()}
+      />
+    );
+  }
   const files = filesQuery.data || [];
 
   return (
@@ -559,7 +605,7 @@ export function FilesTab({ workspace }) {
                   </p>
                   <p className="font-mono text-[11px] text-[var(--text-muted)] tnum">
                     {att.mimeType} · {Math.max(1, Math.round((att.sizeBytes || 0) / 1024))} KB ·{' '}
-                    {att.storageProvider} · {formatDateTime(att.createdAt)}
+                    {formatDateTime(att.createdAt)}
                   </p>
                 </div>
 

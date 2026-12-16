@@ -21,6 +21,7 @@ export function AdminPage() {
   const queryClient = useQueryClient();
   const isPlatformAdmin = user?.platformRole === 'PLATFORM_ADMIN';
 
+  const [activeTab, setActiveTab] = useState('challenges');
   const [reportFilter, setReportFilter] = useState('');
   const [auditActionFilter, setAuditActionFilter] = useState('');
   const [userSearch, setUserSearch] = useState('');
@@ -40,12 +41,14 @@ export function AdminPage() {
   const pendingQuery = useQuery({
     queryKey: ['admin', 'pending-challenges'],
     queryFn: () => api.get('/admin/challenges/pending?size=25'),
+    enabled: activeTab === 'challenges',
   });
 
   const reportsQuery = useQuery({
     queryKey: ['admin', 'reports', reportFilter],
     queryFn: () =>
       api.get(`/admin/moderation/reports?size=25${reportFilter ? `&status=${reportFilter}` : ''}`),
+    enabled: activeTab === 'reports',
   });
 
   const auditQuery = useQuery({
@@ -56,18 +59,19 @@ export function AdminPage() {
           auditActionFilter.trim() ? `&action=${encodeURIComponent(auditActionFilter.trim())}` : ''
         }`
       ),
+    enabled: isPlatformAdmin && activeTab === 'audit',
   });
 
   const usersQuery = useQuery({
     queryKey: ['admin', 'users'],
     queryFn: () => api.get('/admin/users?size=50'),
-    enabled: isPlatformAdmin,
+    enabled: isPlatformAdmin && activeTab === 'users',
   });
 
   const orgsQuery = useQuery({
     queryKey: ['admin', 'organizations'],
     queryFn: () => api.get('/admin/organizations?size=50'),
-    enabled: isPlatformAdmin,
+    enabled: isPlatformAdmin && activeTab === 'orgs',
   });
 
   const refreshAll = () => {
@@ -136,6 +140,7 @@ export function AdminPage() {
         <ErrorState
           title="Moderation console access denied or unavailable"
           message={overviewQuery.error?.message}
+          onRetry={() => overviewQuery.refetch()}
         />
       </div>
     );
@@ -193,13 +198,16 @@ export function AdminPage() {
         </div>
       ) : null}
 
-      <Tabs defaultValue="challenges">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList>
           <TabsTrigger value="challenges">
-            Pending Review Challenges ({pendingChallenges.length})
+            Pending Review Challenges ({ov?.pendingReviewChallenges ?? pendingChallenges.length})
           </TabsTrigger>
-          <TabsTrigger value="reports">Moderation Reports ({reports.length})</TabsTrigger>
-          <TabsTrigger value="audit">Audit Logs</TabsTrigger>
+          <TabsTrigger value="reports">
+            Moderation Reports (
+            {ov ? (ov.openReports ?? 0) + (ov.escalatedReports ?? 0) : reports.length})
+          </TabsTrigger>
+          {isPlatformAdmin ? <TabsTrigger value="audit">Audit Logs</TabsTrigger> : null}
           {isPlatformAdmin ? (
             <TabsTrigger value="orgs">Organizations Verification</TabsTrigger>
           ) : null}
@@ -207,91 +215,147 @@ export function AdminPage() {
         </TabsList>
 
         <TabsContent value="challenges">
-          <PendingChallengesTab
-            pendingChallenges={pendingChallenges}
-            isSubmitting={challengeDecisionMutation.isPending}
-            onApprove={(challengeId) =>
-              challengeDecisionMutation.mutate({
-                challengeId,
-                decision: 'APPROVE',
-                note: 'Approved by moderator.',
-              })
-            }
-            onRequestReject={(ch) => {
-              setRejectReason('');
-              setConfirmDecision({
-                kind: 'challenge-reject',
-                challengeId: ch.id,
-                title: `Reject "${ch.title}"?`,
-                desc: 'The organization will receive a formal rejection notification and the challenge will remain hidden.',
-              });
-            }}
-          />
+          {pendingQuery.isLoading ? (
+            <PageSkeleton rows={3} />
+          ) : pendingQuery.isError ? (
+            <ErrorState
+              title="Could not load pending challenges"
+              message={pendingQuery.error?.message}
+              onRetry={() => pendingQuery.refetch()}
+            />
+          ) : (
+            <PendingChallengesTab
+              pendingChallenges={pendingChallenges}
+              isSubmitting={challengeDecisionMutation.isPending}
+              onApprove={(challengeId) =>
+                challengeDecisionMutation.mutate({
+                  challengeId,
+                  decision: 'APPROVE',
+                  note: 'Approved by moderator.',
+                })
+              }
+              onRequestReject={(ch) => {
+                setRejectReason('');
+                setConfirmDecision({
+                  kind: 'challenge-reject',
+                  challengeId: ch.id,
+                  title: `Reject "${ch.title}"?`,
+                  desc: 'The organization will receive a formal rejection notification and the challenge will remain hidden.',
+                });
+              }}
+            />
+          )}
         </TabsContent>
 
         <TabsContent value="reports">
-          <ModerationReportsTab
-            reports={reports}
-            reportFilter={reportFilter}
-            onFilterChange={setReportFilter}
-            onOpenResolve={(rep) => {
-              setResolveTarget(rep);
-              setResolveAction('REQUEST_CHANGES');
-              setResolveNotes(rep.resolutionNotes || '');
-            }}
-          />
-        </TabsContent>
-
-        <TabsContent value="audit">
-          <AuditLogsTab
-            auditLogs={auditLogs}
-            auditActionFilter={auditActionFilter}
-            onFilterChange={setAuditActionFilter}
-          />
+          {reportsQuery.isLoading ? (
+            <PageSkeleton rows={3} />
+          ) : reportsQuery.isError ? (
+            <ErrorState
+              title="Could not load moderation reports"
+              message={reportsQuery.error?.message}
+              onRetry={() => reportsQuery.refetch()}
+            />
+          ) : (
+            <ModerationReportsTab
+              reports={reports}
+              reportFilter={reportFilter}
+              onFilterChange={setReportFilter}
+              onOpenResolve={(rep) => {
+                setResolveTarget(rep);
+                setResolveAction('REQUEST_CHANGES');
+                setResolveNotes(rep.resolutionNotes || '');
+              }}
+            />
+          )}
         </TabsContent>
 
         {isPlatformAdmin ? (
+          <TabsContent value="audit">
+            {auditQuery.isLoading ? (
+              <PageSkeleton rows={3} />
+            ) : auditQuery.isError ? (
+              <ErrorState
+                title="Could not load audit logs"
+                message={auditQuery.error?.message}
+                onRetry={() => auditQuery.refetch()}
+              />
+            ) : (
+              <AuditLogsTab
+                auditLogs={auditLogs}
+                auditActionFilter={auditActionFilter}
+                onFilterChange={setAuditActionFilter}
+              />
+            )}
+          </TabsContent>
+        ) : null}
+
+        {isPlatformAdmin ? (
           <TabsContent value="orgs">
-            <OrganizationsVerificationTab
-              orgs={orgs}
-              onUpdateVerification={(orgId, verificationStatus) =>
-                verifyOrgMutation.mutate({ orgId, verificationStatus })
-              }
-            />
+            {orgsQuery.isLoading ? (
+              <PageSkeleton rows={3} />
+            ) : orgsQuery.isError ? (
+              <ErrorState
+                title="Could not load organizations"
+                message={orgsQuery.error?.message}
+                onRetry={() => orgsQuery.refetch()}
+              />
+            ) : (
+              <OrganizationsVerificationTab
+                orgs={orgs}
+                onUpdateVerification={(orgId, verificationStatus) =>
+                  verifyOrgMutation.mutate({ orgId, verificationStatus })
+                }
+              />
+            )}
           </TabsContent>
         ) : null}
 
         {isPlatformAdmin ? (
           <TabsContent value="users">
-            <UsersGovernanceTab
-              currentUserId={user?.userId}
-              users={filteredUsers}
-              userSearch={userSearch}
-              onSearchChange={setUserSearch}
-              onRoleChange={(u, platformRole) =>
-                updateUserMutation.mutate({
-                  userId: u.userId,
-                  payload: { platformRole, status: u.status },
-                })
-              }
-              onStatusChange={(u, nextStatus) => {
-                if (nextStatus === 'RESTRICTED' || nextStatus === 'DEACTIVATED') {
+            {usersQuery.isLoading ? (
+              <PageSkeleton rows={3} />
+            ) : usersQuery.isError ? (
+              <ErrorState
+                title="Could not load users"
+                message={usersQuery.error?.message}
+                onRetry={() => usersQuery.refetch()}
+              />
+            ) : (
+              <UsersGovernanceTab
+                currentUserId={user?.userId}
+                users={filteredUsers}
+                userSearch={userSearch}
+                onSearchChange={setUserSearch}
+                onRoleChange={(u, platformRole) =>
                   setConfirmDecision({
-                    kind: 'user-status',
+                    kind: 'user-role',
                     userId: u.userId,
-                    platformRole: u.platformRole,
-                    nextStatus,
-                    title: `Set @${u.username} to ${nextStatus}?`,
-                    desc: 'Restricting or deactivating revokes active access tokens, refresh sessions, and live streams immediately.',
-                  });
-                } else {
-                  updateUserMutation.mutate({
-                    userId: u.userId,
-                    payload: { platformRole: u.platformRole, status: nextStatus },
-                  });
+                    platformRole,
+                    nextStatus: u.status,
+                    title: `Change @${u.username} role to ${humanizeToken(platformRole)}?`,
+                    desc: 'Updating a platform role changes moderation and governance permissions immediately and is recorded in the audit log.',
+                  })
                 }
-              }}
-            />
+                onStatusChange={(u, nextStatus) => {
+                  if (nextStatus === 'RESTRICTED' || nextStatus === 'DEACTIVATED') {
+                    setConfirmDecision({
+                      kind: 'user-status',
+                      userId: u.userId,
+                      platformRole: u.platformRole,
+                      nextStatus,
+                      title: `Set @${u.username} to ${humanizeToken(nextStatus)}?`,
+                      desc: 'Restricting or deactivating revokes active access tokens, refresh sessions, and live streams immediately.',
+                    });
+                  } else {
+                    updateUserMutation.mutate({
+                      userId: u.userId,
+                      payload: { platformRole: u.platformRole, status: nextStatus },
+                    });
+                  }
+                }}
+              />
+            )}
           </TabsContent>
         ) : null}
       </Tabs>
@@ -330,7 +394,7 @@ export function AdminPage() {
           });
         }}
         onConfirmUserStatus={() => {
-          if (confirmDecision?.kind === 'user-status') {
+          if (confirmDecision?.kind === 'user-status' || confirmDecision?.kind === 'user-role') {
             updateUserMutation.mutate({
               userId: confirmDecision.userId,
               payload: {

@@ -137,12 +137,14 @@ public class ChallengeMapper {
             challenge.getPublishedAt(),
             challenge.getClosedAt(),
             challenge.getPopularityScore(),
+            challenge.isShowcase(),
             challenge.getVersion(),
             new PublisherSummary(
                 org != null ? org.getId() : null,
                 org != null ? org.getName() : null,
                 org != null ? org.getSlug() : null,
                 org != null ? org.getVerificationStatus() : null,
+                org != null && org.isShowcase(),
                 challenge.getCreatedBy(),
                 creator != null ? creator.getDisplayName() : "Challenge Publisher"
             ),
@@ -211,11 +213,13 @@ public class ChallengeMapper {
                 c.getDueAt(),
                 c.getPublishedAt(),
                 c.getPopularityScore(),
+                c.isShowcase(),
                 new PublisherSummary(
                     org != null ? org.getId() : null,
                     org != null ? org.getName() : null,
                     org != null ? org.getSlug() : null,
                     org != null ? org.getVerificationStatus() : null,
+                    org != null && org.isShowcase(),
                     c.getCreatedBy(),
                     creator != null ? creator.getDisplayName() : "Publisher"
                 ),

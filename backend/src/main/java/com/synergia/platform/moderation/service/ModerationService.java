@@ -209,7 +209,7 @@ public class ModerationService {
         String newStatus = "ESCALATE".equals(req.action()) ? "ESCALATED"
             : ("DISMISS".equals(req.action()) ? "DISMISSED" : "RESOLVED");
 
-        applyModerationEffect(report, req.action(), req.resolutionNotes().trim());
+        applyModerationEffect(report, req.action(), req.resolutionNotes().trim(), moderator);
         report.resolve(moderator.userId(), req.action(), newStatus, req.resolutionNotes().trim());
         reportRepository.save(report);
 
@@ -231,6 +231,9 @@ public class ModerationService {
             .orElseThrow(() -> new ResourceNotFoundException("Report not found."));
         if (!canAppealReport(report, actor)) {
             throw new ForbiddenActionException("You do not have permission to appeal this report.");
+        }
+        if ("APPEALED".equals(report.getStatus()) || "ESCALATED".equals(report.getStatus())) {
+            throw new BadRequestException("REPORT_NOT_APPEALABLE", "This report is already appealed or escalated for review.");
         }
         report.appeal(req.appealNote().trim());
         reportRepository.save(report);
@@ -282,7 +285,7 @@ public class ModerationService {
             .orElse(false);
     }
 
-    private void applyModerationEffect(Report report, String action, String notes) {
+    private void applyModerationEffect(Report report, String action, String notes, SynergiaUserPrincipal moderator) {
         switch (action) {
             case "HIDE_CONTENT" -> {
                 switch (report.getTargetType()) {
@@ -324,7 +327,7 @@ public class ModerationService {
                 }
             }
             case "RESTRICT_ACCOUNT" -> resolveResponsibleUserId(report)
-                .ifPresent(this::restrictUserAndRevokeSessions);
+                .ifPresent(uid -> restrictUserAndRevokeSessions(uid, moderator));
             default -> {
                 if (!"DISMISS".equals(action) && !"ESCALATE".equals(action)) {
                     throw new BadRequestException("Unsupported moderation action.");
@@ -361,18 +364,25 @@ public class ModerationService {
         };
     }
 
-    private void restrictUserAndRevokeSessions(UUID userId) {
+    private void restrictUserAndRevokeSessions(UUID userId, SynergiaUserPrincipal moderator) {
         userRepository.findById(userId).ifPresent(u -> {
-            if (!"PLATFORM_ADMIN".equals(u.getPlatformRole())) {
-                u.setStatus("RESTRICTED");
-                userRepository.save(u);
-                refreshSessionRepository.revokeAllActiveForUser(u.getId());
-                if (userAuthStateService != null) {
-                    userAuthStateService.revokeAllAccessTokens(u.getId());
-                }
-                if (realtimeSessionRegistry != null) {
-                    realtimeSessionRegistry.disconnectUser(u.getId(), "Account restricted by moderation.");
-                }
+            if ("PLATFORM_ADMIN".equals(u.getPlatformRole())) {
+                throw new ForbiddenActionException("Platform administrator accounts cannot be restricted via moderation reports.");
+            }
+            if ("MODERATOR".equals(u.getPlatformRole()) && !moderator.isAdmin()) {
+                throw new ForbiddenActionException("Only a platform administrator can restrict a moderator account.");
+            }
+            if (u.getId().equals(moderator.userId())) {
+                throw new ForbiddenActionException("You cannot restrict your own account.");
+            }
+            u.setStatus("RESTRICTED");
+            userRepository.save(u);
+            refreshSessionRepository.revokeAllActiveForUser(u.getId());
+            if (userAuthStateService != null) {
+                userAuthStateService.revokeAllAccessTokens(u.getId());
+            }
+            if (realtimeSessionRegistry != null) {
+                realtimeSessionRegistry.disconnectUser(u.getId(), "Account restricted by moderation.");
             }
         });
     }

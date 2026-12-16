@@ -210,6 +210,20 @@ export function RubricCriteriaCard({
                 </Button>
               ) : null}
             </div>
+            <div className="sm:col-span-12">
+              <FormField label="Scoring Guidance (optional)" htmlFor={`crit-desc-${idx}`}>
+                <Input
+                  id={`crit-desc-${idx}`}
+                  value={c.description || ''}
+                  placeholder="Describe what distinguishes a strong score on this criterion..."
+                  onChange={(e) => {
+                    const next = [...criteria];
+                    next[idx] = { ...c, description: e.target.value };
+                    onChangeCriteria(next);
+                  }}
+                />
+              </FormField>
+            </div>
           </div>
         ))}
 

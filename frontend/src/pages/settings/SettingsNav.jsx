@@ -15,6 +15,7 @@ export function SettingsNav({ active }) {
         <Link
           key={item.key}
           to={item.to}
+          aria-current={active === item.key ? 'page' : undefined}
           className={`rounded-[var(--radius-sm)] border px-3 py-1.5 text-xs font-medium transition-colors ${
             active === item.key
               ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'

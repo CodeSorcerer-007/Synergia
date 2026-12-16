@@ -17,6 +17,8 @@ import {
   CardTitle,
   KeyValueList,
   ProgressBar,
+  ShowcaseBadge,
+  ShowcaseNotice,
   VerificationBadge,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
@@ -150,7 +152,9 @@ export function ChallengeDetailPage() {
 
   const org = challenge.publisher;
   const hasOrg = Boolean(org?.organizationSlug && org?.organizationName);
-  const canApply = challenge.status === 'PUBLISHED' && !challenge.myApplicationStatus;
+  const canApply =
+    challenge.status === 'PUBLISHED' && !challenge.myApplicationStatus && !challenge.canManage;
+  const eligibleTeams = (myTeamsQuery.data || []).filter((w) => w.challengeId === challenge.id);
   const grantSummary =
     challenge.rewardAmountMinor != null
       ? `${formatMoneyMinor(challenge.rewardAmountMinor, challenge.rewardCurrency)} (off-platform)`
@@ -177,12 +181,20 @@ export function ChallengeDetailPage() {
         <span className="truncate max-w-xs text-[var(--text-secondary)]">{challenge.title}</span>
       </nav>
 
+      {challenge.showcase ? (
+        <ShowcaseNotice
+          title="Illustrative Showcase Challenge"
+          description="This brief is part of the seeded showcase catalog demonstrating structured requirements, rubrics, and timelines."
+        />
+      ) : null}
+
       {/* Brief Header */}
       <header className="space-y-4 border-b border-[var(--border-hairline)] pb-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant={statusToBadgeVariant(challenge.status)}>
             {humanizeToken(challenge.status)}
           </Badge>
+          {challenge.showcase ? <ShowcaseBadge kind="challenge" /> : null}
           <Badge variant="outline">{challenge.categoryName}</Badge>
           <Badge variant="outline">{humanizeToken(challenge.difficulty)}</Badge>
           <Badge variant="outline">{humanizeToken(challenge.participationMode)}</Badge>
@@ -317,17 +329,15 @@ export function ChallengeDetailPage() {
                         />
                       </FormField>
 
-                      {(myTeamsQuery.data || []).length > 0 ? (
+                      {eligibleTeams.length > 0 ? (
                         <FormField label="Preferred Team (optional)" htmlFor="apply-team">
                           <SelectNative id="apply-team" {...form.register('preferredTeamId')}>
                             <option value="">Assign me to a team</option>
-                            {(myTeamsQuery.data || [])
-                              .filter((w) => w.challengeId === challenge.id)
-                              .map((w) => (
-                                <option key={w.teamId} value={w.teamId}>
-                                  {w.teamName}
-                                </option>
-                              ))}
+                            {eligibleTeams.map((w) => (
+                              <option key={w.teamId} value={w.teamId}>
+                                {w.teamName}
+                              </option>
+                            ))}
                           </SelectNative>
                         </FormField>
                       ) : null}

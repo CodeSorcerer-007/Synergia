@@ -1,25 +1,55 @@
 # SYNERGIA Implementation Report
 
 ## 1. Delivered Modules & Capabilities
-- **Database & Migrations**: Normalized 35-table PostgreSQL schema (`V1__init_schema.sql`, `V2__taxonomy_defaults.sql`, `V3__search_and_performance_indexes.sql`) with GIN full-text search, `pg_trgm` trigram search indexes, composite FK/sort indexes, batched N+1 query loading, audit logs, outbox events (`FOR UPDATE SKIP LOCKED`), and taxonomy seeds.
-- **Backend API (`com.synergia.platform`)**: Java 25 LTS / Spring Boot 4.2 modular monolith exposing REST `/api/v1/*`, OpenAPI `/v3/api-docs` + `/swagger-ui.html` (disabled in `prod`), WebSocket STOMP (`/ws` with topic ACLs), and live notification SSE (`/api/v1/notifications/stream`).
-- **Frontend SPA (`frontend/src/`)**: Pure JavaScript (`.js`/`.jsx`) React 19 application featuring brand assets, light/dark semantic & shorthand CSS tokens, CSP-compliant external `/theme-init.js`, responsive 360px+ navigation, Zod 4 validated forms, route-level `React.lazy`/`Suspense`, lazy-loaded `OrgApplicationFunnelChart` analytics, modular page/workspace slices, Kanban/List task boards, ADR decision tracking, rubric evaluation, and public impact registry search/filtering.
-- **Live Cloud Deployment**: Hosted frontend at [https://synergia-zeta.vercel.app](https://synergia-zeta.vercel.app) paired with [https://synergia-api.onrender.com](https://synergia-api.onrender.com) (`application-prod.properties`, `frontend/vercel.json`, `infrastructure/deployment/render.yaml`).
-- **Showcase & Dev Seeding (`PlatformCatalogSeedSupport`)**: Decoupled interactive dev demo seeding (`DevSeedInitializer`, `@Profile("dev")`, `SYNERGIA_SEED_ENABLED=true`) from non-loginable public presentation seeding (`ShowcaseCatalogInitializer`, `SYNERGIA_SHOWCASE_SEED_ENABLED=true` default in `prod`), populating empty deployments with 6 civic/utility organizations, realistic builder profiles, 24 challenges (14 `PUBLISHED`, 6 `CLOSED`, 2 `PENDING_REVIEW`, 2 `DRAFT`), 3 active multi-stage workspaces, and 6 verified solutions.
+- **Database & Migrations (`V1`–`V6`)**: Normalized 35-table PostgreSQL schema across `V1__init_schema.sql`, `V2__taxonomy_defaults.sql`, `V3__search_and_performance_indexes.sql`, `V4__indian_inr_localization.sql`, `V5__normalize_dev_demo_emails_to_local.sql`, and `V6__showcase_provenance_and_performance_indexes.sql` (`is_showcase` provenance across 6 core tables, showcase invite-code nullification, 14 composite/partial indexes including partial unique challenge-wide evaluator assignment, `pg_trgm` trigram GIN indexes, `solutions` FTS GIN index, audit logs, and transactional outbox events).
+- **Backend API (`com.synergia.platform`)**: Java 25 LTS / Spring Boot 4.2 modular monolith exposing REST `/api/v1/*`, OpenAPI `/v3/api-docs` + `/swagger-ui.html` (disabled in `prod`), STOMP WebSockets (`/ws` with read ACLs and client `SEND` rejection), and after-commit SSE notifications (`/api/v1/notifications/stream`, capped at 5 emitters per user).
+- **Frontend SPA (`frontend/src/`)**: Pure JavaScript (`.js`/`.jsx`) React 19 application featuring semantic light/dark CSS tokens with WCAG 2.2 AA solid button contrast (`--accent-solid`, `--danger-solid`), CSP-compliant external `/theme-init.js`, responsive 360px+ layouts, Zod v4 validated forms, route-level `React.lazy`/`Suspense`, lazy-loaded Recharts `OrgApplicationFunnelChart`, Kanban/List task views with keyboard/touch status controls, ADR decision tracking, rubric evaluation studio, and Public Impact Registry with explicit showcase provenance badges.
+- **Live Cloud Deployment**: Hosted frontend at [https://synergia-zeta.vercel.app](https://synergia-zeta.vercel.app) paired with Render backend [https://synergia-api.onrender.com](https://synergia-api.onrender.com) (`infrastructure/deployment/render.yaml` preserved unchanged).
+- **Showcase vs. Dev Seeding (`PlatformCatalogSeedSupport`)**: Decoupled interactive dev demo seeding (`DevSeedInitializer`, `@Profile("dev")`) from non-loginable public showcase seeding (`ShowcaseCatalogInitializer`, `SYNERGIA_SHOWCASE_SEED_ENABLED=true`). All seeded showcase entities carry `is_showcase = true` in PostgreSQL, display clear showcase badges/notices in the UI, carry no public invite codes in production, and are blocked from publisher/platform verification (`SHOWCASE_IMMUTABLE`).
 
-## 2. Host Environment & CI Parity
-- Local Docker containers may be unavailable on Windows hosts lacking Hyper-V (`HCS_E_HYPERV_NOT_INSTALLED`).
-- Local verification therefore runs directly against **Eclipse Temurin JDK 25 LTS** and **PostgreSQL 17.4** on `127.0.0.1:5432` while preserving full `compose.yaml`, `infrastructure/docker/Dockerfile.backend`, and `TestcontainersConfiguration` (`postgres:18-alpine` + `valkey:8-alpine`) for Docker and GitHub Actions CI (`.github/workflows/ci.yml`).
-- `ci.yml` gates backend with `./mvnw verify` + `./mvnw package -DskipTests`, and frontend with `npm run lint`, `npm run format:check`, `npm test`, `npm audit --omit=dev --audit-level=high`, and `npm run build`.
+## 2. Hardening, Usability & Performance Improvements
+- **Security & BOLA**:
+  - Blocked team leads from inviting or promoting members to `EVALUATOR` (`TeamService` + `TeamDtos`).
+  - Blocked team members from evaluating their own team's submission (`SubmissionAndEvaluationService`) and implemented bidirectional blind evaluation masking (submitter/authors masked for blind evaluators; evaluator masked as `Blind Evaluator #N` for team members).
+  - Enforced `ORGANIZATION` and `INVITE_ONLY` challenge visibility on `ApplicationService.submit` and `TeamService.joinByInviteCode`, enforced `challenge.maxParticipants` on acceptance, blocked rejected applicants from joining via invite code, added `10/15m` join rate limiting, and upgraded invite code entropy to 12-char `SecureRandom`.
+  - Blocked non-moderator double-publish bypass from `PENDING_REVIEW` (`ChallengeService.publish`).
+  - Enforced `PRIVATE`/`MEMBERS_ONLY`/deactivated profile visibility on `SolutionService.listContributionsForUsername`.
+  - Restricted `GET /api/v1/admin/audit-logs` to `PLATFORM_ADMIN`, prevented moderators from restricting peer moderators/admins/self, and rejected duplicate appeals on `APPEALED`/`ESCALATED` reports.
+  - Added `Origin` allowlist validation on cookie-authenticated `POST /auth/refresh` and `POST /auth/logout`, rejected client STOMP `SEND` frames, stopped storing plaintext org invite tokens in notification metadata, added extension-to-MIME cross-validation & after-commit/rollback blob handling in `AttachmentService`, stripped CR/LF in S3 signed download URLs, and added explicit HTTP timeouts (5s/10s) to Resend email delivery.
+- **Performance & Reliability**:
+  - Added 14 missing DB indexes in `V6`, removed `COALESCE` wrappers blocking `pg_trgm` GIN index usage on challenge and solution search queries, eliminated N+1 queries across `TeamService`, `WorkspaceCollaborationService`, `WorkspaceDiscussionService`, `SubmissionAndEvaluationService`, and `OrganizationService`.
+  - Fixed self-referential FK ordering in `WorkspaceKnowledgeService.addDecision` (`saveAndFlush` before superseding), clamped `Notification` fields to prevent DB column overflows, deferred SSE/STOMP pushes to `afterCommit`, changed `UserService.exportPersonalData` to read-write `@Transactional` so export audit events persist, and added 401 refresh retry on authenticated attachment downloads.
+- **UI/UX, Themes & Accessibility**:
+  - Achieved WCAG 2.2 AA contrast in dark mode (`#3b5bdb` primary button 5.79:1, `#be123c` danger button 6.29:1), wired `FormField` `aria-describedby`/`aria-invalid`, restored `TabsContent` focus rings, fixed heading hierarchy on Auth and Info pages, added `aria-pressed` on filter controls and `aria-current="page"` on settings nav, added `role="img"` + SR data table to `OrgApplicationFunnelChart`, added mobile snap-scroll + inline `<select>` status mover to Kanban board, rendered `blockedOrUrgentTasks` in `BuilderDashboardPage`, implemented portfolio links & visibility switches in `ProfileSettingsPage`, gated `OrgDashboardPage` & `AdminPage` queries cleanly by role/active tab, added `ConfirmDialog` confirmations on critical lifecycle/verification/role actions, and fixed 360px horizontal overflow on `/solutions`.
 
-## 3. Hardening, Quality & Verification Status
-- Enforced strict ownership checks on contribution disputes and moderation report appeals (`APPEALED` workflow status), non-spoofable IP rate limiting (`req.getRemoteAddr()` + `SERVER_FORWARD_HEADERS_STRATEGY=native` behind Render), single-team-per-challenge enforcement across all join paths, strict UTF-8/NUL validation + WebP `RIFF`/`WEBP` 12-byte magic verification on uploads, out-of-transaction Argon2id/email execution (`TransactionTemplate` + `OutboxProcessor` retry scheduling), last-admin & self-governance protections, Jackson-serialized RFC 9457 security responses, and CSP/HSTS edge headers across Vercel manifests.
-- Fixed UI design tokens, `statusToBadgeVariant` severity ordering (`NOT_ACCEPTED`/`BLOCKED`/`URGENT`/`HIGH`), `InlineAlert`/`ErrorState`/`PageSkeleton` props, `ErrorBoundary` semantic tokens, `LoginPage` redirect sanitization, `AdminPage` moderation `{ decision, note }` payload, `ChallengeEditorPage` review/reopen/`SOLO` controls, ref-counted slow-request listener & single-use SSE ticket backoff reconnect, `@stomp/stompjs` `beforeConnect` error isolation, `OrgDashboardPage` effect hydration, accessible `LandingPage` role tabs, and refactored large monoliths (`OrganizationPages`, `SettingsPages`, `DeliveryAndImpactTabs`) cleanly with barrel exports.
-- Upgraded `zod` (`4.6.7`) and `vitest` (`5.1.2`), achieving zero `npm audit` vulnerabilities, isolating `charts-vendor` behind lazy `OrgApplicationFunnelChart`, and executing a customer-POV UX simplification pass (humanized status labels via `formatters.js`, calm HTTP/network recovery messages in `client.js`, jargon-free copy across landing/info/auth/org screens, `?redirect=` preservation on Apply, newcomer quick-start guide on `BuilderDashboardPage`, progressive optional settings + 1-click rubric `Fix to 100%` / `Split Evenly` in `ChallengeEditorPage`, next-step banner in `WorkspacePage`, and plain-English Kanban headers in `PlanTab`).
-- **Verification**:
-  - **Executed cleanly**: Backend `./mvnw clean test` (`16/16` Surefire unit tests passing across `DomainUnitTest` [7], `MatchingServiceTest` [2], and `SecurityAndWorkflowUnitTest` [7], with all `161` main and `11` test files including `*IT` compiling cleanly); Frontend `npm run lint` (`0` errors/`0` warnings), `npm run format:check` (Prettier clean), `npm test` (`24/24` Vitest tests across `AppComponents.test.jsx` [16] and `WorkflowComponents.test.jsx` [8] with `0` unhandled errors), `npm audit --omit=dev --audit-level=high` (`0` vulnerabilities), and `npm run build` (`vite build`, `145.39 kB` main entry chunk / `40.67 kB` gzipped).
-  - **Environment-gated**: PostgreSQL integration suites (`*IT` via `./mvnw verify`) and Chromium Playwright E2E (`e2e/synergia.spec.js`, selectors synced for `Open`, `To Do`, and `Moderator (Daniel)`) require a running PostgreSQL 17/18 instance or Docker Engine and run in full PostgreSQL environments / CI.
+## 3. Verified Execution Results (Local Windows Environment — Java 25 LTS, PostgreSQL 17.4, Node 24)
+- **Backend (`./mvnw clean verify`)**:
+  - Compiled `171` main Java files and `14` test Java files cleanly.
+  - **Surefire Unit Tests**: `31/31` passed (`DomainUnitTest` [8], `MatchingServiceTest` [2], `SecurityAndWorkflowUnitTest` [7], `SecurityHardeningUnitTest` [7], `ShowcaseAndAuthorizationUnitTest` [7]).
+  - **Failsafe PostgreSQL Integration Tests**: `9/9` passed against PostgreSQL 17.4 with Flyway `V1`–`V6` and Hibernate `validate` (`SynergiaPlatformApplicationIT`, `SecurityAndAuthIT` [5], `ChallengeAndApplicationLifecycleIT`, `WorkspaceIsolationAndDeliveryIT`, `ModerationAndPrivacyIT`).
+  - **JaCoCo Coverage**: `LINE 58.7%` (4,142/7,055), `METHOD 55.2%` (1,034/1,872), `CLASS 80.4%` (218/271), `INSTRUCTION 53.6%`.
+- **Frontend**:
+  - `npm run lint`: `0` errors, `0` warnings.
+  - `npm run format:check`: Prettier clean across all files.
+  - `npm test`: `36/36` Vitest tests passed across 4 suites (`AppComponents.test.jsx` [18], `WorkflowComponents.test.jsx` [8], `ShowcaseAndA11y.test.jsx` [6], `AuthSyncAndSecurity.test.jsx` [4]).
+  - `npm run build`: Built cleanly (`index` entry `153.75 kB` / `43.62 kB` gzipped; `OrgApplicationFunnelChart` lazy-loaded at `1.54 kB` / `0.74 kB` gzipped).
+  - `npx playwright test`: `4/4` end-to-end test suites covering Journeys 1–11 passed in `35.3s` against live local Spring Boot + PostgreSQL.
 
-## 4. Intentional Deferrals / Boundaries
-- Payment processing, escrow, and payouts are excluded per project scope; reward/grant values are strictly informational metadata.
-- Automated Playwright execution runs against local Spring Boot (`dev` profile) and Vite preview servers without paid third-party services.
+## 4. Measured Local API Benchmarks (5-run median, Spring Boot 4.2 + PostgreSQL 17.4 on localhost)
+| Operation | Median | Min | Max |
+| :--- | ---: | ---: | ---: |
+| `POST /api/v1/auth/login` (Argon2id) | 68 ms | 51 ms | 1,259 ms (cold JIT) |
+| `GET /api/v1/challenges?size=12` | 14 ms | 14 ms | 16 ms |
+| `GET /api/v1/challenges?q=Shelter` (`pg_trgm`) | 12 ms | 11 ms | 15 ms |
+| `GET /api/v1/solutions?size=12` | 9 ms | 9 ms | 10 ms |
+| `GET /api/v1/users/me/dashboard` | 40 ms | 36 ms | 48 ms |
+| `GET /api/v1/workspaces/:id` | 20 ms | 18 ms | 23 ms |
+| `GET /api/v1/workspaces/:id/attachments` | 10 ms | 8 ms | 11 ms |
+| `GET /api/v1/workspaces/:id/submissions` | 12 ms | 11 ms | 16 ms |
+| Landing Page initial render (Playwright Chromium) | 859 ms | — | — |
+
+## 5. Known Limitations & Intentional Boundaries
+- Payment processing, escrow, and payouts are out of scope; challenge grant amounts are informational off-platform metadata.
+- Render Free services spin down after 15 minutes of idle time and provide ephemeral local disks (`SYNERGIA_STORAGE_MODE=disabled` unless Cloudflare R2 is configured).
+- Automated security tests cover unit, integration, and E2E assertions; no independent external penetration test or formal compliance certification has been conducted.
+- Docker Engine is unavailable on this local Windows host, so PostgreSQL integration tests ran directly against local PostgreSQL 17.4 (`localhost:5432`); GitHub Actions CI runs the same integration suite against Testcontainers/PostgreSQL on Ubuntu.

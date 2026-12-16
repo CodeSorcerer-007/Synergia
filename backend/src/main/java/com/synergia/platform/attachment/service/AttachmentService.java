@@ -28,29 +28,47 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class AttachmentService {
 
-    private static final Set<String> ALLOWED_MIME_TYPES = Set.of(
-        "application/pdf",
-        "text/plain",
-        "text/markdown",
-        "text/csv",
-        "application/json",
-        "image/png",
-        "image/jpeg",
-        "image/webp",
-        "application/zip",
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    private static final Logger log = LoggerFactory.getLogger(AttachmentService.class);
+
+    private static final Map<String, Set<String>> EXTENSION_ALLOWED_MIMES = Map.ofEntries(
+        Map.entry("pdf", Set.of("application/pdf")),
+        Map.entry("txt", Set.of("text/plain")),
+        Map.entry("md", Set.of("text/markdown", "text/plain")),
+        Map.entry("csv", Set.of("text/csv", "text/plain", "application/vnd.ms-excel")),
+        Map.entry("json", Set.of("application/json", "text/plain")),
+        Map.entry("png", Set.of("image/png")),
+        Map.entry("jpg", Set.of("image/jpeg")),
+        Map.entry("jpeg", Set.of("image/jpeg")),
+        Map.entry("webp", Set.of("image/webp")),
+        Map.entry("zip", Set.of("application/zip", "application/x-zip-compressed")),
+        Map.entry("docx", Set.of("application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/zip")),
+        Map.entry("xlsx", Set.of("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "application/zip"))
     );
 
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-        "pdf", "txt", "md", "csv", "json", "png", "jpg", "jpeg", "webp", "zip", "docx", "xlsx"
+    private static final Map<String, String> CANONICAL_MIME_BY_EXTENSION = Map.ofEntries(
+        Map.entry("pdf", "application/pdf"),
+        Map.entry("txt", "text/plain"),
+        Map.entry("md", "text/markdown"),
+        Map.entry("csv", "text/csv"),
+        Map.entry("json", "application/json"),
+        Map.entry("png", "image/png"),
+        Map.entry("jpg", "image/jpeg"),
+        Map.entry("jpeg", "image/jpeg"),
+        Map.entry("webp", "image/webp"),
+        Map.entry("zip", "application/zip"),
+        Map.entry("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+        Map.entry("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
     );
 
     public record AttachmentResponse(
@@ -98,12 +116,13 @@ public class AttachmentService {
 
     @Transactional(readOnly = true)
     public List<AttachmentResponse> listWorkspaceAttachments(UUID workspaceId, SynergiaUserPrincipal actor) {
-        workspaceAccessGuard.requireReadAccess(workspaceId, actor);
+        var ctx = workspaceAccessGuard.requireReadAccess(workspaceId, actor);
+        boolean maskBlind = ctx.challenge().isBlindEvaluation() && ctx.isEvaluator();
         List<Attachment> list = attachmentRepository.findByResourceTypeAndResourceIdOrderByCreatedAtDesc("WORKSPACE", workspaceId);
-        Map<UUID, UserProfile> profiles = list.isEmpty() ? Map.of() :
+        Map<UUID, UserProfile> profiles = (list.isEmpty() || maskBlind) ? Map.of() :
             profileRepository.findByUserIdIn(list.stream().map(a -> a.getUploaderId()).distinct().toList())
                 .stream().collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
-        return list.stream().map(a -> toDto(a, profiles.get(a.getUploaderId()))).toList();
+        return list.stream().map(a -> toDto(a, maskBlind ? null : profiles.get(a.getUploaderId()), maskBlind)).toList();
     }
 
     public record DownloadPayload(Attachment attachment, InputStream stream, String signedUrl) {}
@@ -137,9 +156,10 @@ public class AttachmentService {
         if (!attachment.getUploaderId().equals(actor.userId()) && !"TEAM_LEAD".equals(ctx.workspaceRole())) {
             throw new ForbiddenActionException("Only the uploader or team lead can remove this file.");
         }
-        storageAdapter.delete(attachment.getStorageKey());
+        String storageKey = attachment.getStorageKey();
         attachmentRepository.delete(attachment);
         auditService.record("ATTACHMENT_DELETED", "WORKSPACE", workspaceId, Map.of("attachmentId", attachmentId.toString()));
+        deleteStorageAfterCommit(storageKey);
     }
 
     private AttachmentResponse uploadInternal(
@@ -167,15 +187,20 @@ public class AttachmentService {
 
         String safeDisplayName = sanitizeFilename(file.getOriginalFilename());
         String ext = extractExtension(safeDisplayName);
-        if (!ALLOWED_EXTENSIONS.contains(ext)) {
+        Set<String> expectedMimes = EXTENSION_ALLOWED_MIMES.get(ext);
+        if (expectedMimes == null) {
             throw new BadRequestException("UNSUPPORTED_FILE_TYPE", "File extension '." + ext + "' is not permitted.");
         }
 
         String contentType = file.getContentType();
-        String mime = contentType != null ? contentType.toLowerCase(Locale.ROOT) : "application/octet-stream";
-        if (!ALLOWED_MIME_TYPES.contains(mime)) {
-            throw new BadRequestException("UNSUPPORTED_MIME_TYPE", "File MIME type '" + mime + "' is not permitted.");
+        String clientMime = contentType != null ? contentType.split(";")[0].trim().toLowerCase(Locale.ROOT) : "";
+        if (!clientMime.isBlank() && !"application/octet-stream".equals(clientMime) && !expectedMimes.contains(clientMime)) {
+            throw new BadRequestException(
+                "UNSUPPORTED_MIME_TYPE",
+                "File MIME type '" + clientMime + "' does not match extension '." + ext + "'."
+            );
         }
+        String canonicalMime = CANONICAL_MIME_BY_EXTENSION.get(ext);
 
         byte[] bytes;
         try {
@@ -189,14 +214,15 @@ public class AttachmentService {
         YearMonth ym = YearMonth.now();
         String objectKey = String.format("uploads/%04d/%02d/%s.%s", ym.getYear(), ym.getMonthValue(), id, ext);
 
-        var stored = storageAdapter.store(objectKey, mime, bytes.length, new ByteArrayInputStream(bytes));
+        var stored = storageAdapter.store(objectKey, canonicalMime, bytes.length, new ByteArrayInputStream(bytes));
+        cleanupUploadedBlobOnRollback(stored.storageKey());
 
         Attachment entity = new Attachment(
             id,
             stored.storageKey(),
             stored.provider(),
             safeDisplayName,
-            mime,
+            canonicalMime,
             stored.sizeBytes(),
             stored.sha256(),
             uploaderId,
@@ -206,10 +232,10 @@ public class AttachmentService {
         );
         attachmentRepository.save(entity);
         auditService.record("ATTACHMENT_UPLOADED", resourceType, resourceId,
-            Map.of("attachmentId", id.toString(), "sizeBytes", stored.sizeBytes(), "mimeType", mime));
+            Map.of("attachmentId", id.toString(), "sizeBytes", stored.sizeBytes(), "mimeType", canonicalMime));
 
         UserProfile uploader = profileRepository.findById(uploaderId).orElse(null);
-        return toDto(entity, uploader);
+        return toDto(entity, uploader, false);
     }
 
     private void validateMagicSignature(String ext, byte[] bytes) {
@@ -296,7 +322,41 @@ public class AttachmentService {
         return filename.substring(dot + 1).toLowerCase(Locale.ROOT);
     }
 
-    private AttachmentResponse toDto(Attachment a, UserProfile p) {
+    private void deleteStorageAfterCommit(String storageKey) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    try {
+                        storageAdapter.delete(storageKey);
+                    } catch (Exception ex) {
+                        log.warn("Failed deleting attachment object {} after commit: {}", storageKey, ex.getMessage());
+                    }
+                }
+            });
+        } else {
+            storageAdapter.delete(storageKey);
+        }
+    }
+
+    private void cleanupUploadedBlobOnRollback(String storageKey) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    if (status != STATUS_COMMITTED) {
+                        try {
+                            storageAdapter.delete(storageKey);
+                        } catch (Exception ex) {
+                            log.warn("Failed cleaning up rolled-back attachment {}: {}", storageKey, ex.getMessage());
+                        }
+                    }
+                }
+            });
+        }
+    }
+
+    private AttachmentResponse toDto(Attachment a, UserProfile p, boolean maskBlind) {
         return new AttachmentResponse(
             a.getId(),
             a.getDisplayFilename(),
@@ -304,8 +364,8 @@ public class AttachmentService {
             a.getSizeBytes(),
             a.getSha256(),
             a.getStorageProvider(),
-            a.getUploaderId(),
-            p != null ? p.getDisplayName() : "Member",
+            maskBlind ? null : a.getUploaderId(),
+            maskBlind ? "Team Participant" : (p != null ? p.getDisplayName() : "Member"),
             a.getResourceType(),
             a.getResourceId(),
             a.getCreatedAt()

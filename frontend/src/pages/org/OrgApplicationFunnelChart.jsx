@@ -10,13 +10,18 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/primitives';
 
 export default function OrgApplicationFunnelChart({ funnelData }) {
+  const summaryText = funnelData.map((d) => `${d.status}: ${d.count}`).join(', ');
   return (
     <Card>
       <CardHeader>
         <CardTitle>Application Funnel Overview</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="h-60 w-full">
+        <div
+          className="h-60 w-full"
+          role="img"
+          aria-label={`Application funnel chart showing ${summaryText}`}
+        >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={funnelData}>
               <CartesianGrid
@@ -39,6 +44,23 @@ export default function OrgApplicationFunnelChart({ funnelData }) {
             </BarChart>
           </ResponsiveContainer>
         </div>
+        <table className="sr-only">
+          <caption>Application funnel counts by stage</caption>
+          <thead>
+            <tr>
+              <th>Stage</th>
+              <th>Count</th>
+            </tr>
+          </thead>
+          <tbody>
+            {funnelData.map((row) => (
+              <tr key={row.status}>
+                <td>{row.status}</td>
+                <td>{row.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </CardContent>
     </Card>
   );

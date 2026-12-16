@@ -70,6 +70,7 @@ public class AdminAndDashboardController {
     }
 
     @GetMapping("/admin/audit-logs")
+    @PreAuthorize("hasRole('PLATFORM_ADMIN')")
     public PageResponse<AuditLog> auditLogs(
         @RequestParam(required = false) String action,
         @RequestParam(required = false) String resourceType,

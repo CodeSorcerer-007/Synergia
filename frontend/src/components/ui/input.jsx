@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { cloneElement, isValidElement, useId, useState } from 'react';
 import { AlertCircle, Eye, EyeOff } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -82,11 +82,12 @@ export function SelectNative({ className, children, error, ref, ...props }) {
   );
 }
 
-export function Checkbox({ className, ref, ...props }) {
+export function Checkbox({ className, error, ref, ...props }) {
   return (
     <input
       ref={ref}
       type="checkbox"
+      aria-invalid={error ? 'true' : props['aria-invalid']}
       className={cn(
         'h-4 w-4 shrink-0 rounded-[var(--radius-xs)] border border-[var(--border-strong)] bg-[var(--bg-surface)] accent-[var(--accent)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] focus-visible:ring-offset-1',
         className
@@ -98,7 +99,25 @@ export function Checkbox({ className, ref, ...props }) {
 
 export function FormField({ label, htmlFor, error, hint, required = false, labelAside, children }) {
   const generatedId = useId();
-  const errorId = `${htmlFor || generatedId}-error`;
+  const baseId = htmlFor || generatedId;
+  const errorId = `${baseId}-error`;
+  const hintId = `${baseId}-hint`;
+  const describedBy = error ? errorId : hint ? hintId : undefined;
+
+  let enhancedChildren = children;
+  if (isValidElement(children) && (describedBy || error)) {
+    const existingDescribedBy = children.props?.['aria-describedby'];
+    const mergedDescribedBy =
+      [existingDescribedBy, describedBy].filter(Boolean).join(' ') || undefined;
+    const nextProps = {};
+    if (mergedDescribedBy) {
+      nextProps['aria-describedby'] = mergedDescribedBy;
+    }
+    if (error && children.props?.['aria-invalid'] === undefined) {
+      nextProps['aria-invalid'] = 'true';
+    }
+    enhancedChildren = cloneElement(children, nextProps);
+  }
 
   return (
     <div className="space-y-1.5">
@@ -115,7 +134,7 @@ export function FormField({ label, htmlFor, error, hint, required = false, label
           {labelAside}
         </div>
       ) : null}
-      {children}
+      {enhancedChildren}
       {error ? (
         <p
           id={errorId}
@@ -126,7 +145,9 @@ export function FormField({ label, htmlFor, error, hint, required = false, label
           <span>{error}</span>
         </p>
       ) : hint ? (
-        <p className="text-xs text-[var(--text-muted)]">{hint}</p>
+        <p id={hintId} className="text-xs text-[var(--text-muted)]">
+          {hint}
+        </p>
       ) : null}
     </div>
   );

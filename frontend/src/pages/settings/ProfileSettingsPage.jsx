@@ -57,6 +57,8 @@ export function ProfileSettingsPage() {
   const [addSkillSlug, setAddSkillSlug] = useState('');
   const [addSkillProf, setAddSkillProf] = useState('INTERMEDIATE');
   const [addSkillYears, setAddSkillYears] = useState(2);
+  const [newLinkLabel, setNewLinkLabel] = useState('');
+  const [newLinkUrl, setNewLinkUrl] = useState('');
 
   useEffect(() => {
     if (meQuery.data && !hydrated) {
@@ -433,7 +435,134 @@ export function ProfileSettingsPage() {
                 </FormField>
               </div>
 
+              <div className="space-y-3 border-t border-[var(--border-hairline)] pt-4">
+                <div className="space-y-1">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                    Portfolio &amp; Reference Links
+                  </p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Add GitHub, personal site, paper, or project demo URLs (http/https).
+                  </p>
+                </div>
+
+                {links.length > 0 ? (
+                  <div className="space-y-2">
+                    {links.map((lk, idx) => (
+                      <div
+                        key={`${lk.label}-${lk.url}-${idx}`}
+                        className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-medium text-[var(--text-primary)] truncate">
+                            {lk.label}
+                          </p>
+                          <p className="font-mono text-[11px] text-[var(--text-muted)] truncate">
+                            {lk.url}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="xs"
+                          aria-label={`Remove ${lk.label} link`}
+                          onClick={() =>
+                            setLinks((prev) => prev.filter((_, itemIdx) => itemIdx !== idx))
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5 text-[var(--danger)]" aria-hidden="true" />
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+
+                {links.length < 6 ? (
+                  <div className="grid gap-2 sm:grid-cols-12 items-end">
+                    <div className="sm:col-span-4">
+                      <FormField label="Link Label" htmlFor="prof-link-label">
+                        <Input
+                          id="prof-link-label"
+                          value={newLinkLabel}
+                          onChange={(e) => setNewLinkLabel(e.target.value)}
+                          placeholder="e.g. GitHub"
+                        />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-6">
+                      <FormField label="URL" htmlFor="prof-link-url">
+                        <Input
+                          id="prof-link-url"
+                          type="url"
+                          value={newLinkUrl}
+                          onChange={(e) => setNewLinkUrl(e.target.value)}
+                          placeholder="https://github.com/username"
+                        />
+                      </FormField>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="w-full"
+                        disabled={!newLinkLabel.trim() || !newLinkUrl.trim()}
+                        onClick={() => {
+                          const label = newLinkLabel.trim();
+                          const url = newLinkUrl.trim();
+                          if (!/^https?:\/\//i.test(url)) {
+                            notify({
+                              title: 'Invalid URL',
+                              description: 'Portfolio links must start with http:// or https://.',
+                              tone: 'warning',
+                            });
+                            return;
+                          }
+                          setLinks((prev) => [...prev, { label, url }]);
+                          setNewLinkLabel('');
+                          setNewLinkUrl('');
+                        }}
+                      >
+                        <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                        Add
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+              </div>
+
               <div className="space-y-3 border-t border-[var(--border-hairline)] pt-3 text-sm">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-[var(--text-primary)]">
+                      Show availability on public profile
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Display your weekly hours and availability badge to visitors.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={showAvailability}
+                    onCheckedChange={setShowAvailability}
+                    aria-label="Show availability on public profile"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="font-medium text-[var(--text-primary)]">
+                      Show portfolio links on public profile
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Let visitors open your external reference and repository links.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={showLinks}
+                    onCheckedChange={setShowLinks}
+                    aria-label="Show portfolio links on public profile"
+                  />
+                </div>
+
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="font-medium text-[var(--text-primary)]">

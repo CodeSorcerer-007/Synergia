@@ -38,6 +38,7 @@ export function OrgDashboardPage() {
   const [inviteIdent, setInviteIdent] = useState('');
   const [inviteRole, setInviteRole] = useState('CHALLENGE_MANAGER');
   const [removeTarget, setRemoveTarget] = useState(null);
+  const [roleTarget, setRoleTarget] = useState(null);
 
   const [editName, setEditName] = useState('');
   const [editDesc, setEditDesc] = useState('');
@@ -57,28 +58,30 @@ export function OrgDashboardPage() {
     setEditWebsite(org.website || '');
   }, [org]);
 
+  const hasOrgAccess = Boolean(org?.id && org?.myRole);
+
   const dashQuery = useQuery({
     queryKey: ['org-dashboard', org?.id],
     queryFn: () => api.get(`/organizations/${org.id}/dashboard`),
-    enabled: Boolean(org?.id),
+    enabled: hasOrgAccess,
   });
 
   const challengesQuery = useQuery({
     queryKey: ['org-challenges', org?.id],
     queryFn: () => api.get(`/challenges?orgId=${org.id}&size=50`),
-    enabled: Boolean(org?.id),
+    enabled: hasOrgAccess,
   });
 
   const membersQuery = useQuery({
     queryKey: ['org-members', org?.id],
     queryFn: () => api.get(`/organizations/${org.id}/members`),
-    enabled: Boolean(org?.id),
+    enabled: hasOrgAccess,
   });
 
   const workspacesQuery = useQuery({
     queryKey: ['org-workspaces', org?.id],
     queryFn: () => api.get(`/organizations/${org.id}/workspaces`),
-    enabled: Boolean(org?.id),
+    enabled: hasOrgAccess,
   });
 
   const inviteMutation = useMutation({
@@ -138,7 +141,27 @@ export function OrgDashboardPage() {
   if (orgQuery.isError || !org) {
     return (
       <div className="synergia-container py-10">
-        <ErrorState title="Organization console unavailable" message={orgQuery.error?.message} />
+        <ErrorState
+          title="Organization console unavailable"
+          message={orgQuery.error?.message}
+          onRetry={() => orgQuery.refetch()}
+        />
+      </div>
+    );
+  }
+
+  if (!org.myRole) {
+    return (
+      <div className="synergia-container py-10">
+        <ErrorState
+          title="Organization membership required"
+          message="You do not have console access to this organization. You can still view its public profile and open challenges."
+          action={
+            <Button asChild size="sm" variant="outline">
+              <Link to={`/organizations/${org.slug}`}>View Public Profile</Link>
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -160,7 +183,10 @@ export function OrgDashboardPage() {
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
             <Building2 className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-            <VerificationBadge status={org.verificationStatus || 'UNVERIFIED'} />
+            <VerificationBadge
+              status={org.verificationStatus || 'UNVERIFIED'}
+              showcase={Boolean(org.showcase)}
+            />
             {org.myRole ? <Badge variant="outline">Role: {humanizeToken(org.myRole)}</Badge> : null}
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
@@ -353,9 +379,13 @@ export function OrgDashboardPage() {
                         <SelectNative
                           aria-label={`Role for ${m.displayName}`}
                           value={m.role}
-                          onChange={(e) =>
-                            roleMutation.mutate({ userId: m.userId, role: e.target.value })
-                          }
+                          disabled={roleMutation.isPending}
+                          onChange={(e) => {
+                            const nextRole = e.target.value;
+                            if (nextRole !== m.role) {
+                              setRoleTarget({ member: m, nextRole });
+                            }
+                          }}
                           className="h-7 w-auto text-xs py-0 px-2"
                         >
                           <option value="OWNER">Owner</option>
@@ -480,6 +510,30 @@ export function OrgDashboardPage() {
           </TabsContent>
         ) : null}
       </Tabs>
+
+      <ConfirmDialog
+        open={Boolean(roleTarget)}
+        onOpenChange={(open) => {
+          if (!open) setRoleTarget(null);
+        }}
+        title="Change organization role?"
+        description={
+          roleTarget
+            ? `Update ${roleTarget.member.displayName} from ${humanizeToken(roleTarget.member.role)} to ${humanizeToken(roleTarget.nextRole)} in ${org.name}? Permission changes take effect immediately.`
+            : ''
+        }
+        confirmLabel="Update Role"
+        variant="primary"
+        loading={roleMutation.isPending}
+        onConfirm={() => {
+          if (roleTarget) {
+            roleMutation.mutate(
+              { userId: roleTarget.member.userId, role: roleTarget.nextRole },
+              { onSettled: () => setRoleTarget(null) }
+            );
+          }
+        }}
+      />
 
       <ConfirmDialog
         open={Boolean(removeTarget)}

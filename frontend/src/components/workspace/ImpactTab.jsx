@@ -10,9 +10,11 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  ShowcaseBadge,
   VerificationBadge,
 } from '@/components/ui/primitives';
-import { PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { ConfirmDialog } from '@/components/ui/overlay';
+import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
 
 export function ImpactTab({ workspace }) {
   const { notify } = useToast();
@@ -27,6 +29,7 @@ export function ImpactTab({ workspace }) {
   const [metricValue, setMetricValue] = useState('');
   const [unit, setUnit] = useState('');
   const [measurementMethod, setMeasurementMethod] = useState('');
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const solutionQuery = useQuery({
     queryKey: ['workspace-solution', workspace.id],
@@ -59,6 +62,7 @@ export function ImpactTab({ workspace }) {
         confirmedMetricIds: (sol.impactMetrics || []).map((m) => m.id),
       }),
     onSuccess: () => {
+      setConfirmOpen(false);
       notify({ title: 'Solution confirmed by publisher', tone: 'success' });
       queryClient.invalidateQueries({ queryKey: ['workspace-solution', workspace.id] });
     },
@@ -83,9 +87,31 @@ export function ImpactTab({ workspace }) {
   });
 
   if (solutionQuery.isLoading) return <PageSkeleton rows={2} />;
+  if (solutionQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load solution record"
+        message={solutionQuery.error?.message || 'Unable to check workspace impact record.'}
+        onRetry={() => solutionQuery.refetch()}
+      />
+    );
+  }
   const sol = solutionQuery.data;
+  const canGraduate = workspace.workspaceRole === 'TEAM_LEAD' || workspace.isOrgManager;
 
   if (!sol) {
+    if (!canGraduate) {
+      return (
+        <EmptyState
+          title="No published solution yet"
+          description={
+            workspace.isEvaluator
+              ? 'Once evaluation is finalized and the team lead or challenge publisher graduates this deliverable, its public case study and impact metrics will appear here.'
+              : 'Once your team’s deliverable is accepted and finalized, your team lead or the challenge publisher can graduate it to the Public Impact Registry.'
+          }
+        />
+      );
+    }
     return (
       <Card>
         <CardHeader>
@@ -164,7 +190,11 @@ export function ImpactTab({ workspace }) {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2">
-              <VerificationBadge status={sol.verificationStatus} />
+              <VerificationBadge
+                status={sol.verificationStatus}
+                showcase={Boolean(sol.sampleDemo)}
+              />
+              {sol.sampleDemo ? <ShowcaseBadge kind="solution" /> : null}
             </div>
             <h2 className="text-xl font-semibold text-[var(--text-primary)]">{sol.title}</h2>
           </div>
@@ -173,12 +203,14 @@ export function ImpactTab({ workspace }) {
             <Button asChild variant="outline" size="sm">
               <Link to={`/solutions/${sol.slug}`}>View Public Case Study</Link>
             </Button>
-            {sol.canPublisherConfirm && sol.verificationStatus !== 'PUBLISHER_CONFIRMED' ? (
+            {sol.canPublisherConfirm &&
+            !sol.sampleDemo &&
+            sol.verificationStatus !== 'PUBLISHER_CONFIRMED' ? (
               <Button
                 type="button"
                 size="sm"
                 loading={confirmMutation.isPending}
-                onClick={() => confirmMutation.mutate(sol)}
+                onClick={() => setConfirmOpen(true)}
               >
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 Confirm Solution
@@ -198,7 +230,11 @@ export function ImpactTab({ workspace }) {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-[var(--text-primary)]">{m.metricName}</span>
-                  <VerificationBadge status={m.verificationStatus} showIcon={false} />
+                  <VerificationBadge
+                    status={m.verificationStatus}
+                    showcase={Boolean(sol.sampleDemo)}
+                    showIcon={false}
+                  />
                 </div>
                 <p className="font-mono text-base font-semibold text-[var(--accent)] tnum">
                   {m.metricValue} {m.unit}
@@ -289,6 +325,17 @@ export function ImpactTab({ workspace }) {
           </CardContent>
         </Card>
       ) : null}
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title="Confirm solution outcome as publisher?"
+        description="This permanently updates the public verification tier to Publisher Confirmed and confirms all attached impact metrics."
+        confirmLabel="Confirm Solution"
+        variant="primary"
+        loading={confirmMutation.isPending}
+        onConfirm={() => confirmMutation.mutate(sol)}
+      />
     </div>
   );
 }

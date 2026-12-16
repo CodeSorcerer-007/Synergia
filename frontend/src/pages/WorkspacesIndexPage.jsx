@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
   ProgressBar,
+  ShowcaseBadge,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
 import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
@@ -115,14 +116,14 @@ export function WorkspacesIndexPage() {
         </div>
 
         <form
-          className="flex items-center gap-2"
+          className="flex flex-col gap-2 sm:flex-row sm:items-center"
           onSubmit={(e) => {
             e.preventDefault();
             if (!inviteCode.trim()) return;
             joinByCodeMutation.mutate(inviteCode);
           }}
         >
-          <div className="relative">
+          <div className="relative flex-1 sm:flex-none">
             <KeyRound
               className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]"
               aria-hidden="true"
@@ -132,7 +133,7 @@ export function WorkspacesIndexPage() {
               onChange={(e) => setInviteCode(e.target.value)}
               placeholder="Team code (e.g. SYN-...)"
               aria-label="Team invite code"
-              className="pl-8 font-mono uppercase w-48 sm:w-56"
+              className="pl-8 font-mono uppercase w-full sm:w-56"
             />
           </div>
           <Button type="submit" size="sm" loading={joinByCodeMutation.isPending}>
@@ -245,8 +246,13 @@ export function WorkspacesIndexPage() {
               className="flex flex-col justify-between"
             >
               <CardHeader>
-                <div className="flex items-center justify-between gap-2">
-                  <Badge variant={statusToBadgeVariant(ws.status)}>{ws.status}</Badge>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge variant={statusToBadgeVariant(ws.status)}>
+                      {humanizeToken(ws.status)}
+                    </Badge>
+                    {ws.showcase ? <ShowcaseBadge kind="workspace" /> : null}
+                  </div>
                   <Badge variant="outline">{humanizeToken(ws.myRole)}</Badge>
                 </div>
                 <CardTitle className="pt-2">{ws.title}</CardTitle>

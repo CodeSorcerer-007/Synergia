@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { ArrowRight, Award, Calendar, CheckCircle2, Shield, Users } from 'lucide-react';
-import { Badge, Card, statusToBadgeVariant } from '@/components/ui/primitives';
+import { Badge, Card, ShowcaseBadge, statusToBadgeVariant } from '@/components/ui/primitives';
 import { formatDate, formatMoneyMinor, humanizeToken } from '@/lib/formatters';
 
 export function ChallengeCard({ challenge }) {
@@ -17,13 +17,14 @@ export function ChallengeCard({ challenge }) {
   const extraSkillCount = Math.max(0, (challenge.requiredSkills?.length || 0) - 2);
 
   return (
-    <Card variant="interactive" className="group flex h-full flex-col justify-between p-5">
+    <Card variant="interactive" className="group flex h-full min-w-0 flex-col justify-between p-5">
       <div className="space-y-3">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5 min-h-[22px]">
             <Badge variant={statusToBadgeVariant(challenge.status)}>
               {humanizeToken(challenge.status)}
             </Badge>
+            {challenge.showcase ? <ShowcaseBadge kind="challenge" /> : null}
             {grantText ? (
               <Badge variant="accent" title="Off-platform sponsor award or grant">
                 <Award className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -55,7 +56,7 @@ export function ChallengeCard({ challenge }) {
                 >
                   {org.organizationName}
                 </Link>
-                {org.verificationStatus === 'VERIFIED' ? (
+                {org.verificationStatus === 'VERIFIED' && !org.showcase && !challenge.showcase ? (
                   <span
                     className="inline-flex items-center gap-0.5 text-[var(--success)] font-medium"
                     title="Verified organization"

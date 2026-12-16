@@ -186,10 +186,25 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             .body(MAP_TYPE));
         assertEquals(2, ((Number) subV2.get("versionNumber")).intValue());
 
-        // Evaluate v2
+        // Team member CANNOT evaluate their own team's submission (403 Forbidden)
         List<Map<String, Object>> scoreInputs = criteria.stream()
             .map(c -> Map.<String, Object>of("criterionId", c.get("id"), "score", 9, "comment", "Strong execution."))
             .toList();
+        assertThrows(HttpClientErrorException.Forbidden.class, () ->
+            authedClient(builder.accessToken()).post()
+                .uri("/submissions/" + subV2.get("id") + "/evaluate")
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of(
+                    "scores", scoreInputs,
+                    "feedback", "Team member self-evaluation attempt should be rejected.",
+                    "recommendation", "ACCEPT",
+                    "releaseFeedbackToTeam", true
+                ))
+                .retrieve()
+                .toBodilessEntity()
+        );
+
+        // Evaluate v2 as assigned evaluator
         Map<String, Object> eval = requireMap(authedClient(evaluator.accessToken()).post()
             .uri("/submissions/" + subV2.get("id") + "/evaluate")
             .contentType(MediaType.APPLICATION_JSON)
@@ -203,6 +218,17 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             .body(MAP_TYPE));
         assertEquals(0, new java.math.BigDecimal("90.00").compareTo(new java.math.BigDecimal(eval.get("weightedScore").toString())));
 
+        // Blind evaluation withholds feedback from team until finalization
+        List<Map<String, Object>> preFinalizeSubs = authedClient(builder.accessToken()).get()
+            .uri("/workspaces/" + workspaceId + "/submissions")
+            .retrieve()
+            .body(new org.springframework.core.ParameterizedTypeReference<>() {});
+        assertNotNull(preFinalizeSubs);
+        Map<String, Object> preTeamV2 = preFinalizeSubs.stream()
+            .filter(s -> Integer.valueOf(2).equals(((Number) s.get("versionNumber")).intValue()))
+            .findFirst().orElseThrow();
+        assertEquals(0, ((List<?>) preTeamV2.get("evaluations")).size());
+
         // Finalize v2 & graduate to Public Solution
         authedClient(owner.accessToken()).post()
             .uri("/submissions/" + subV2.get("id") + "/finalize")
@@ -210,6 +236,20 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             .body(Map.of("outcome", "ACCEPTED", "decisionNote", "Approved for Impact Registry.", "releaseAllFeedback", true))
             .retrieve()
             .toBodilessEntity();
+
+        // After finalization releases feedback, blind evaluation still masks evaluator identity from team members
+        List<Map<String, Object>> postFinalizeSubs = authedClient(builder.accessToken()).get()
+            .uri("/workspaces/" + workspaceId + "/submissions")
+            .retrieve()
+            .body(new org.springframework.core.ParameterizedTypeReference<>() {});
+        assertNotNull(postFinalizeSubs);
+        Map<String, Object> postTeamV2 = postFinalizeSubs.stream()
+            .filter(s -> Integer.valueOf(2).equals(((Number) s.get("versionNumber")).intValue()))
+            .findFirst().orElseThrow();
+        List<Map<String, Object>> teamEvals = (List<Map<String, Object>>) postTeamV2.get("evaluations");
+        assertEquals(1, teamEvals.size());
+        assertEquals("Blind Evaluator #1", teamEvals.get(0).get("evaluatorDisplayName"));
+        assertNull(teamEvals.get(0).get("evaluatorId"));
 
         Map<String, Object> solution = requireMap(authedClient(builder.accessToken()).post()
             .uri("/workspaces/" + workspaceId + "/complete-solution")
@@ -240,6 +280,7 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             .retrieve()
             .body(MAP_TYPE));
         assertEquals("PUBLISHER_CONFIRMED", confirmed.get("verificationStatus"));
+        assertEquals(Boolean.FALSE, confirmed.get("showcase"));
 
         // 5. Public solutions search & verificationStatus filter + challenges sort=popular
         Map<String, Object> filteredSolutions = requireMap(get("/solutions?q=Offline&verificationStatus=PUBLISHER_CONFIRMED")

@@ -31,7 +31,7 @@ public final class TeamDtos {
         @NotBlank(message = "Username or email is required.")
         String identifier,
 
-        @Pattern(regexp = "CONTRIBUTOR|MENTOR|EVALUATOR")
+        @Pattern(regexp = "CONTRIBUTOR|MENTOR")
         String role,
 
         @Size(max = 300)
@@ -39,7 +39,7 @@ public final class TeamDtos {
     ) {}
 
     public record UpdateTeamMemberRequest(
-        @Pattern(regexp = "TEAM_LEAD|CONTRIBUTOR|MENTOR|EVALUATOR")
+        @Pattern(regexp = "TEAM_LEAD|CONTRIBUTOR|MENTOR")
         String role,
 
         @Size(max = 300)

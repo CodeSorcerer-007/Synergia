@@ -28,6 +28,8 @@ import {
   CardHeader,
   CardTitle,
   ProgressBar,
+  ShowcaseBadge,
+  ShowcaseNotice,
   statusToBadgeVariant,
 } from '@/components/ui/primitives';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
@@ -77,7 +79,12 @@ export function WorkspacePage() {
     enabled: Boolean(overviewQuery.data?.challengeId),
   });
 
+  const wsReady = Boolean(overviewQuery.data?.id);
+
   useEffect(() => {
+    if (!wsReady) {
+      return undefined;
+    }
     let active = true;
     let retryTimer = null;
     const brokerUrl = resolveWsBrokerUrl();
@@ -138,7 +145,7 @@ export function WorkspacePage() {
         stompRef.current = null;
       }
     };
-  }, [workspaceId, queryClient]);
+  }, [workspaceId, wsReady, queryClient]);
 
   const inviteMemberMutation = useMutation({
     mutationFn: (payload) => api.post(`/teams/${overviewQuery.data.team.id}/invitations`, payload),
@@ -223,6 +230,7 @@ export function WorkspacePage() {
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant={statusToBadgeVariant(ws.status)}>{humanizeToken(ws.status)}</Badge>
               <Badge variant="outline">{humanizeToken(ws.workspaceRole)}</Badge>
+              {ws.showcase ? <ShowcaseBadge kind="workspace" /> : null}
               {ws.challengeDueAt ? (
                 <span className="text-xs text-[var(--text-muted)]">
                   Challenge due {formatDate(ws.challengeDueAt)}
@@ -269,6 +277,8 @@ export function WorkspacePage() {
           </div>
         </div>
       </header>
+
+      {ws.showcase ? <ShowcaseNotice kind="workspace" /> : null}
 
       {/* Guided Next Step Strip */}
       {(() => {
@@ -409,6 +419,11 @@ export function WorkspacePage() {
                         type="button"
                         size="xs"
                         variant="outline"
+                        aria-label={
+                          copiedCode
+                            ? 'Team invite code copied'
+                            : `Copy team invite code ${ws.team.inviteCode}`
+                        }
                         onClick={async () => {
                           try {
                             await navigator.clipboard.writeText(ws.team.inviteCode);

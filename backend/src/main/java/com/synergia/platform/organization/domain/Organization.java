@@ -41,6 +41,9 @@ public class Organization {
     @Column(nullable = false, length = 32)
     private String status = "ACTIVE";
 
+    @Column(name = "is_showcase", nullable = false)
+    private boolean showcase;
+
     @Column(name = "created_by", nullable = false)
     private UUID createdBy;
 
@@ -98,6 +101,8 @@ public class Organization {
     }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; this.updatedAt = Instant.now(); }
+    public boolean isShowcase() { return showcase; }
+    public void setShowcase(boolean showcase) { this.showcase = showcase; }
     public UUID getCreatedBy() { return createdBy; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }

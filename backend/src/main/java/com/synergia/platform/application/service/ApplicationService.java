@@ -20,6 +20,7 @@ import com.synergia.platform.common.pagination.PageResponse;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.common.validation.UrlValidator;
 import com.synergia.platform.notification.service.NotificationService;
+import com.synergia.platform.organization.repository.OrganizationMemberRepository;
 import com.synergia.platform.team.domain.Team;
 import com.synergia.platform.team.domain.TeamMember;
 import com.synergia.platform.team.repository.TeamMemberRepository;
@@ -59,6 +60,7 @@ public class ApplicationService {
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final RealtimeSessionRegistry realtimeSessionRegistry;
+    private final OrganizationMemberRepository organizationMemberRepository;
 
     public ApplicationService(
         ChallengeApplicationRepository applicationRepository,
@@ -72,7 +74,8 @@ public class ApplicationService {
         UserProfileRepository profileRepository,
         NotificationService notificationService,
         AuditService auditService,
-        RealtimeSessionRegistry realtimeSessionRegistry
+        RealtimeSessionRegistry realtimeSessionRegistry,
+        OrganizationMemberRepository organizationMemberRepository
     ) {
         this.applicationRepository = applicationRepository;
         this.eventRepository = eventRepository;
@@ -86,6 +89,7 @@ public class ApplicationService {
         this.notificationService = notificationService;
         this.auditService = auditService;
         this.realtimeSessionRegistry = realtimeSessionRegistry;
+        this.organizationMemberRepository = organizationMemberRepository;
     }
 
     @Transactional
@@ -95,6 +99,23 @@ public class ApplicationService {
 
         if (!"PUBLISHED".equals(challenge.getStatus())) {
             throw new BadRequestException("CHALLENGE_NOT_PUBLISHED", "Applications are only accepted for published challenges.");
+        }
+        if ("ORGANIZATION".equals(challenge.getVisibility())) {
+            boolean orgMember = challenge.getOrganizationId() != null
+                && organizationMemberRepository.findByOrganizationIdAndUserIdAndStatus(
+                    challenge.getOrganizationId(), applicantId, "ACTIVE"
+                ).isPresent();
+            if (!orgMember) {
+                throw new ForbiddenActionException("This challenge is restricted to active members of the sponsoring organization.");
+            }
+        } else if ("INVITE_ONLY".equals(challenge.getVisibility())) {
+            boolean orgMember = challenge.getOrganizationId() != null
+                && organizationMemberRepository.findByOrganizationIdAndUserIdAndStatus(
+                    challenge.getOrganizationId(), applicantId, "ACTIVE"
+                ).isPresent();
+            if (!orgMember && !challenge.getCreatedBy().equals(applicantId)) {
+                throw new ForbiddenActionException("This challenge is invite-only and does not accept unsolicited applications.");
+            }
         }
         Instant now = Instant.now();
         if (challenge.getApplicationOpensAt() != null && now.isBefore(challenge.getApplicationOpensAt())) {
@@ -308,6 +329,15 @@ public class ApplicationService {
         }
         if (!Set.of("SUBMITTED", "UNDER_REVIEW", "SHORTLISTED").contains(app.getStatus())) {
             throw new InvalidStateTransitionException("Application cannot be accepted from status " + app.getStatus());
+        }
+        if (challenge.getMaxParticipants() != null) {
+            long acceptedCount = applicationRepository.countByChallengeIdAndStatus(challenge.getId(), "ACCEPTED");
+            if (acceptedCount >= challenge.getMaxParticipants()) {
+                throw new ConflictException(
+                    "CHALLENGE_FULL",
+                    "Challenge has reached its maximum capacity of " + challenge.getMaxParticipants() + " accepted participants."
+                );
+            }
         }
 
         String from = app.getStatus();

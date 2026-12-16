@@ -83,7 +83,11 @@ public final class SolutionDtos {
         boolean sampleDemo,
         List<ImpactMetricDto> impactMetrics,
         Instant publishedAt
-    ) {}
+    ) {
+        public boolean isShowcase() {
+            return sampleDemo;
+        }
+    }
 
     public record SolutionDetailResponse(
         UUID id,
@@ -113,7 +117,11 @@ public final class SolutionDtos {
         boolean canPublisherConfirm,
         Instant confirmedAt,
         Instant publishedAt
-    ) {}
+    ) {
+        public boolean isShowcase() {
+            return sampleDemo;
+        }
+    }
 
     public record ContributionResponse(
         UUID id,
@@ -128,6 +136,7 @@ public final class SolutionDtos {
         String evidenceUrl,
         String verificationStatus,
         String disputeNote,
+        boolean showcase,
         Instant verifiedAt,
         Instant createdAt
     ) {}

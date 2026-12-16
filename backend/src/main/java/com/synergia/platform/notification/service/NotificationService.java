@@ -23,6 +23,8 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @Service
@@ -79,7 +81,17 @@ public class NotificationService {
                 actionUrl,
                 metadata
             ));
-            pushSse(recipientId, toDto(saved));
+            NotificationResponse dto = toDto(saved);
+            if (TransactionSynchronizationManager.isSynchronizationActive()) {
+                TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        pushSse(recipientId, dto);
+                    }
+                });
+            } else {
+                pushSse(recipientId, dto);
+            }
         }
 
         if (pref.isEmailEnabled() && emailDeliveryService.isEmailDeliveryAvailable()) {
@@ -165,7 +177,16 @@ public class NotificationService {
 
     public SseEmitter registerEmitter(UUID userId) {
         SseEmitter emitter = new SseEmitter(180_000L);
-        emitters.computeIfAbsent(userId, _ -> new CopyOnWriteArrayList<>()).add(emitter);
+        var userEmitters = emitters.computeIfAbsent(userId, _ -> new CopyOnWriteArrayList<>());
+        while (userEmitters.size() >= 5) {
+            SseEmitter oldest = userEmitters.remove(0);
+            try {
+                oldest.complete();
+            } catch (Exception ignored) {
+                // Best-effort eviction of oldest emitter when user opens > 5 streams
+            }
+        }
+        userEmitters.add(emitter);
         emitter.onCompletion(() -> removeEmitter(userId, emitter));
         emitter.onTimeout(() -> removeEmitter(userId, emitter));
         emitter.onError(_ -> removeEmitter(userId, emitter));

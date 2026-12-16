@@ -13,7 +13,13 @@ import {
   Switch,
 } from '@/components/ui/primitives';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
-import { EmptyState, InlineAlert, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import {
+  EmptyState,
+  ErrorState,
+  InlineAlert,
+  PageSkeleton,
+  useToast,
+} from '@/components/feedback/Feedback';
 import { formatDateTime, humanizeToken } from '@/lib/formatters';
 import { SettingsNav } from '@/pages/settings/SettingsNav';
 
@@ -102,6 +108,7 @@ export function NotificationsPage() {
             <div className="flex gap-1.5">
               <button
                 type="button"
+                aria-pressed={!unreadOnly}
                 onClick={() => setUnreadOnly(false)}
                 className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer ${
                   !unreadOnly
@@ -113,6 +120,7 @@ export function NotificationsPage() {
               </button>
               <button
                 type="button"
+                aria-pressed={unreadOnly}
                 onClick={() => setUnreadOnly(true)}
                 className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer ${
                   unreadOnly
@@ -127,6 +135,12 @@ export function NotificationsPage() {
 
           {feedQuery.isLoading ? (
             <PageSkeleton rows={2} />
+          ) : feedQuery.isError ? (
+            <ErrorState
+              title="Could not load notifications"
+              message={feedQuery.error?.message}
+              onRetry={() => feedQuery.refetch()}
+            />
           ) : feed.length === 0 ? (
             <EmptyState
               icon={<Bell className="h-5 w-5" aria-hidden="true" />}
@@ -146,10 +160,13 @@ export function NotificationsPage() {
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         {!n.readAt ? (
-                          <span
-                            className="h-2 w-2 rounded-full bg-[var(--accent)]"
-                            aria-label="Unread"
-                          />
+                          <>
+                            <span
+                              className="h-2 w-2 rounded-full bg-[var(--accent)]"
+                              aria-hidden="true"
+                            />
+                            <span className="sr-only">Unread notification</span>
+                          </>
                         ) : null}
                         <p className="text-sm font-semibold text-[var(--text-primary)]">
                           {n.title}
@@ -192,6 +209,15 @@ export function NotificationsPage() {
               <CardTitle>Notification Category Channels</CardTitle>
             </CardHeader>
             <CardContent className="divide-y divide-[var(--border-hairline)]">
+              {prefsQuery.isLoading ? (
+                <PageSkeleton rows={2} />
+              ) : prefsQuery.isError ? (
+                <ErrorState
+                  title="Could not load notification preferences"
+                  message={prefsQuery.error?.message}
+                  onRetry={() => prefsQuery.refetch()}
+                />
+              ) : null}
               {prefs.map((p) => (
                 <div
                   key={p.category}
@@ -206,6 +232,7 @@ export function NotificationsPage() {
                     <label className="flex items-center gap-2 text-[var(--text-secondary)]">
                       <span>In-App</span>
                       <Switch
+                        aria-label={`In-app notifications for ${humanizeToken(p.category)}`}
                         checked={p.inAppEnabled}
                         onCheckedChange={(checked) =>
                           updatePrefMutation.mutate({
@@ -219,6 +246,7 @@ export function NotificationsPage() {
                     <label className="flex items-center gap-2 text-[var(--text-secondary)]">
                       <span>Email</span>
                       <Switch
+                        aria-label={`Email notifications for ${humanizeToken(p.category)}`}
                         checked={p.emailEnabled}
                         onCheckedChange={(checked) =>
                           updatePrefMutation.mutate({
@@ -232,7 +260,7 @@ export function NotificationsPage() {
                   </div>
                 </div>
               ))}
-              {prefs.length === 0 ? (
+              {!prefsQuery.isLoading && !prefsQuery.isError && prefs.length === 0 ? (
                 <InlineAlert
                   tone="info"
                   title="Default channels active"

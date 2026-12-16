@@ -5,7 +5,7 @@ import { api } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
 import { Input, Label, SelectNative } from '@/components/ui/input';
 import { Badge, Card, ProgressBar, statusToBadgeVariant } from '@/components/ui/primitives';
-import { EmptyState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
 import { cn } from '@/lib/utils';
 import { formatDate, humanizeToken } from '@/lib/formatters';
 import { TaskKanbanBoard, TaskListView } from '@/components/workspace/plan/TaskViews';
@@ -130,6 +130,19 @@ export function PlanTab({ workspace }) {
     return <PageSkeleton rows={3} />;
   }
 
+  if (milestonesQuery.isError || tasksQuery.isError) {
+    return (
+      <ErrorState
+        title="Could not load workspace plan"
+        message={milestonesQuery.error?.message || tasksQuery.error?.message}
+        onRetry={() => {
+          milestonesQuery.refetch();
+          tasksQuery.refetch();
+        }}
+      />
+    );
+  }
+
   const milestones = milestonesQuery.data || [];
   const allTasks = tasksQuery.data || [];
   const filteredTasks = searchFilter.trim()
@@ -186,7 +199,7 @@ export function PlanTab({ workspace }) {
                   placeholder="New milestone title..."
                   value={milestoneTitle}
                   onChange={(e) => setMilestoneTitle(e.target.value)}
-                  className="w-52 sm:w-64"
+                  className="w-full sm:w-56"
                 />
               </div>
               <Input
@@ -194,7 +207,7 @@ export function PlanTab({ workspace }) {
                 aria-label="Milestone target date"
                 value={milestoneDue}
                 onChange={(e) => setMilestoneDue(e.target.value)}
-                className="w-36"
+                className="w-full sm:w-36"
               />
               <Button type="submit" size="sm" loading={createMilestoneMutation.isPending}>
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -265,6 +278,7 @@ export function PlanTab({ workspace }) {
             <div className="inline-flex rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 ml-2">
               <button
                 type="button"
+                aria-pressed={viewMode === 'list'}
                 onClick={() => setViewMode('list')}
                 className={cn(
                   'inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium cursor-pointer',
@@ -278,6 +292,7 @@ export function PlanTab({ workspace }) {
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'board'}
                 onClick={() => setViewMode('board')}
                 className={cn(
                   'inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium cursor-pointer',
@@ -293,7 +308,7 @@ export function PlanTab({ workspace }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative">
+            <div className="relative w-full sm:w-auto">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]"
                 aria-hidden="true"
@@ -303,13 +318,13 @@ export function PlanTab({ workspace }) {
                 onChange={(e) => setSearchFilter(e.target.value)}
                 placeholder="Filter tasks..."
                 aria-label="Filter tasks"
-                className="pl-8 w-44"
+                className="pl-8 w-full sm:w-44"
               />
             </div>
 
             {workspace.canWriteCollaboration ? (
               <form
-                className="flex flex-wrap items-center gap-2"
+                className="flex flex-wrap items-center gap-2 w-full sm:w-auto"
                 onSubmit={(e) => {
                   e.preventDefault();
                   if (taskTitle.trim().length < 2) return;
@@ -326,14 +341,14 @@ export function PlanTab({ workspace }) {
                   placeholder="New task title..."
                   value={taskTitle}
                   onChange={(e) => setTaskTitle(e.target.value)}
-                  className="w-48 sm:w-56"
+                  className="w-full sm:w-52"
                 />
                 {milestones.length > 0 ? (
                   <SelectNative
                     aria-label="Task milestone"
                     value={taskMilestoneId}
                     onChange={(e) => setTaskMilestoneId(e.target.value)}
-                    className="w-36"
+                    className="w-full sm:w-36"
                   >
                     <option value="">No milestone</option>
                     {milestones.map((ms) => (

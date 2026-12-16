@@ -238,7 +238,7 @@ public class UserService {
         );
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public PersonalDataExportResponse exportPersonalData(UUID userId) {
         MyProfileResponse me = getMe(userId);
         auditService.record("USER_DATA_EXPORTED", "USER", userId, Map.of());

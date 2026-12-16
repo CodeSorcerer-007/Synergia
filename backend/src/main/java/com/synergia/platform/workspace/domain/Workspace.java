@@ -26,6 +26,9 @@ public class Workspace {
     @Column(nullable = false, length = 32)
     private String status = "ACTIVE";
 
+    @Column(name = "is_showcase", nullable = false)
+    private boolean showcase;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -52,6 +55,8 @@ public class Workspace {
     public void setTitle(String title) { this.title = title; this.updatedAt = Instant.now(); }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; this.updatedAt = Instant.now(); }
+    public boolean isShowcase() { return showcase; }
+    public void setShowcase(boolean showcase) { this.showcase = showcase; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

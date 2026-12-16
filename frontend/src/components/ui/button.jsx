@@ -9,7 +9,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary:
-          'bg-[var(--accent)] text-[var(--accent-fg)] shadow-[var(--shadow-xs)] hover:bg-[var(--accent-hover)] active:bg-[var(--accent-active)]',
+          'bg-[var(--accent-solid)] text-[var(--accent-fg)] shadow-[var(--shadow-xs)] hover:bg-[var(--accent-solid-hover)] active:bg-[var(--accent-solid-active)]',
         secondary:
           'bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-hairline)] hover:bg-[var(--bg-muted)] hover:border-[var(--border-strong)]',
         outline:
@@ -19,7 +19,7 @@ export const buttonVariants = cva(
         subtle:
           'bg-[var(--accent-soft)] text-[var(--accent)] border border-[var(--accent-border)] hover:brightness-95',
         danger:
-          'bg-[var(--danger)] text-white shadow-[var(--shadow-xs)] hover:bg-[var(--danger-hover)]',
+          'bg-[var(--danger-solid)] text-white shadow-[var(--shadow-xs)] hover:bg-[var(--danger-solid-hover)]',
         link: 'text-[var(--accent)] underline-offset-4 hover:underline px-0 h-auto',
       },
       size: {

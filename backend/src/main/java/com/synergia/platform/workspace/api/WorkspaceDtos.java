@@ -26,6 +26,7 @@ public final class WorkspaceDtos {
         long openTaskCount,
         String nextMilestoneTitle,
         Instant nextMilestoneDueAt,
+        boolean showcase,
         Instant updatedAt
     ) {}
 
@@ -50,6 +51,7 @@ public final class WorkspaceDtos {
         long doneTasks,
         long blockedTasks,
         List<MilestoneResponse> milestones,
+        boolean showcase,
         Instant createdAt
     ) {}
 

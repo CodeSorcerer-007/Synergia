@@ -136,7 +136,10 @@ export function TabsTrigger({ className, ...props }) {
 export function TabsContent({ className, ...props }) {
   return (
     <TabsPrimitive.Content
-      className={cn('mt-5 focus-visible:outline-none', className)}
+      className={cn(
+        'mt-5 rounded-[var(--radius-md)] focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-2',
+        className
+      )}
       {...props}
     />
   );

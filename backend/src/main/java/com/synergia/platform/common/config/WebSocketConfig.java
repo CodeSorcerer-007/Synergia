@@ -137,6 +137,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                     sessionRegistry.removeSubscription(sessionId, accessor.getSubscriptionId());
                 } else if (StompCommand.SEND.equals(command)) {
                     requireActiveSessionPrincipal(accessor);
+                    throw new ForbiddenActionException("Direct client publishing to STOMP destinations is not permitted.");
                 } else if (StompCommand.DISCONNECT.equals(command)) {
                     sessionRegistry.unregisterTransportSession(sessionId);
                 }

@@ -4,8 +4,8 @@ import { api } from '@/lib/api/client';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { ChallengeCard } from '@/components/challenges/ChallengeCard';
 import { Button } from '@/components/ui/button';
-import { SectionHeader } from '@/components/ui/primitives';
-import { CardGridSkeleton, ErrorState } from '@/components/feedback/Feedback';
+import { SectionHeader, ShowcaseNotice } from '@/components/ui/primitives';
+import { CardGridSkeleton, EmptyState, ErrorState } from '@/components/feedback/Feedback';
 import { HeroSection } from '@/pages/landing/HeroSection';
 import {
   AudienceAndWorkspaceSections,
@@ -14,7 +14,7 @@ import {
 import { SolutionsAndTrustSections } from '@/pages/landing/SolutionsAndTrustSection';
 
 export function LandingPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, capabilities } = useAuth();
 
   const challengesQuery = useQuery({
     queryKey: ['landing', 'challenges'],
@@ -27,6 +27,7 @@ export function LandingPage() {
   });
 
   const challenges = challengesQuery.data?.content || [];
+  const hasShowcase = challenges.some((c) => c.showcase) || capabilities?.showcaseCatalogEnabled;
 
   return (
     <div className="divide-y divide-[var(--border-hairline)]">
@@ -34,10 +35,14 @@ export function LandingPage() {
       <HowItWorksStrip />
 
       <section className="py-12 sm:py-16">
-        <div className="synergia-container space-y-8">
+        <div className="synergia-container space-y-6">
           <SectionHeader
             title="Open challenges seeking project teams"
-            description="Active briefs published by Indian municipal corporations, watershed trusts, transit labs, clinics, and schools."
+            description={
+              hasShowcase
+                ? 'Active organization briefs alongside clearly labeled showcase examples illustrating real civic, climate, healthcare, and education workflows.'
+                : 'Active briefs published by organizations with structured evaluation criteria, timelines, and team workspaces.'
+            }
             actions={
               <Button asChild variant="outline" size="sm">
                 <Link to="/challenges">Browse all challenges</Link>
@@ -45,12 +50,26 @@ export function LandingPage() {
             }
           />
 
+          {hasShowcase ? <ShowcaseNotice compact /> : null}
+
           {challengesQuery.isLoading ? (
             <CardGridSkeleton count={6} />
           ) : challengesQuery.isError ? (
             <ErrorState
               message="Could not fetch challenges right now."
               onRetry={() => challengesQuery.refetch()}
+            />
+          ) : challenges.length === 0 ? (
+            <EmptyState
+              title="No open challenges yet"
+              description="Create an organization to publish the first real-world challenge brief for builders."
+              action={
+                <Button asChild size="sm">
+                  <Link to={isAuthenticated ? '/organizations/new' : '/register'}>
+                    {isAuthenticated ? 'Create Organization' : 'Register to Publish'}
+                  </Link>
+                </Button>
+              }
             />
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

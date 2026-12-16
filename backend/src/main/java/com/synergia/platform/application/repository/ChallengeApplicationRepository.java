@@ -17,6 +17,8 @@ public interface ChallengeApplicationRepository extends JpaRepository<ChallengeA
 
     Optional<ChallengeApplication> findFirstByChallengeIdAndApplicantIdOrderByCreatedAtDesc(UUID challengeId, UUID applicantId);
 
+    long countByChallengeIdAndStatus(UUID challengeId, String status);
+
     @Query("""
         SELECT COUNT(a) > 0 FROM ChallengeApplication a
         WHERE a.challengeId = :challengeId

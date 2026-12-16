@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
@@ -32,7 +33,13 @@ public class EmailDeliveryService {
         this.properties = properties;
         this.logRepository = logRepository;
         this.mailSender = mailSenderProvider.getIfAvailable();
-        this.restClient = restClientBuilder.baseUrl("https://api.resend.com").build();
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(java.time.Duration.ofSeconds(5));
+        requestFactory.setReadTimeout(java.time.Duration.ofSeconds(10));
+        this.restClient = restClientBuilder
+            .requestFactory(requestFactory)
+            .baseUrl("https://api.resend.com")
+            .build();
     }
 
     public String effectiveMode() {

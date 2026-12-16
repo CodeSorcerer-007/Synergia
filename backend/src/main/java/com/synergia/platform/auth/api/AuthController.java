@@ -3,6 +3,7 @@ package com.synergia.platform.auth.api;
 import com.synergia.platform.auth.api.AuthDtos.*;
 import com.synergia.platform.auth.service.AuthService;
 import com.synergia.platform.common.config.AppProperties;
+import com.synergia.platform.common.exception.ForbiddenActionException;
 import com.synergia.platform.common.security.ClientIpResolver;
 import com.synergia.platform.common.security.CookieUtil;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
@@ -67,6 +68,7 @@ public class AuthController {
 
     @PostMapping("/refresh")
     public ResponseEntity<AuthResponse> refresh(HttpServletRequest httpReq, HttpServletResponse httpRes) {
+        verifyCookieRequestOrigin(httpReq);
         String rawRefresh = cookieUtil.extractRefreshToken(httpReq);
         var result = authService.refresh(rawRefresh, extractClientIp(httpReq), httpReq.getHeader("User-Agent"));
         addRefreshCookie(httpRes, result.rawRefreshToken());
@@ -75,6 +77,7 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest httpReq, HttpServletResponse httpRes) {
+        verifyCookieRequestOrigin(httpReq);
         String rawRefresh = cookieUtil.extractRefreshToken(httpReq);
         authService.logout(rawRefresh);
         httpRes.addHeader(HttpHeaders.SET_COOKIE, cookieUtil.clearRefreshCookie().toString());
@@ -139,5 +142,26 @@ public class AuthController {
 
     private String extractClientIp(HttpServletRequest req) {
         return clientIpResolver.resolve(req);
+    }
+
+    private void verifyCookieRequestOrigin(HttpServletRequest req) {
+        String origin = req.getHeader("Origin");
+        if (origin == null || origin.isBlank()) {
+            return;
+        }
+        String normalizedOrigin = origin.trim().replaceAll("/+$", "");
+        java.util.List<String> allowed = (properties.cors() != null && properties.cors().allowedOrigins() != null)
+            ? properties.cors().allowedOrigins()
+            : java.util.List.of("http://localhost:5173");
+        boolean matched = allowed.stream()
+            .filter(a -> a != null && !a.isBlank())
+            .map(a -> a.trim().replaceAll("/+$", ""))
+            .anyMatch(pattern -> pattern.equalsIgnoreCase(normalizedOrigin)
+                || (pattern.contains("*") && normalizedOrigin.matches(
+                    pattern.replace(".", "\\.").replace("*", ".*")
+                )));
+        if (!matched) {
+            throw new ForbiddenActionException("Cross-origin cookie request is not permitted.");
+        }
     }
 }

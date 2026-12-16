@@ -12,6 +12,7 @@ import {
   LogOut,
   Menu,
   Moon,
+  Presentation,
   Settings,
   ShieldAlert,
   Sun,
@@ -89,7 +90,7 @@ export function AppShell({ children }) {
       <div className="min-h-screen flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[var(--z-toast)] focus:rounded-[var(--radius-md)] focus:bg-[var(--accent)] focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[var(--z-toast)] focus:rounded-[var(--radius-md)] focus:bg-[var(--accent-solid)] focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white"
         >
           Skip to main content
         </a>
@@ -178,7 +179,7 @@ export function AppShell({ children }) {
                       >
                         <Bell className="h-4 w-4" aria-hidden="true" />
                         {unreadCount > 0 ? (
-                          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent)] px-1 text-[10px] font-semibold text-white tnum">
+                          <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--accent-solid)] px-1 text-[10px] font-semibold text-white tnum">
                             {unreadCount > 9 ? '9+' : unreadCount}
                           </span>
                         ) : null}
@@ -338,6 +339,11 @@ export function AppShell({ children }) {
                     <NavLink to="/workspaces" className={navLinkClass}>
                       Workspaces
                     </NavLink>
+                    {user?.username ? (
+                      <NavLink to={`/builders/${user.username}`} className={navLinkClass}>
+                        Public Profile
+                      </NavLink>
+                    ) : null}
                     <NavLink to="/settings/profile" className={navLinkClass}>
                       Profile &amp; Settings
                     </NavLink>
@@ -395,6 +401,10 @@ export function AppShell({ children }) {
                     <span className="rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 font-mono text-[11px] text-[var(--accent)]">
                       Local Demo Active
                     </span>
+                  ) : capabilities?.showcaseCatalogEnabled ? (
+                    <span className="rounded-[var(--radius-sm)] border border-[var(--warning-border)] bg-[var(--warning-soft)] px-2 py-0.5 font-mono text-[11px] text-[var(--warning)]">
+                      Illustrative Showcase Catalog
+                    </span>
                   ) : null}
                 </div>
               </div>
@@ -422,6 +432,11 @@ export function AppShell({ children }) {
                   <li>
                     <Link to="/for-organizations" className="hover:text-[var(--text-primary)]">
                       For Organizations
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/presentation" className="hover:text-[var(--text-primary)]">
+                      Project Presentation
                     </Link>
                   </li>
                 </ul>
@@ -476,7 +491,16 @@ export function AppShell({ children }) {
 
             <div className="mt-10 flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:justify-between">
               <p>SYNERGIA: Problems turned into tested solutions</p>
-              <p>Clear scoring rules, private team spaces, zero payment fees</p>
+              <div className="flex flex-wrap items-center gap-3">
+                <span>Clear scoring rules, private team spaces, zero payment fees</span>
+                <Link
+                  to="/presentation"
+                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                >
+                  <Presentation className="h-3 w-3" aria-hidden="true" />
+                  <span>Project Deck</span>
+                </Link>
+              </div>
             </div>
           </div>
         </footer>

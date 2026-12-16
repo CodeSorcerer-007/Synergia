@@ -30,9 +30,20 @@ class SecurityAndAuthIT extends AbstractIntegrationTest {
         assertEquals(8, actor.recoveryCodes().size());
         assertTrue(actor.refreshCookieHeader().contains("synergia_refresh="));
 
-        // 1. Rotate refresh token once -> succeeds and issues new cookie
+        // 1. Cross-origin refresh with disallowed Origin header is rejected (403 Forbidden)
+        assertThrows(HttpClientErrorException.Forbidden.class, () ->
+            client().post()
+                .uri("/auth/refresh")
+                .header(HttpHeaders.ORIGIN, "https://evil.example.com")
+                .header(HttpHeaders.COOKIE, actor.refreshCookieHeader())
+                .retrieve()
+                .toBodilessEntity()
+        );
+
+        // 2. Rotate refresh token once with allowed Origin -> succeeds and issues new cookie
         ResponseEntity<Map<String, Object>> refreshed = client().post()
             .uri("/auth/refresh")
+            .header(HttpHeaders.ORIGIN, "http://localhost:5173")
             .header(HttpHeaders.COOKIE, actor.refreshCookieHeader())
             .retrieve()
             .toEntity(MAP_TYPE);

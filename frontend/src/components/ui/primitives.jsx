@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   FileCheck2,
   AlertCircle,
+  FlaskConical,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -212,20 +213,80 @@ const VERIFICATION_META = {
   },
 };
 
-export function VerificationBadge({ status, showIcon = true, className }) {
+export function VerificationBadge({ status, showcase = false, showIcon = true, className }) {
   const key = (status || 'SELF_REPORTED').toUpperCase();
   const meta = VERIFICATION_META[key] || {
     label: String(key).replaceAll('_', ' '),
     variant: 'default',
     Icon: AlertCircle,
   };
-  const Icon = meta.Icon;
+  const Icon = showcase ? FlaskConical : meta.Icon;
+
+  if (showcase) {
+    return (
+      <Badge
+        variant="outline"
+        className={className}
+        title="Illustrative showcase record — not an independently verified real-world outcome"
+      >
+        {showIcon ? <Icon className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
+        <span>Showcase · {meta.label}</span>
+      </Badge>
+    );
+  }
 
   return (
     <Badge variant={meta.variant} className={className}>
       {showIcon ? <Icon className="h-3 w-3 shrink-0" aria-hidden="true" /> : null}
       <span>{meta.label}</span>
     </Badge>
+  );
+}
+
+const SHOWCASE_LABELS = {
+  challenge: 'Showcase Brief',
+  organization: 'Sample Organization',
+  solution: 'Illustrative Solution',
+  workspace: 'Showcase Workspace',
+  contribution: 'Showcase Record',
+};
+
+export function ShowcaseBadge({ kind = 'challenge', className }) {
+  const label = SHOWCASE_LABELS[kind] || 'Showcase';
+  return (
+    <Badge
+      variant="warning"
+      className={className}
+      title="Illustrative catalog data seeded to demonstrate platform workflows"
+    >
+      <FlaskConical className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span>{label}</span>
+    </Badge>
+  );
+}
+
+export function ShowcaseNotice({
+  title = 'Illustrative showcase catalog',
+  description = 'Entries marked Showcase or Sample Organization are seeded examples demonstrating SYNERGIA workflows — not independently verified real-world deployments. Real user-created organizations, briefs, and outcomes appear without showcase tags.',
+  compact = false,
+  className,
+}) {
+  return (
+    <div
+      role="note"
+      aria-label={title}
+      className={cn(
+        'flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--warning-border)] bg-[var(--warning-soft)] text-[var(--text-primary)]',
+        compact ? 'px-3 py-2 text-xs' : 'px-4 py-3 text-xs sm:text-sm',
+        className
+      )}
+    >
+      <FlaskConical className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warning)]" aria-hidden="true" />
+      <div className="min-w-0 space-y-0.5 leading-relaxed">
+        <p className="font-medium text-[var(--text-primary)]">{title}</p>
+        <p className="text-xs text-[var(--text-secondary)]">{description}</p>
+      </div>
+    </div>
   );
 }
 

@@ -35,6 +35,9 @@ public class Team {
     @Column(name = "invite_code", unique = true, length = 32)
     private String inviteCode;
 
+    @Column(name = "is_showcase", nullable = false)
+    private boolean showcase;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -69,6 +72,8 @@ public class Team {
     public void setStatus(String status) { this.status = status; this.updatedAt = Instant.now(); }
     public Integer getMaxSize() { return maxSize; }
     public String getInviteCode() { return inviteCode; }
+    public boolean isShowcase() { return showcase; }
+    public void setShowcase(boolean showcase) { this.showcase = showcase; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

@@ -89,7 +89,7 @@ export function HeroSection({ isAuthenticated }) {
     <section className="bg-[var(--bg-canvas)]">
       <div className="synergia-container py-12 sm:py-16 lg:py-20">
         <div className="grid gap-10 lg:grid-cols-12 lg:items-center">
-          <div className="lg:col-span-6 space-y-6">
+          <div className="min-w-0 lg:col-span-6 space-y-6">
             <p className="text-sm font-medium text-[var(--accent)]">
               Civic and community problem solving
             </p>
@@ -139,7 +139,7 @@ export function HeroSection({ isAuthenticated }) {
             </dl>
           </div>
 
-          <div className="lg:col-span-6">
+          <div className="min-w-0 lg:col-span-6">
             <Card variant="elevated" className="overflow-hidden">
               <div className="flex items-center justify-between border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-4 py-2.5">
                 <span className="text-xs font-medium text-[var(--text-secondary)]">

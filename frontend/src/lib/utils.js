@@ -82,6 +82,26 @@ export function sanitizeRedirectPath(rawRedirect, fallback = '/dashboard') {
 }
 
 /**
+ * Guard external links rendered in `<a href>` so only safe http(s) URLs are clickable.
+ * @param {string | null | undefined} rawUrl
+ * @returns {string | null}
+ */
+export function safeExternalHref(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return null;
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.href;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Resolve STOMP WebSocket broker URL across Vite proxy, direct env override, and Vercel -> Render.
  * @returns {string}
  */

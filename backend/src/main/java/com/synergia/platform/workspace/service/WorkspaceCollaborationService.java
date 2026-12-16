@@ -109,13 +109,24 @@ public class WorkspaceCollaborationService {
                 .forEach(w -> wsMap.put(w.getId(), w));
         }
 
-        for (EvaluatorAssignment ea : evaluatorAssignmentRepository.findByEvaluatorId(userId)) {
-            if (ea.getWorkspaceId() != null) {
-                workspaceRepository.findById(ea.getWorkspaceId()).ifPresent(w -> wsMap.putIfAbsent(w.getId(), w));
-            } else {
-                workspaceRepository.findByChallengeIdOrderByCreatedAtDesc(ea.getChallengeId())
-                    .forEach(w -> wsMap.putIfAbsent(w.getId(), w));
-            }
+        List<EvaluatorAssignment> evalAssignments = evaluatorAssignmentRepository.findByEvaluatorId(userId);
+        List<UUID> assignedWsIds = evalAssignments.stream()
+            .map(ea -> ea.getWorkspaceId())
+            .filter(id -> id != null)
+            .distinct()
+            .toList();
+        if (!assignedWsIds.isEmpty()) {
+            workspaceRepository.findAllById(assignedWsIds)
+                .forEach(w -> wsMap.putIfAbsent(w.getId(), w));
+        }
+        List<UUID> assignedChallengeIds = evalAssignments.stream()
+            .filter(ea -> ea.getWorkspaceId() == null)
+            .map(ea -> ea.getChallengeId())
+            .distinct()
+            .toList();
+        if (!assignedChallengeIds.isEmpty()) {
+            workspaceRepository.findByChallengeIdIn(assignedChallengeIds)
+                .forEach(w -> wsMap.putIfAbsent(w.getId(), w));
         }
 
         if (wsMap.isEmpty()) {
@@ -151,20 +162,22 @@ public class WorkspaceCollaborationService {
                 .findFirst().orElse(null);
 
             String role = roleByTeam.getOrDefault(w.getTeamId(), "EVALUATOR");
+            boolean maskBlind = "EVALUATOR".equals(role) && c != null && c.isBlindEvaluation();
             out.add(new MyWorkspaceSummaryResponse(
                 w.getId(),
-                w.getTitle(),
+                maskBlind ? "Blind Evaluation Workspace" : w.getTitle(),
                 w.getStatus(),
                 w.getChallengeId(),
                 c != null ? c.getSlug() : "",
                 c != null ? c.getTitle() : "Challenge",
                 w.getTeamId(),
-                t != null ? t.getName() : "Team",
+                maskBlind ? "Anonymous Team (Blind Review)" : (t != null ? t.getName() : "Team"),
                 role,
                 pct,
                 openTasks,
                 nextMs != null ? nextMs.getTitle() : null,
                 nextMs != null ? nextMs.getDueAt() : null,
+                w.isShowcase(),
                 w.getUpdatedAt()
             ));
         }
@@ -193,9 +206,10 @@ public class WorkspaceCollaborationService {
 
         List<MilestoneResponse> milestoneDtos = planningService.buildMilestoneResponses(milestones, tasks);
 
+        boolean maskBlind = ch.isBlindEvaluation() && ctx.isEvaluator();
         return new WorkspaceOverviewResponse(
             ws.getId(),
-            ws.getTitle(),
+            maskBlind ? "Blind Evaluation Workspace" : ws.getTitle(),
             ws.getStatus(),
             ch.getId(),
             ch.getSlug(),
@@ -214,36 +228,43 @@ public class WorkspaceCollaborationService {
             doneTasks,
             blockedTasks,
             milestoneDtos,
+            ws.isShowcase(),
             ws.getCreatedAt()
         );
     }
 
     @Transactional(readOnly = true)
     public List<ActivityEventItem> getWorkspaceActivity(UUID workspaceId, SynergiaUserPrincipal actor) {
-        accessGuard.requireReadAccess(workspaceId, actor);
+        var ctx = accessGuard.requireReadAccess(workspaceId, actor);
+        boolean maskBlind = ctx.challenge().isBlindEvaluation() && ctx.isEvaluator();
         List<Milestone> milestones = milestoneRepository.findByWorkspaceIdOrderBySortOrderAscCreatedAtAsc(workspaceId);
         List<Task> tasks = taskRepository.findByWorkspaceIdOrderByCreatedAtDesc(workspaceId);
         List<ResearchItem> research = researchRepository.findByWorkspaceIdOrderByCreatedAtDesc(workspaceId);
         List<DecisionRecord> decisions = decisionRepository.findByWorkspaceIdOrderByDecidedAtDesc(workspaceId);
         List<TaskComment> comments = commentRepository.findByWorkspaceIdAndTaskIdIsNullOrderByCreatedAtAsc(workspaceId);
 
-        Set<UUID> actorIds = new HashSet<>();
-        milestones.forEach(m -> actorIds.add(m.getCreatedBy()));
-        tasks.forEach(t -> actorIds.add(t.getCreatedBy()));
-        research.forEach(r -> actorIds.add(r.getAddedBy()));
-        decisions.forEach(d -> actorIds.add(d.getOwnerId()));
-        comments.forEach(c -> actorIds.add(c.getAuthorId()));
-
-        Map<UUID, String> names = actorIds.isEmpty() ? Map.of() :
-            profileRepository.findByUserIdIn(actorIds).stream()
-                .collect(Collectors.toMap(p -> p.getUserId(), p -> p.getDisplayName()));
+        Map<UUID, String> names;
+        if (maskBlind) {
+            names = Map.of();
+        } else {
+            Set<UUID> actorIds = new HashSet<>();
+            milestones.forEach(m -> actorIds.add(m.getCreatedBy()));
+            tasks.forEach(t -> actorIds.add(t.getCreatedBy()));
+            research.forEach(r -> actorIds.add(r.getAddedBy()));
+            decisions.forEach(d -> actorIds.add(d.getOwnerId()));
+            comments.forEach(c -> actorIds.add(c.getAuthorId()));
+            names = actorIds.isEmpty() ? Map.of() :
+                profileRepository.findByUserIdIn(actorIds).stream()
+                    .collect(Collectors.toMap(p -> p.getUserId(), p -> p.getDisplayName()));
+        }
+        String fallbackName = maskBlind ? "Team Participant" : "Member";
 
         List<ActivityEventItem> items = new ArrayList<>();
-        milestones.forEach(m -> items.add(new ActivityEventItem("MILESTONE", "Milestone: " + m.getTitle(), names.getOrDefault(m.getCreatedBy(), "Member"), m.getCreatedAt())));
-        tasks.stream().limit(25).forEach(t -> items.add(new ActivityEventItem("TASK", "Task [" + t.getStatus() + "]: " + t.getTitle(), names.getOrDefault(t.getCreatedBy(), "Member"), t.getUpdatedAt())));
-        research.forEach(r -> items.add(new ActivityEventItem("RESEARCH", "Research added: " + r.getTitle(), names.getOrDefault(r.getAddedBy(), "Member"), r.getCreatedAt())));
-        decisions.forEach(d -> items.add(new ActivityEventItem("DECISION", "Decision [" + d.getStatus() + "]: " + d.getTitle(), names.getOrDefault(d.getOwnerId(), "Member"), d.getDecidedAt())));
-        comments.stream().filter(c -> !c.isHidden()).forEach(c -> items.add(new ActivityEventItem("DISCUSSION", "Posted a workspace update", names.getOrDefault(c.getAuthorId(), "Member"), c.getCreatedAt())));
+        milestones.forEach(m -> items.add(new ActivityEventItem("MILESTONE", "Milestone: " + m.getTitle(), names.getOrDefault(m.getCreatedBy(), fallbackName), m.getCreatedAt())));
+        tasks.stream().limit(25).forEach(t -> items.add(new ActivityEventItem("TASK", "Task [" + t.getStatus() + "]: " + t.getTitle(), names.getOrDefault(t.getCreatedBy(), fallbackName), t.getUpdatedAt())));
+        research.forEach(r -> items.add(new ActivityEventItem("RESEARCH", "Research added: " + r.getTitle(), names.getOrDefault(r.getAddedBy(), fallbackName), r.getCreatedAt())));
+        decisions.forEach(d -> items.add(new ActivityEventItem("DECISION", "Decision [" + d.getStatus() + "]: " + d.getTitle(), names.getOrDefault(d.getOwnerId(), fallbackName), d.getDecidedAt())));
+        comments.stream().filter(c -> !c.isHidden()).forEach(c -> items.add(new ActivityEventItem("DISCUSSION", "Posted a workspace update", names.getOrDefault(c.getAuthorId(), fallbackName), c.getCreatedAt())));
 
         items.sort(Comparator.comparing((ActivityEventItem item) -> item.timestamp()).reversed());
         return items.stream().limit(40).toList();

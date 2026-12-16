@@ -56,11 +56,17 @@ public class Notification {
         this.id = id;
         this.recipientId = recipientId;
         this.category = category;
-        this.title = title;
-        this.body = body;
-        this.actionUrl = actionUrl;
+        this.title = clamp(title, 200);
+        this.body = clamp(body, 600);
+        this.actionUrl = actionUrl != null && actionUrl.length() > 512 ? actionUrl.substring(0, 512) : actionUrl;
         this.metadata = metadata != null ? metadata : Map.of();
         this.createdAt = Instant.now();
+    }
+
+    private static String clamp(String value, int maxLen) {
+        if (value == null) return "";
+        if (value.length() <= maxLen) return value;
+        return value.substring(0, Math.max(0, maxLen - 3)) + "...";
     }
 
     public UUID getId() { return id; }

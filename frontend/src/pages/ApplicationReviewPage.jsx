@@ -171,6 +171,7 @@ export function ApplicationReviewPage() {
             <button
               key={tab.id}
               type="button"
+              aria-pressed={statusFilter === tab.id}
               onClick={() => setStatusFilter(tab.id)}
               className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                 statusFilter === tab.id
