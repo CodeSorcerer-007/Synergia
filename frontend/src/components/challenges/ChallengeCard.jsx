@@ -13,8 +13,8 @@ export function ChallengeCard({ challenge }) {
         ? 'Off-platform award'
         : null;
 
-  const visibleSkills = challenge.requiredSkills?.slice(0, 3) || [];
-  const extraSkillCount = Math.max(0, (challenge.requiredSkills?.length || 0) - 3);
+  const visibleSkills = challenge.requiredSkills?.slice(0, 2) || [];
+  const extraSkillCount = Math.max(0, (challenge.requiredSkills?.length || 0) - 2);
 
   return (
     <Card variant="interactive" className="group flex h-full flex-col justify-between p-5">
@@ -95,9 +95,9 @@ export function ChallengeCard({ challenge }) {
             </Badge>
           ))}
           {extraSkillCount > 0 ? (
-            <span className="text-[11px] font-medium text-[var(--text-muted)] px-1 tnum">
+            <Badge variant="neutral" className="tnum">
               +{extraSkillCount}
-            </span>
+            </Badge>
           ) : null}
         </div>
       </div>

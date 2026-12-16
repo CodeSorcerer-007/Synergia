@@ -265,17 +265,22 @@ export function SolutionsPage() {
                   </p>
 
                   {sol.impactMetrics?.length ? (
-                    <div className="grid gap-2 sm:grid-cols-2 pt-1">
+                    <div
+                      className={cn(
+                        'grid gap-2 pt-1',
+                        sol.impactMetrics.length === 1 ? 'grid-cols-1' : 'sm:grid-cols-2'
+                      )}
+                    >
                       {sol.impactMetrics.slice(0, 4).map((m) => (
                         <div
                           key={m.id}
                           className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-2.5 text-xs"
                         >
                           <div className="flex items-baseline justify-between gap-2">
-                            <span className="truncate text-[var(--text-secondary)]">
+                            <span className="min-w-0 truncate text-[var(--text-secondary)]">
                               {m.metricName}
                             </span>
-                            <span className="font-mono font-semibold text-[var(--text-primary)] tnum">
+                            <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-[var(--text-primary)] tnum">
                               {formatMetricValue(m.metricValue, m.unit)}
                             </span>
                           </div>

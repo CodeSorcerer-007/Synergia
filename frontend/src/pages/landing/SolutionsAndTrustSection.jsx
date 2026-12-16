@@ -58,10 +58,10 @@ export function SolutionsAndTrustSections({ solutionsQuery, isAuthenticated }) {
                       <div className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-2.5 text-xs space-y-1">
                         {sol.impactMetrics.slice(0, 2).map((m) => (
                           <div key={m.id} className="flex items-center justify-between gap-2">
-                            <span className="truncate text-[var(--text-secondary)]">
+                            <span className="min-w-0 truncate text-[var(--text-secondary)]">
                               {m.metricName}
                             </span>
-                            <span className="font-mono font-semibold text-[var(--text-primary)] tnum">
+                            <span className="shrink-0 whitespace-nowrap font-mono font-semibold text-[var(--text-primary)] tnum">
                               {formatMetricValue(m.metricValue, m.unit)}
                             </span>
                           </div>
