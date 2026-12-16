@@ -207,7 +207,7 @@ public class AuthService {
         rateLimiter.checkLimit("auth-login-ip-email", ipEmailKey, 10, Duration.ofMinutes(5));
 
         Optional<User> userOpt = userRepository.findByNormalizedEmail(normalizedEmail);
-        String hashToVerify = userOpt.map(User::getPasswordHash).orElse(dummyPasswordHash);
+        String hashToVerify = userOpt.map(u -> u.getPasswordHash()).orElse(dummyPasswordHash);
         boolean passwordMatches = passwordEncoder.matches(req.password(), hashToVerify);
         if (userOpt.isEmpty() || !passwordMatches) {
             throw new UnauthorizedException("Invalid email or password.");

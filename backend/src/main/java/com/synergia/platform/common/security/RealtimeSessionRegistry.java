@@ -35,8 +35,11 @@ public class RealtimeSessionRegistry {
     }
 
     public void registerTransportSession(WebSocketSession session) {
-        if (session != null && session.getId() != null) {
-            sessionsById.put(session.getId(), session);
+        if (session != null) {
+            String sessionId = session.getId();
+            if (!sessionId.isBlank()) {
+                sessionsById.put(sessionId, session);
+            }
         }
     }
 

@@ -6,6 +6,7 @@ import com.synergia.platform.user.repository.UserRepository;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -38,7 +39,7 @@ public class UserAuthStateService {
         .expireAfterWrite(Duration.ofSeconds(30))
         .build();
 
-    private final Cache<UUID, Long> localTokenVersions = Caffeine.newBuilder()
+    private final Cache<UUID, AtomicLong> localTokenVersions = Caffeine.newBuilder()
         .maximumSize(20_000)
         .expireAfterWrite(TOKEN_VERSION_TTL)
         .build();
@@ -85,8 +86,8 @@ public class UserAuthStateService {
                 log.debug("Valkey/Redis unavailable reading token version; using local cache: {}", ex.getMessage());
             }
         }
-        Long local = localTokenVersions.getIfPresent(userId);
-        return local != null ? local : 0L;
+        AtomicLong local = localTokenVersions.getIfPresent(userId);
+        return local != null ? local.get() : 0L;
     }
 
     public boolean isTokenVersionValid(UUID userId, Long claimVersion) {
@@ -115,17 +116,18 @@ public class UserAuthStateService {
         stateCache.invalidate(userId);
         if (redisTemplate != null) {
             try {
-                Long next = redisTemplate.opsForValue().increment(REDIS_TV_PREFIX + userId);
-                if (next != null) {
-                    redisTemplate.expire(REDIS_TV_PREFIX + userId, TOKEN_VERSION_TTL);
-                    localTokenVersions.put(userId, next);
-                    return next;
+                long next = redisTemplate.opsForValue().increment(REDIS_TV_PREFIX + userId);
+                redisTemplate.expire(REDIS_TV_PREFIX + userId, TOKEN_VERSION_TTL);
+                AtomicLong local = localTokenVersions.get(userId, _ -> new AtomicLong(0L));
+                if (local != null) {
+                    local.accumulateAndGet(next, (cur, val) -> Math.max(cur, val));
                 }
+                return next;
             } catch (Exception ex) {
                 log.debug("Valkey/Redis unavailable bumping token version; using local cache: {}", ex.getMessage());
             }
         }
-        long next = localTokenVersions.asMap().merge(userId, 1L, Long::sum);
-        return next;
+        AtomicLong local = localTokenVersions.get(userId, _ -> new AtomicLong(0L));
+        return local != null ? local.incrementAndGet() : 1L;
     }
 }

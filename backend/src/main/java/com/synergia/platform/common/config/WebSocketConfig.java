@@ -151,7 +151,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             throw new UnauthorizedException("WebSocket authentication required.");
         }
         var state = userAuthStateService.findCurrentState(principal.userId())
-            .filter(UserAuthStateService.UserAuthState::isActive)
+            .filter(s -> s.isActive())
             .orElseThrow(() -> new UnauthorizedException("Account is no longer active."));
         return new SynergiaUserPrincipal(state.userId(), state.email(), state.platformRole());
     }
@@ -162,7 +162,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
             var payload = wsTicketService.consumeTicket(ticket)
                 .orElseThrow(() -> new UnauthorizedException("Invalid or expired WebSocket ticket."));
             var state = userAuthStateService.findCurrentState(payload.userId())
-                .filter(UserAuthStateService.UserAuthState::isActive)
+                .filter(s -> s.isActive())
                 .orElseThrow(() -> new UnauthorizedException("Account is not active."));
             return new SynergiaUserPrincipal(state.userId(), state.email(), state.platformRole());
         }
@@ -176,7 +176,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 throw new UnauthorizedException("Session has been revoked.");
             }
             var state = userAuthStateService.findCurrentState(userId)
-                .filter(UserAuthStateService.UserAuthState::isActive)
+                .filter(s -> s.isActive())
                 .orElseThrow(() -> new UnauthorizedException("Account is not active."));
             return new SynergiaUserPrincipal(state.userId(), state.email(), state.platformRole());
         }

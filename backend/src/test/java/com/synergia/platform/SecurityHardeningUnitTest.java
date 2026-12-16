@@ -263,14 +263,15 @@ class SecurityHardeningUnitTest {
         // Removing user from wsA closes ONLY sessionA
         int closedForWsA = registry.disconnectUserFromWorkspace(userId, wsA, "Removed from team.");
         assertEquals(1, closedForWsA);
-        verify(sessionA).close(argThat(s -> s.getCode() == CloseStatus.POLICY_VIOLATION.getCode()));
-        verify(sessionB, never()).close(any());
+        verify(sessionA).close(new CloseStatus(CloseStatus.POLICY_VIOLATION.getCode(), "Removed from team."));
+        verify(sessionB).getId();
+        verifyNoMoreInteractions(sessionB);
         assertEquals(1, registry.activeSessionCount(userId));
 
         // Disconnecting user closes remaining sessionB AND closes SSE emitters
         int closedAll = registry.disconnectUser(userId, "Account deactivated.");
         assertEquals(1, closedAll);
-        verify(sessionB).close(argThat(s -> s.getCode() == CloseStatus.POLICY_VIOLATION.getCode()));
+        verify(sessionB).close(new CloseStatus(CloseStatus.POLICY_VIOLATION.getCode(), "Account deactivated."));
         verify(notificationService).closeEmittersForUser(userId);
         assertEquals(0, registry.activeSessionCount(userId));
     }

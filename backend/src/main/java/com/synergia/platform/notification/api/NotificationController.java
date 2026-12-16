@@ -84,7 +84,7 @@ public class NotificationController {
             var payload = wsTicketService.consumeTicket(ticket)
                 .orElseThrow(() -> new UnauthorizedException("Invalid or expired stream ticket."));
             userAuthStateService.findCurrentState(payload.userId())
-                .filter(UserAuthStateService.UserAuthState::isActive)
+                .filter(s -> s.isActive())
                 .orElseThrow(() -> new UnauthorizedException("Account is not active."));
             return notificationService.registerEmitter(payload.userId());
         }
