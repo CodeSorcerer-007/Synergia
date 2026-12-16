@@ -108,7 +108,7 @@ export function SolutionsAndTrustSections({ solutionsQuery, isAuthenticated }) {
             title="Built to protect your team, privacy, and credit"
             actions={
               <Button asChild variant="outline" size="sm">
-                <Link to="/trust-and-safety">Read trust &amp; safety policy</Link>
+                <Link to="/trust-and-safety">Read Trust, Safety &amp; Verification Policy</Link>
               </Button>
             }
           />

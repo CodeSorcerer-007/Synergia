@@ -573,8 +573,8 @@ export function FilesTab({ workspace }) {
                 className="block w-full text-xs text-[var(--text-secondary)] file:mr-3 file:rounded-[var(--radius-sm)] file:border file:border-[var(--border-strong)] file:bg-[var(--bg-subtle)] file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-[var(--text-primary)] hover:file:bg-[var(--bg-muted)] cursor-pointer"
               />
               <p className="text-[11px] text-[var(--text-muted)]">
-                Supports PDF, PNG, JPEG, WebP, Markdown, CSV, JSON, plain text, and ZIP (up to 10
-                MB, magic-byte checked).
+                Supports PDF, DOCX, XLSX, PNG, JPEG, WebP, Markdown, CSV, JSON, plain text, and ZIP
+                (up to 10 MB, magic-byte checked).
               </p>
             </div>
             <Button type="submit" disabled={!selectedFile} loading={uploadMutation.isPending}>

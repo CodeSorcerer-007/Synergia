@@ -26,8 +26,8 @@ flowchart LR
     end
 
     subgraph Data["Persistence & Pluggable Adapters"]
-        PG[("PostgreSQL 17/18\nFlyway V1–V6 · pg_trgm & FTS GIN")]
-        Storage["FileStorageAdapter\n(local disk / S3-R2 / disabled)"]
+        PG[("PostgreSQL 17/18\n41 Tables · Flyway V1–V6 · GIN")]
+        Storage["FileStorageAdapter\n(local disk / S3-B2-R2 / disabled)"]
         Mail["EmailDeliveryService\n(Resend / Mailpit SMTP / disabled)"]
     end
 
@@ -53,7 +53,7 @@ flowchart LR
 - **`application`**: Application submission, visibility & capacity enforcement, shortlisting, clarification Q&A, atomic acceptance (provisions team + private workspace in one transaction), rejection, and withdrawal.
 - **`team`**: Team formation, 12-character CSPRNG invite codes, single-team-per-challenge enforcement, rate-limited invite-code joining, and deterministic skill-based matching (`MatchingService`).
 - **`workspace`**: Private team execution split across `WorkspaceCollaborationService`, `WorkspacePlanningService` (milestones, tasks with optimistic locking, history), `WorkspaceDiscussionService` (scoped `@mentions`), `WorkspaceKnowledgeService` (research library, ADR decisions with flush-safe superseding), and `WorkspaceEventPublisher` (after-commit STOMP broadcasts).
-- **`attachment`**: Pluggable `FileStorageAdapter` (`local` / `s3` / `disabled`) with magic-byte + extension-to-MIME cross-validation, UTF-8/NUL text inspection, after-commit storage deletion, and rollback blob cleanup.
+- **`attachment`**: Pluggable `FileStorageAdapter` (`local` / S3-compatible Backblaze B2 & Cloudflare R2 via `r2` mode / `disabled`) with magic-byte + extension-to-MIME cross-validation, UTF-8/NUL text inspection, after-commit storage deletion, and rollback blob cleanup.
 - **`submission` / `evaluation`**: Versioned deliverables, late-submission extension justification, evaluator assignment, bidirectional blind evaluation masking, rubric scoring, revision requests, and finalization.
 - **`impact`**: Public Impact Registry with full-text + trigram search, baseline metrics, publisher confirmation (blocked on showcase records), and privacy-respecting contribution ledger with dispute workflow.
 - **`moderation`**: Confidential safety reporting across 6 target types, owner appeal workflow (`APPEALED` state), challenge review queue, platform-admin-only audit logs, and peer-moderator/admin restriction protection.
@@ -61,8 +61,8 @@ flowchart LR
 
 ## Frontend SPA Architecture (`frontend/src`)
 
-- **Core Stack**: React 19 (pure JavaScript `.js`/`.jsx`), Vite 7, Tailwind CSS v4, Radix UI primitives, TanStack Query v5, React Hook Form + Zod v4, Framer Motion, Recharts, Lucide React.
-- **Code Splitting & Performance**: Route-level `React.lazy`/`Suspense` across all major views, lazy-loaded `OrgApplicationFunnelChart` (`charts-vendor` isolated from non-org routes), explicit Rollup vendor chunks (`react-vendor`, `radix-vendor`, `charts-vendor`, `realtime-vendor`, `icons-vendor`), and immutable asset caching on `/assets/*`.
+- **Core Stack**: React 19 (pure JavaScript `.js`/`.jsx`), Vite 7, Tailwind CSS v4, Radix UI (`avatar`, `dialog`, `dropdown-menu`, `slot`, `switch`, `tabs`, `tooltip`), TanStack Query v5, React Hook Form + Zod v4, Framer Motion, Recharts, Lucide React.
+- **Code Splitting & Performance**: Route-level `React.lazy`/`Suspense` across all major views (including the `/presentation` animated 7-slide viewer and fullscreen theater mode), lazy-loaded `OrgApplicationFunnelChart` (`charts-vendor` isolated from non-org routes), explicit Rollup vendor chunks (`react-vendor`, `radix-vendor`, `charts-vendor`, `motion-vendor`, `realtime-vendor`, `icons-vendor`), and immutable asset caching on `/assets/*`.
 - **Networking & Realtime**:
   - Vercel `/api/:path*` rewrites transparently to `https://synergia-api.onrender.com/api/:path*` so `SameSite=Lax` refresh cookies operate as first-party cookies.
   - `client.js` coordinates token refresh across tabs via `navigator.locks` + `BroadcastChannel` and retries authenticated attachment downloads transparently on expired tokens.
@@ -72,11 +72,11 @@ flowchart LR
 ## Database & Runtime Modularity
 
 - **PostgreSQL 17/18 (Flyway `V1`–`V6`)**:
-  - `V1__init_schema.sql`: 35 normalized core tables and foreign keys.
+  - `V1__init_schema.sql`: 41 normalized core tables and foreign keys.
   - `V2__taxonomy_defaults.sql`: Challenge categories and curated skill taxonomy.
   - `V3__search_and_performance_indexes.sql`: `pg_trgm` trigram GIN indexes, `solutions` FTS GIN index, and FK/sort indexes.
   - `V4__indian_inr_localization.sql`: `INR` / `Asia/Kolkata` catalog defaults.
-  - `V5__normalize_dev_demo_emails_to_local.sql`: Dev account domain normalization.
+  - `V5__polish_catalog_slugs_and_copy.sql`: Catalog slug & copy alignment, legacy demo link cleanup, and metric typography normalization.
   - `V6__showcase_provenance_and_performance_indexes.sql`: Explicit `is_showcase` provenance columns across `organizations`, `challenges`, `teams`, `workspaces`, `solutions`, and `contribution_records`; clears hardcoded public invite codes on showcase teams; adds 14 composite/partial indexes including partial unique challenge-wide evaluator assignment enforcement.
 - **Reverse Proxy Trust**: `server.forward-headers-strategy` defaults to `none` locally and switches to `native` in [render.yaml](../infrastructure/deployment/render.yaml), paired with `ClientIpResolver` (`SYNERGIA_PROXY_TRUSTED_HOPS=1` in production, `0` locally).
 - **Showcase vs. Dev Seeding**: `PlatformCatalogSeedSupport` loads normalized fixtures from `classpath:seed/catalog-seed.json` to power `DevSeedInitializer` (`@Profile("dev")`) and `ShowcaseCatalogInitializer` (`synergia.showcase.enabled=true`). All seeded showcase entities are explicitly flagged `is_showcase = true` in PostgreSQL and visibly labeled across the UI.

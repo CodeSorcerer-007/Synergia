@@ -422,7 +422,7 @@ export function RegisterPage() {
                 to="/trust-and-safety"
                 className="font-medium text-[var(--accent)] hover:underline"
               >
-                Verification Policy
+                Trust, Safety &amp; Verification Policy
               </Link>
               .
             </span>

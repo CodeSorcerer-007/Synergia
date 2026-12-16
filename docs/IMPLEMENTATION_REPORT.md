@@ -1,7 +1,7 @@
 # SYNERGIA Implementation Report
 
 ## 1. Delivered Modules & Capabilities
-- **Database & Migrations (`V1`–`V6`)**: Normalized 35-table PostgreSQL schema across `V1__init_schema.sql`, `V2__taxonomy_defaults.sql`, `V3__search_and_performance_indexes.sql`, `V4__indian_inr_localization.sql`, `V5__normalize_dev_demo_emails_to_local.sql`, and `V6__showcase_provenance_and_performance_indexes.sql` (`is_showcase` provenance across 6 core tables, showcase invite-code nullification, 14 composite/partial indexes including partial unique challenge-wide evaluator assignment, `pg_trgm` trigram GIN indexes, `solutions` FTS GIN index, audit logs, and transactional outbox events).
+- **Database & Migrations (`V1`–`V6`)**: Normalized 41-table PostgreSQL schema across `V1__init_schema.sql`, `V2__taxonomy_defaults.sql`, `V3__search_and_performance_indexes.sql`, `V4__indian_inr_localization.sql`, `V5__polish_catalog_slugs_and_copy.sql`, and `V6__showcase_provenance_and_performance_indexes.sql` (`is_showcase` provenance across 6 core tables, showcase invite-code nullification, 14 composite/partial indexes including partial unique challenge-wide evaluator assignment, `pg_trgm` trigram GIN indexes, `solutions` FTS GIN index, audit logs, and transactional outbox events).
 - **Backend API (`com.synergia.platform`)**: Java 25 LTS / Spring Boot 4.2 modular monolith exposing REST `/api/v1/*`, STOMP WebSockets (`/ws` with read ACLs and client `SEND` rejection), and after-commit SSE notifications (`/api/v1/notifications/stream`, capped at 5 emitters per user).
 - **Frontend SPA (`frontend/src/`)**: Pure JavaScript (`.js`/`.jsx`) React 19 application featuring semantic light/dark CSS tokens with WCAG 2.2 AA solid button contrast (`--accent-solid`, `--danger-solid`), CSP-compliant external `/theme-init.js`, responsive 360px+ layouts, Zod v4 validated forms, route-level `React.lazy`/`Suspense`, lazy-loaded Recharts `OrgApplicationFunnelChart`, Kanban/List task views with keyboard/touch status controls, ADR decision tracking, rubric evaluation studio, and Public Impact Registry with explicit showcase provenance badges.
 - **Live Cloud Deployment**: Hosted frontend at [https://synergia-zeta.vercel.app](https://synergia-zeta.vercel.app) paired with Render backend [https://synergia-api.onrender.com](https://synergia-api.onrender.com) (`infrastructure/deployment/render.yaml` preserved unchanged).
@@ -24,16 +24,16 @@
 
 ## 3. Verified Execution Results (Local Windows Environment — Java 25 LTS, PostgreSQL 17.4, Node 24)
 - **Backend (`./mvnw clean verify`)**:
-  - Compiled `171` main Java files and `14` test Java files cleanly.
+  - Compiled `170` main Java files and `13` test Java files cleanly.
   - **Surefire Unit Tests**: `31/31` passed (`DomainUnitTest` [8], `MatchingServiceTest` [2], `SecurityAndWorkflowUnitTest` [7], `SecurityHardeningUnitTest` [7], `ShowcaseAndAuthorizationUnitTest` [7]).
-  - **Failsafe PostgreSQL Integration Tests**: `9/9` passed against PostgreSQL 17.4 with Flyway `V1`–`V6` and Hibernate `validate` (`SynergiaPlatformApplicationIT`, `SecurityAndAuthIT` [5], `ChallengeAndApplicationLifecycleIT`, `WorkspaceIsolationAndDeliveryIT`, `ModerationAndPrivacyIT`).
-  - **JaCoCo Coverage**: `LINE 58.7%` (4,142/7,055), `METHOD 55.2%` (1,034/1,872), `CLASS 80.4%` (218/271), `INSTRUCTION 53.6%`.
+  - **Failsafe PostgreSQL Integration Tests**: `9/9` passed against PostgreSQL 17.4 with Flyway `V1`–`V6` and Hibernate `validate` (`SynergiaPlatformApplicationIT` [1], `SecurityAndAuthIT` [5], `OrganizationAndChallengeBoundaryIT` [1], `WorkspaceIsolationAndDeliveryIT` [1], `ModerationAndPrivacyIT` [1]).
+  - **JaCoCo Coverage**: `LINE 58.7%` (4,133/7,042), `METHOD 55.3%` (1,032/1,866), `CLASS 80.4%` (217/270), `INSTRUCTION 53.6%` (20,291/37,872).
 - **Frontend**:
   - `npm run lint`: `0` errors, `0` warnings.
   - `npm run format:check`: Prettier clean across all files.
-  - `npm test`: `36/36` Vitest tests passed across 4 suites (`AppComponents.test.jsx` [18], `WorkflowComponents.test.jsx` [8], `ShowcaseAndA11y.test.jsx` [6], `AuthSyncAndSecurity.test.jsx` [4]).
-  - `npm run build`: Built cleanly (`index` entry `153.75 kB` / `43.62 kB` gzipped; `OrgApplicationFunnelChart` lazy-loaded at `1.54 kB` / `0.74 kB` gzipped).
-  - `npx playwright test`: `4/4` end-to-end test suites covering Journeys 1–11 passed in `35.3s` against live local Spring Boot + PostgreSQL.
+  - `npm test`: `39/39` Vitest tests passed across 4 suites (`AppComponents.test.jsx` [18], `ShowcaseAndA11y.test.jsx` [9], `WorkflowComponents.test.jsx` [8], `AuthSyncAndSecurity.test.jsx` [4]).
+  - `npm run build`: Built cleanly (`index` entry `154.82 kB` / `43.81 kB` gzipped; `OrgApplicationFunnelChart` lazy-loaded at `1.54 kB` / `0.74 kB` gzipped).
+  - `npx playwright test`: `4/4` end-to-end test suites covering Journeys 1–11 (executed in CI on push; last full local E2E run completed in `35.3s` prior to doc/dead-code cleanup).
 
 ## 4. Measured Local API Benchmarks (5-run median, Spring Boot 4.2 + PostgreSQL 17.4 on localhost)
 | Operation | Median | Min | Max |
@@ -50,6 +50,6 @@
 
 ## 5. Known Limitations & Intentional Boundaries
 - Payment processing, escrow, and payouts are out of scope; challenge grant amounts are informational off-platform metadata.
-- Render Free services spin down after 15 minutes of idle time and provide ephemeral local disks (`SYNERGIA_STORAGE_MODE=disabled` unless Cloudflare R2 is configured).
+- Render Free services spin down after 15 minutes of idle time and provide ephemeral local disks (`SYNERGIA_STORAGE_MODE=disabled` unless S3-compatible Backblaze B2 / Cloudflare R2 object storage is configured).
 - Automated security tests cover unit, integration, and E2E assertions; no independent external penetration test or formal compliance certification has been conducted.
 - Docker Engine is unavailable on this local Windows host, so PostgreSQL integration tests ran directly against local PostgreSQL 17.4 (`localhost:5432`); GitHub Actions CI runs the same integration suite against Testcontainers/PostgreSQL on Ubuntu.

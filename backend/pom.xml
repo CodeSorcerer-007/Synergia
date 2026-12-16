@@ -87,7 +87,7 @@
 			<artifactId>spring-boot-starter-mail</artifactId>
 		</dependency>
 
-		<!-- Optional Cloudflare R2 S3-compatible client (using lightweight URLConnection HTTP client) -->
+		<!-- Optional S3-compatible client (Backblaze B2 / Cloudflare R2, using lightweight URLConnection HTTP client) -->
 		<dependency>
 			<groupId>software.amazon.awssdk</groupId>
 			<artifactId>s3</artifactId>

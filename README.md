@@ -76,7 +76,7 @@ For a narrated demo walkthrough and recording checklist, see [docs/WALKTHROUGH_G
 - **Structured Challenge Publishing**: Multi-section problem specification, practical constraints, required skills, visibility controls (`PUBLIC`, `ORGANIZATION`, `INVITE_ONLY`), optional off-platform grant metadata, and 100%-weighted evaluation rubrics with 1-click rebalancing.
 - **Deterministic Matching & Application Triage**: Explainable skill and interest scoring (`MatchingService`), shortlisting, back-and-forth clarification threads, participant capacity enforcement, and atomic acceptance that provisions a team and private workspace in a single transaction.
 - **Private Real-Time Team Workspaces**: Strict server-side membership isolation (`403 Forbidden` to outsiders), milestones with automatic completion percentages, List & Kanban task views (with optimistic locking and keyboard/touch status controls), scoped `@mention` discussions, research library, Architecture Decision Records (ADRs), and live STOMP WebSocket updates.
-- **Magic-Byte Validated File Delivery**: Pluggable storage (`local` disk, Cloudflare R2 / S3-compatible, or `disabled`), binary magic-byte and extension-to-MIME cross-validation, strict UTF-8 text checks, and rollback-safe blob management.
+- **Magic-Byte Validated File Delivery**: Pluggable storage (`local` disk, S3-compatible Backblaze B2 / Cloudflare R2, or `disabled`), binary magic-byte and extension-to-MIME cross-validation, strict UTF-8 text checks, and rollback-safe blob management.
 - **Versioned Deliverables & Bidirectional Blind Evaluation**: Teams submit versioned packages (`v1`, `v2+`), evaluators score each criterion with live weighted totals, and blind evaluation masks team/submitter identities from evaluators while masking evaluator identities (`Blind Evaluator #N`) from team members.
 - **Public Impact Registry & Contributor Attribution**: Full-text and trigram search, baseline-to-result impact metrics, explicit verification tiers (`Platform Verified`, `Publisher Confirmed`, `Evidence Attached`, `Self Reported`), contributor dispute handling, and database-enforced showcase separation.
 - **Security, Moderation & Privacy Controls**: Argon2id password hashing, constant-time login checks, rotating `HttpOnly` refresh cookies with `Origin` validation and token-reuse family revocation, 8 one-time recovery codes, live JWT/WebSocket/SSE revocation, confidential safety reporting with owner appeals, JSON data export, and profile visibility controls.
@@ -120,8 +120,8 @@ flowchart LR
     end
 
     subgraph Storage["Persistence & Adapters"]
-        PG[("PostgreSQL 17/18\nFlyway V1–V6 · pg_trgm & FTS GIN")]
-        Files["FileStorageAdapter\n(local / S3-R2 / disabled)"]
+        PG[("PostgreSQL 17/18\n41 Tables · Flyway V1–V6 · GIN")]
+        Files["FileStorageAdapter\n(local / S3-B2-R2 / disabled)"]
         Mail["EmailDeliveryService\n(Resend / Mailpit / none)"]
     end
 
@@ -146,7 +146,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the complete module breakdo
 | :--- | :--- |
 | **Frontend** | React 19, JavaScript (`.js`/`.jsx`), Vite 7, Tailwind CSS v4, Radix UI, TanStack Query v5, React Hook Form, Zod v4, Recharts, Framer Motion, Lucide React |
 | **Backend** | Java 25 LTS, Spring Boot 4.2, Spring Security, Spring Data JPA / Hibernate (`ddl-auto=validate`), PostgreSQL 17/18, Flyway (`V1`–`V6`), STOMP WebSockets, Server-Sent Events (SSE) |
-| **Caching, Storage & Mail** | Optional Valkey/Redis with automatic Caffeine fallback; local disk or S3/Cloudflare R2 storage adapter; optional Mailpit SMTP or Resend adapter with recovery-code fallback |
+| **Caching, Storage & Mail** | Optional Valkey/Redis with automatic Caffeine fallback; local disk or S3-compatible (Backblaze B2 / Cloudflare R2) storage adapter; optional Mailpit SMTP or Resend adapter with recovery-code fallback |
 | **Testing & CI** | JUnit 5, Mockito, Testcontainers / PostgreSQL integration tests, JaCoCo, Vitest, Testing Library, Playwright Chromium E2E, GitHub Actions |
 | **Hosting** | Vercel Hobby (frontend) + Render Free Docker Web Service (backend) + managed PostgreSQL |
 
@@ -267,6 +267,7 @@ GitHub Actions CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs al
 - [90-Second Product Walkthrough & Recording Guide](docs/WALKTHROUGH_GUIDE.md) — End-to-end demo script and recording checklist
 - [Zero-Cost & Free-Tier Inventory](docs/COST_INVENTORY.md) — Local and cloud free-tier service matrix
 - [Database Backup & Restore Guide](docs/DATABASE_BACKUP_RESTORE.md) — PostgreSQL `pg_dump` / `pg_restore` runbooks
+- [Project Presentation Deck](frontend/public/SYNERGIA_Project_Presentation.pptx) — 7-slide animated `.pptx` deck (also previewable live on `/presentation`)
 
 ---
 
@@ -276,11 +277,11 @@ GitHub Actions CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs al
 - All core workflows (Challenge Publishing, Matching, Applicant Triage, Atomic Team/Workspace Provisioning, Real-Time Kanban/Milestones/Discussions/ADRs, Validated Attachments, Versioned Submissions, Bidirectional Blind Evaluation, Impact Registry, Moderation/Appeals, and Platform Governance) are implemented and verified end-to-end.
 - **Known Boundaries**:
   - Monetary awards/stipends are informational off-platform metadata only; SYNERGIA does not process or escrow payments.
-  - Render Free instances sleep after 15 minutes of inactivity and use ephemeral local storage (attachments require `SYNERGIA_STORAGE_MODE=r2` for persistent cloud uploads).
+  - Render Free instances sleep after 15 minutes of inactivity and use ephemeral local storage (persistent cloud attachments require `SYNERGIA_STORAGE_MODE=r2` configured with an S3-compatible bucket such as Backblaze B2 or Cloudflare R2).
   - No third-party penetration test or formal compliance certification has been performed.
 
 ### Planned Roadmap
-- Persistent Cloudflare R2 bucket integration guide for multi-instance production attachment storage.
+- Presigned direct browser uploads and malware scan pipeline for S3-compatible object storage (Backblaze B2 / Cloudflare R2).
 - Automated Lighthouse / axe-core WCAG 2.2 AA CI regression gate across all primary routes.
 - Multi-evaluator consensus summary charts and exportable evaluation rubric PDFs.
 - Optional OAuth2 / OIDC SSO sign-in for university and civic organization tenants.

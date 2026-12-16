@@ -56,7 +56,7 @@ const SLIDE_META = [
     shortLabel: '2. Abstract',
     title: 'Abstract',
     notes:
-      'Highlight the stark gap between ad-hoc coordination tools and SYNERGIA’s unified 35-table lifecycle, 100%-weighted upfront rubrics, and 4 verification tiers.',
+      'Highlight the stark gap between ad-hoc coordination tools and SYNERGIA’s unified 41-table lifecycle, 100%-weighted upfront rubrics, and 4 verification tiers.',
   },
   {
     id: 'existing',
@@ -96,7 +96,7 @@ const SLIDE_META = [
     shortLabel: '7. Conclusion',
     title: 'Conclusion & Future Scope',
     notes:
-      'Recap verified metrics (31 backend unit, 9 PostgreSQL IT, 38 Vitest, 4 Playwright E2E), future Cloudflare R2 / OIDC SSO roadmap, and invite questions.',
+      'Recap verified metrics (31 backend unit, 9 PostgreSQL IT, 39 Vitest, 4 Playwright E2E), future direct B2/R2 upload & OIDC SSO roadmap, and invite questions.',
   },
 ];
 
@@ -198,12 +198,12 @@ const ARCH_PILLARS = [
     ],
   },
   {
-    title: 'Database / PostgreSQL 18',
+    title: 'Database / PostgreSQL 17/18',
     Icon: Database,
     accentCls: 'text-[#0F766E]',
     iconCls: 'text-[#0F766E]',
     bullets: [
-      '35 normalized tables managed via Flyway V1–V6 with is_showcase flags.',
+      '41 normalized tables managed via Flyway V1–V6 with is_showcase flags.',
       'Indexed pg_trgm trigram and GIN full-text search (9–14 ms locally).',
       'Immutable audit trails and SKIP LOCKED transactional outbox.',
     ],
@@ -393,7 +393,7 @@ function renderSlideContent(index, reduced, onZoomImage) {
             <div className="my-4 divide-y divide-slate-800">
               {[
                 {
-                  metric: '35',
+                  metric: '41',
                   color: 'text-[#93C5FD]',
                   label: 'Normalized PostgreSQL Tables',
                   desc: 'Flyway V1–V6 schema with indexed pg_trgm trigram and GIN full-text search.',
@@ -703,41 +703,45 @@ function renderSlideContent(index, reduced, onZoomImage) {
                     <span className="text-[#FCD34D]">SynergiaUserPrincipal</span> actor) {'{'}
                     {'\n  '}
                     <span className="text-[#FCD34D]">Workspace</span> ws =
-                    workspaceRepo.findById(workspaceId)
+                    workspaceRepository.findById(workspaceId)
                     {'\n      '}.orElseThrow(() -&gt;{' '}
                     <span className="font-semibold text-[#7DD3FC]">new</span>{' '}
                     <span className="text-[#FCD34D]">ResourceNotFoundException</span>(
                     {'\n          '}
                     <span className="text-[#6EE7B7]">&quot;Workspace not found.&quot;</span>));
                     {'\n  '}
-                    <span className="text-[#FCD34D]">Challenge</span> ch =
-                    challengeRepo.findWithCategoryById(
-                    {'\n      '}ws.getChallengeId()).orElseThrow();
-                    {'\n\n  '}
-                    <span className="font-semibold text-[#7DD3FC]">boolean</span> isOrgMgr =
-                    isChallengeManager(ch, actor.userId());
+                    <span className="text-[#FCD34D]">Challenge</span> challenge =
+                    challengeRepository
+                    {'\n      '}.findWithCategoryById(ws.getChallengeId()).orElseThrow();
                     {'\n  '}
-                    <span className="font-semibold text-[#7DD3FC]">boolean</span> isTeam =
-                    isActiveTeamMember(ws, actor.userId());
+                    <span className="font-semibold text-[#7DD3FC]">var</span> tm =
+                    teamMemberRepository.findByTeamIdAndUserIdAndStatus(
+                    {'\n      '}ws.getTeamId(), actor.userId(),{' '}
+                    <span className="text-[#6EE7B7]">&quot;ACTIVE&quot;</span>);
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">boolean</span> isMgr =
+                    challengeService.canUserManage(challenge, actor);
                     {'\n  '}
                     <span className="font-semibold text-[#7DD3FC]">boolean</span> isEval =
-                    isAssignedEvaluator(ch, ws, actor);
-                    {'\n\n  '}
-                    <span className="font-semibold text-[#7DD3FC]">if</span> (!isTeam &amp;&amp;
-                    !isOrgMgr &amp;&amp; !isEval) {'{'}
+                    evaluatorAssignmentRepository
+                    {'\n      '}.findByChallengeIdAndWorkspaceIdAndEvaluatorId(
+                    {'\n          '}challenge.getId(), workspaceId, actor.userId()).isPresent();
+                    {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">if</span> (tm.isEmpty()
+                    &amp;&amp; !isMgr &amp;&amp; !isEval) {'{'}
                     {'\n    '}
                     <span className="font-semibold text-[#7DD3FC]">throw new</span>{' '}
                     <span className="text-[#FCD34D]">ForbiddenActionException</span>({'\n        '}
                     <span className="text-[#6EE7B7]">
-                      &quot;Private team workspace access denied.&quot;
+                      &quot;You do not have access to this private workspace.&quot;
                     </span>
                     );
                     {'\n  '}
                     {'}'}
                     {'\n  '}
                     <span className="font-semibold text-[#7DD3FC]">return new</span>{' '}
-                    <span className="text-[#FCD34D]">WorkspaceAccessContext</span>(ws, ch, role,
-                    {'\n      '}isOrgMgr, isEval, canWrite, canSubmit);
+                    <span className="text-[#FCD34D]">WorkspaceAccessContext</span>(ws, challenge,
+                    {'\n      '}effectiveRole, isMgr, isEval, canWriteCollab, canSubmit);
                     {'\n'}
                     {'}'}
                   </code>
@@ -766,13 +770,11 @@ function renderSlideContent(index, reduced, onZoomImage) {
                     <span className="font-semibold text-[#7DD3FC]">const</span> entry =
                     scores[c.id]?.score ?? c.maxScore;
                     {'\n  '}
-                    <span className="font-semibold text-[#7DD3FC]">const</span> clamped =
-                    Math.min(c.maxScore, Math.max(<span className="text-[#FCD34D]">0</span>,
-                    entry));
-                    {'\n  '}
                     <span className="font-semibold text-[#7DD3FC]">const</span> ratio = c.maxScore
-                    &gt; <span className="text-[#FCD34D]">0</span> ? clamped / c.maxScore :{' '}
-                    <span className="text-[#FCD34D]">0</span>;{'\n  '}
+                    &gt; <span className="text-[#FCD34D]">0</span>
+                    {'\n      '}? Math.min(c.maxScore, Math.max(
+                    <span className="text-[#FCD34D]">0</span>, Number(entry))) / c.maxScore
+                    {'\n      '}: <span className="text-[#FCD34D]">0</span>;{'\n  '}
                     <span className="font-semibold text-[#7DD3FC]">return</span> acc + ratio *
                     c.weightPercent;
                     {'\n'}
@@ -785,26 +787,25 @@ function renderSlideContent(index, reduced, onZoomImage) {
                     <span className="font-semibold text-[#7DD3FC]">export function</span>{' '}
                     <span className="text-[#FCD34D]">safeExternalHref</span>(rawUrl) {'{'}
                     {'\n  '}
+                    <span className="font-semibold text-[#7DD3FC]">if</span> (!rawUrl || typeof
+                    rawUrl !== <span className="text-[#6EE7B7]">&apos;string&apos;</span>){' '}
+                    <span className="font-semibold text-[#7DD3FC]">return</span>{' '}
+                    <span className="text-[#FCD34D]">null</span>;{'\n  '}
                     <span className="font-semibold text-[#7DD3FC]">try</span> {'{'}
                     {'\n    '}
                     <span className="font-semibold text-[#7DD3FC]">const</span> parsed ={' '}
                     <span className="font-semibold text-[#7DD3FC]">new</span>{' '}
-                    <span className="text-[#FCD34D]">URL</span>(String(rawUrl).trim());
+                    <span className="text-[#FCD34D]">URL</span>(rawUrl.trim());
                     {'\n    '}
                     <span className="font-semibold text-[#7DD3FC]">if</span> (parsed.protocol ==={' '}
                     <span className="text-[#6EE7B7]">&apos;https:&apos;</span> ||
                     {'\n        '}parsed.protocol ==={' '}
-                    <span className="text-[#6EE7B7]">&apos;http:&apos;</span>) {'{'}
-                    {'\n      '}
+                    <span className="text-[#6EE7B7]">&apos;http:&apos;</span>){' '}
                     <span className="font-semibold text-[#7DD3FC]">return</span> parsed.href;
-                    {'\n    '}
-                    {'}'}
                     {'\n  '}
                     {'}'} <span className="font-semibold text-[#7DD3FC]">catch</span> {'{'}{' '}
-                    <span className="text-slate-500">
-                      {'/* reject javascript: / data: URLs */'}
-                    </span>{' '}
-                    {'}'}
+                    <span className="font-semibold text-[#7DD3FC]">return</span>{' '}
+                    <span className="text-[#FCD34D]">null</span>; {'}'}
                     {'\n  '}
                     <span className="font-semibold text-[#7DD3FC]">return</span>{' '}
                     <span className="text-[#FCD34D]">null</span>;{'\n'}
@@ -849,7 +850,7 @@ function renderSlideContent(index, reduced, onZoomImage) {
                 },
                 {
                   title: 'Automated Quality Gate Passing',
-                  desc: '31 backend unit tests, 9 PostgreSQL ITs (Flyway V1–V6), 38 Vitest tests, 4 Playwright E2E suites, 0 critical npm vulnerabilities.',
+                  desc: '31 backend unit tests, 9 PostgreSQL ITs (Flyway V1–V6), 39 Vitest tests, 4 Playwright E2E suites, 0 prod npm vulnerabilities.',
                 },
               ].map((item, idx) => (
                 <StaggerBlock
@@ -883,7 +884,7 @@ function renderSlideContent(index, reduced, onZoomImage) {
                   </h3>
                 </div>
                 <ol className="space-y-2 text-xs leading-relaxed text-slate-200 sm:text-[13px]">
-                  <li>01 &nbsp; Persistent Cloudflare R2 storage for multi-instance uploads</li>
+                  <li>01 &nbsp; Presigned direct uploads &amp; file scan pipeline (B2 / R2)</li>
                   <li>02 &nbsp; Multi-evaluator consensus charts &amp; PDF scorecards</li>
                   <li>03 &nbsp; Organization OIDC / OAuth2 SSO onboarding</li>
                   <li>04 &nbsp; Automated axe-core accessibility gates inside CI</li>

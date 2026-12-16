@@ -22,7 +22,7 @@ public class DisabledFileStorageAdapter implements FileStorageAdapter {
         throw new ApiException(
             HttpStatus.SERVICE_UNAVAILABLE,
             "STORAGE_NOT_CONFIGURED",
-            "Binary file uploads are disabled because no persistent object storage is configured. Use external links or configure Cloudflare R2 / local storage."
+            "Binary file uploads are disabled because no persistent object storage is configured. Use external links or configure S3-compatible (Backblaze B2 / Cloudflare R2) or local storage."
         );
     }
 

@@ -336,7 +336,7 @@ export function LegalPage({ type }) {
             <Button asChild variant="outline" size="sm">
               <Link to="/trust-and-safety">
                 <FileCheck2 className="h-3.5 w-3.5" aria-hidden="true" />
-                View Trust &amp; Verification Policy
+                View Trust, Safety &amp; Verification Policy
               </Link>
             </Button>
           </div>

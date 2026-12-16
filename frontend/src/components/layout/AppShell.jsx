@@ -472,7 +472,7 @@ export function AppShell({ children }) {
                 <ul className="space-y-2 text-sm text-[var(--text-secondary)]">
                   <li>
                     <Link to="/trust-and-safety" className="hover:text-[var(--text-primary)]">
-                      Trust, Verification &amp; Rubric Policy
+                      Trust, Safety &amp; Verification Policy
                     </Link>
                   </li>
                   <li>
@@ -490,7 +490,7 @@ export function AppShell({ children }) {
             </div>
 
             <div className="mt-10 flex flex-col gap-2 border-t border-[var(--border-hairline)] pt-6 text-xs text-[var(--text-muted)] sm:flex-row sm:items-center sm:justify-between">
-              <p>SYNERGIA: Problems turned into tested solutions</p>
+              <p>SYNERGIA: Real-World Challenges to Verified Solutions</p>
               <div className="flex flex-wrap items-center gap-3">
                 <span>Clear scoring rules, private team spaces, zero payment fees</span>
                 <Link
@@ -498,7 +498,7 @@ export function AppShell({ children }) {
                   className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                 >
                   <Presentation className="h-3 w-3" aria-hidden="true" />
-                  <span>Project Deck</span>
+                  <span>Project Presentation</span>
                 </Link>
               </div>
             </div>
