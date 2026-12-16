@@ -15,6 +15,7 @@ import com.synergia.platform.common.exception.ConflictException;
 import com.synergia.platform.common.exception.ForbiddenActionException;
 import com.synergia.platform.common.exception.InvalidStateTransitionException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
+import com.synergia.platform.common.security.RealtimeSessionRegistry;
 import com.synergia.platform.common.pagination.PageResponse;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.common.validation.UrlValidator;
@@ -57,6 +58,7 @@ public class ApplicationService {
     private final UserProfileRepository profileRepository;
     private final NotificationService notificationService;
     private final AuditService auditService;
+    private final RealtimeSessionRegistry realtimeSessionRegistry;
 
     public ApplicationService(
         ChallengeApplicationRepository applicationRepository,
@@ -69,7 +71,8 @@ public class ApplicationService {
         TeamService teamService,
         UserProfileRepository profileRepository,
         NotificationService notificationService,
-        AuditService auditService
+        AuditService auditService,
+        RealtimeSessionRegistry realtimeSessionRegistry
     ) {
         this.applicationRepository = applicationRepository;
         this.eventRepository = eventRepository;
@@ -82,6 +85,7 @@ public class ApplicationService {
         this.profileRepository = profileRepository;
         this.notificationService = notificationService;
         this.auditService = auditService;
+        this.realtimeSessionRegistry = realtimeSessionRegistry;
     }
 
     @Transactional
@@ -410,6 +414,11 @@ public class ApplicationService {
                     .ifPresent(tm -> {
                         tm.markLeft("LEFT");
                         teamMemberRepository.save(tm);
+                        workspaceRepository.findByTeamId(team.getId()).ifPresent(ws ->
+                            realtimeSessionRegistry.disconnectUserFromWorkspace(
+                                applicantId, ws.getId(), "Withdrew from challenge team."
+                            )
+                        );
                     });
             }
         }

@@ -68,6 +68,7 @@ public class RefreshSession {
     public String getTokenHash() { return tokenHash; }
     public Instant getExpiresAt() { return expiresAt; }
     public Instant getRevokedAt() { return revokedAt; }
+    public UUID getReplacedById() { return replacedById; }
     public boolean isRevoked() { return revokedAt != null; }
     public boolean isExpired() { return Instant.now().isAfter(expiresAt); }
 

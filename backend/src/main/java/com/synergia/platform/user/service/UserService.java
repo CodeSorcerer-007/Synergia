@@ -6,7 +6,9 @@ import com.synergia.platform.common.audit.AuditService;
 import com.synergia.platform.common.exception.BadRequestException;
 import com.synergia.platform.common.exception.ConflictException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
+import com.synergia.platform.common.security.RealtimeSessionRegistry;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.common.security.UserAuthStateService;
 import com.synergia.platform.common.validation.UrlValidator;
 import com.synergia.platform.user.api.UserDtos.*;
 import com.synergia.platform.user.api.UserDtos.ProfileCompletionResponse.CompletionStep;
@@ -42,6 +44,8 @@ public class UserService {
     private final RecoveryCodeRepository recoveryCodeRepository;
     private final RefreshSessionRepository refreshSessionRepository;
     private final AuditService auditService;
+    private final UserAuthStateService userAuthStateService;
+    private final RealtimeSessionRegistry realtimeSessionRegistry;
 
     public UserService(
         UserRepository userRepository,
@@ -51,7 +55,9 @@ public class UserService {
         UserInterestRepository userInterestRepository,
         RecoveryCodeRepository recoveryCodeRepository,
         RefreshSessionRepository refreshSessionRepository,
-        AuditService auditService
+        AuditService auditService,
+        UserAuthStateService userAuthStateService,
+        RealtimeSessionRegistry realtimeSessionRegistry
     ) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
@@ -61,6 +67,8 @@ public class UserService {
         this.recoveryCodeRepository = recoveryCodeRepository;
         this.refreshSessionRepository = refreshSessionRepository;
         this.auditService = auditService;
+        this.userAuthStateService = userAuthStateService;
+        this.realtimeSessionRegistry = realtimeSessionRegistry;
     }
 
     @Transactional(readOnly = true)
@@ -248,6 +256,12 @@ public class UserService {
         user.setStatus("DEACTIVATED");
         userRepository.save(user);
         refreshSessionRepository.revokeAllActiveForUser(userId);
+        if (userAuthStateService != null) {
+            userAuthStateService.revokeAllAccessTokens(userId);
+        }
+        if (realtimeSessionRegistry != null) {
+            realtimeSessionRegistry.disconnectUser(userId, "Account deactivated.");
+        }
         auditService.record("USER_DEACTIVATED", "USER", userId, Map.of());
     }
 

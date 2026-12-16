@@ -1,14 +1,110 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
+const AUTH_SYNC_CHANNEL = 'synergia_auth_sync';
+const AUTH_REFRESH_LOCK = 'synergia_auth_refresh';
+const RECENT_REFRESH_DEDUP_MS = 4000;
 
 let inMemoryAccessToken = null;
+let lastSessionPayload = null;
+let lastRefreshCompletedAt = 0;
 let refreshPromise = null;
 let slowWakeupListener = null;
 let activeSlowRequests = 0;
+let authChannel = null;
+const authSyncListeners = new Set();
 
 function notifySlowState() {
   if (slowWakeupListener) {
     slowWakeupListener(activeSlowRequests > 0);
   }
+}
+
+function notifyAuthSync(event) {
+  for (const listener of authSyncListeners) {
+    try {
+      listener(event);
+    } catch {
+      // Isolate subscriber errors
+    }
+  }
+}
+
+function getAuthChannel() {
+  if (authChannel || typeof BroadcastChannel === 'undefined') {
+    return authChannel;
+  }
+  try {
+    authChannel = new BroadcastChannel(AUTH_SYNC_CHANNEL);
+    authChannel.onmessage = (event) => {
+      const msg = event?.data;
+      if (!msg || typeof msg !== 'object') return;
+      if (msg.type === 'SESSION_REFRESHED' && msg.payload?.accessToken) {
+        inMemoryAccessToken = msg.payload.accessToken;
+        lastSessionPayload = msg.payload;
+        lastRefreshCompletedAt = msg.refreshedAt || Date.now();
+        notifyAuthSync({ type: 'SESSION_REFRESHED', payload: msg.payload });
+      } else if (msg.type === 'SESSION_CLEARED') {
+        inMemoryAccessToken = null;
+        lastSessionPayload = null;
+        lastRefreshCompletedAt = 0;
+        notifyAuthSync({ type: 'SESSION_CLEARED' });
+      }
+    };
+  } catch {
+    authChannel = null;
+  }
+  return authChannel;
+}
+
+export function subscribeAuthSync(listener) {
+  getAuthChannel();
+  authSyncListeners.add(listener);
+  return () => {
+    authSyncListeners.delete(listener);
+  };
+}
+
+export function broadcastAuthSession(payload) {
+  if (!payload?.accessToken) return;
+  inMemoryAccessToken = payload.accessToken;
+  lastSessionPayload = payload;
+  lastRefreshCompletedAt = Date.now();
+  const channel = getAuthChannel();
+  if (channel) {
+    try {
+      channel.postMessage({
+        type: 'SESSION_REFRESHED',
+        payload,
+        refreshedAt: lastRefreshCompletedAt,
+      });
+    } catch {
+      // Ignore closed channel errors
+    }
+  }
+}
+
+export function broadcastAuthLogout() {
+  inMemoryAccessToken = null;
+  lastSessionPayload = null;
+  lastRefreshCompletedAt = 0;
+  const channel = getAuthChannel();
+  if (channel) {
+    try {
+      channel.postMessage({ type: 'SESSION_CLEARED' });
+    } catch {
+      // Ignore closed channel errors
+    }
+  }
+}
+
+async function withCrossTabRefreshLock(fn) {
+  if (
+    typeof navigator !== 'undefined' &&
+    navigator.locks &&
+    typeof navigator.locks.request === 'function'
+  ) {
+    return navigator.locks.request(AUTH_REFRESH_LOCK, fn);
+  }
+  return fn();
 }
 
 export class ApiError extends Error {
@@ -32,6 +128,10 @@ export class ApiError extends Error {
 
 export function setAccessToken(token) {
   inMemoryAccessToken = token || null;
+  if (!token) {
+    lastSessionPayload = null;
+    lastRefreshCompletedAt = 0;
+  }
 }
 
 export function getAccessToken() {
@@ -97,8 +197,19 @@ export async function refreshSessionToken() {
   if (refreshPromise) {
     return refreshPromise;
   }
-  refreshPromise = (async () => {
+  getAuthChannel();
+  const tokenBeforeLock = inMemoryAccessToken;
+  const promise = withCrossTabRefreshLock(async () => {
     try {
+      // If another tab completed a refresh while we waited on the cross-tab lock, reuse its new token.
+      if (
+        inMemoryAccessToken &&
+        inMemoryAccessToken !== tokenBeforeLock &&
+        lastSessionPayload &&
+        Date.now() - lastRefreshCompletedAt < RECENT_REFRESH_DEDUP_MS
+      ) {
+        return lastSessionPayload;
+      }
       const res = await fetch(`${BASE_URL}/auth/refresh`, {
         method: 'POST',
         credentials: 'include',
@@ -106,19 +217,27 @@ export async function refreshSessionToken() {
       });
       if (!res.ok) {
         inMemoryAccessToken = null;
+        lastSessionPayload = null;
+        lastRefreshCompletedAt = 0;
         return null;
       }
       const data = await res.json();
-      inMemoryAccessToken = data.accessToken || null;
+      broadcastAuthSession(data);
       return data;
     } catch {
       inMemoryAccessToken = null;
+      lastSessionPayload = null;
+      lastRefreshCompletedAt = 0;
       return null;
-    } finally {
+    }
+  });
+  refreshPromise = promise;
+  promise.finally(() => {
+    if (refreshPromise === promise) {
       refreshPromise = null;
     }
-  })();
-  return refreshPromise;
+  });
+  return promise;
 }
 
 /**

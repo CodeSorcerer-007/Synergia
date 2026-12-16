@@ -1,32 +1,19 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Search, ShieldAlert, ShieldCheck, XCircle } from 'lucide-react';
+import { ShieldAlert } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/app/providers/AuthProvider';
-import { Button } from '@/components/ui/button';
-import { FormField, Input, SelectNative, Textarea } from '@/components/ui/input';
+import { Card } from '@/components/ui/primitives';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/overlay';
+import { ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
+import { humanizeToken } from '@/lib/formatters';
+import { ModerationReportsTab, PendingChallengesTab } from '@/pages/admin/ModerationQueueTabs';
 import {
-  Badge,
-  Card,
-  CardContent,
-  VerificationBadge,
-  statusToBadgeVariant,
-} from '@/components/ui/primitives';
-import {
-  ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@/components/ui/overlay';
-import { EmptyState, ErrorState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
-import { formatDateTime, humanizeToken } from '@/lib/formatters';
+  AuditLogsTab,
+  OrganizationsVerificationTab,
+  UsersGovernanceTab,
+} from '@/pages/admin/GovernanceTabs';
+import { AdminActionDialogs } from '@/pages/admin/AdminActionDialogs';
 
 export function AdminPage() {
   const { user } = useAuth();
@@ -219,476 +206,130 @@ export function AdminPage() {
           {isPlatformAdmin ? <TabsTrigger value="users">Users Governance</TabsTrigger> : null}
         </TabsList>
 
-        <TabsContent value="challenges" className="space-y-4">
-          <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-            Pending Review Challenges
-          </h2>
-          {pendingChallenges.length === 0 ? (
-            <EmptyState
-              title="Review queue is clear"
-              description="Unverified organizations submitting first challenges appear here for approval."
-            />
-          ) : (
-            <div className="space-y-3">
-              {pendingChallenges.map((ch) => (
-                <Card
-                  key={ch.id}
-                  className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-                >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2">
-                      <Badge variant={statusToBadgeVariant(ch.status)}>
-                        {humanizeToken(ch.status)}
-                      </Badge>
-                      <span className="text-xs text-[var(--text-muted)]">
-                        {ch.publisher?.organizationName || ch.publisher?.creatorDisplayName}
-                      </span>
-                    </div>
-                    <Link
-                      to={`/challenges/${ch.slug}`}
-                      className="block text-base font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
-                    >
-                      {ch.title}
-                    </Link>
-                    <p className="text-xs text-[var(--text-secondary)]">{ch.summary}</p>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2 shrink-0">
-                    <Button
-                      type="button"
-                      size="sm"
-                      loading={challengeDecisionMutation.isPending}
-                      onClick={() =>
-                        challengeDecisionMutation.mutate({
-                          challengeId: ch.id,
-                          decision: 'APPROVE',
-                          note: 'Approved by moderator.',
-                        })
-                      }
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                      Approve
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="danger"
-                      onClick={() => {
-                        setRejectReason('');
-                        setConfirmDecision({
-                          kind: 'challenge-reject',
-                          challengeId: ch.id,
-                          title: `Reject "${ch.title}"?`,
-                          desc: 'The organization will receive a formal rejection notification and the challenge will remain hidden.',
-                        });
-                      }}
-                    >
-                      <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                      Reject
-                    </Button>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
+        <TabsContent value="challenges">
+          <PendingChallengesTab
+            pendingChallenges={pendingChallenges}
+            isSubmitting={challengeDecisionMutation.isPending}
+            onApprove={(challengeId) =>
+              challengeDecisionMutation.mutate({
+                challengeId,
+                decision: 'APPROVE',
+                note: 'Approved by moderator.',
+              })
+            }
+            onRequestReject={(ch) => {
+              setRejectReason('');
+              setConfirmDecision({
+                kind: 'challenge-reject',
+                challengeId: ch.id,
+                title: `Reject "${ch.title}"?`,
+                desc: 'The organization will receive a formal rejection notification and the challenge will remain hidden.',
+              });
+            }}
+          />
         </TabsContent>
 
-        <TabsContent value="reports" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-              Safety &amp; Policy Reports
-            </h2>
-            <div className="flex flex-wrap gap-1.5">
-              {['', 'OPEN', 'APPEALED', 'ESCALATED', 'RESOLVED'].map((st) => (
-                <button
-                  key={st || 'ALL'}
-                  type="button"
-                  onClick={() => setReportFilter(st)}
-                  className={`rounded-[var(--radius-sm)] border px-2.5 py-1 text-xs font-medium cursor-pointer ${
-                    reportFilter === st
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]'
-                  }`}
-                >
-                  {st || 'ALL'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {reports.length === 0 ? (
-            <EmptyState
-              title="No matching moderation reports"
-              description="Reports filed by users or appealed by content owners appear here."
-            />
-          ) : (
-            <div className="space-y-3">
-              {reports.map((rep) => (
-                <Card key={rep.id} className="p-5 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Badge variant={statusToBadgeVariant(rep.status)}>{rep.status}</Badge>
-                        <Badge variant="outline">{rep.targetType}</Badge>
-                        <span className="font-mono text-xs text-[var(--text-muted)]">
-                          {rep.targetId}
-                        </span>
-                      </div>
-                      <h3 className="text-base font-semibold text-[var(--text-primary)]">
-                        {rep.reason}
-                      </h3>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => {
-                        setResolveTarget(rep);
-                        setResolveAction('REQUEST_CHANGES');
-                        setResolveNotes(rep.resolutionNotes || '');
-                      }}
-                    >
-                      Resolve / Update
-                    </Button>
-                  </div>
-
-                  {rep.details ? (
-                    <p className="text-sm text-[var(--text-secondary)]">{rep.details}</p>
-                  ) : null}
-
-                  {rep.appealNote ? (
-                    <div className="rounded-[var(--radius-sm)] border border-[var(--warning-border)] bg-[var(--warning-soft)] p-3 text-xs">
-                      <strong className="text-[var(--text-primary)]">Owner Appeal Note: </strong>
-                      <span className="text-[var(--text-secondary)]">{rep.appealNote}</span>
-                    </div>
-                  ) : null}
-
-                  {rep.resolutionNotes ? (
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Resolution ({rep.resolutionAction}): {rep.resolutionNotes}
-                    </p>
-                  ) : null}
-                </Card>
-              ))}
-            </div>
-          )}
+        <TabsContent value="reports">
+          <ModerationReportsTab
+            reports={reports}
+            reportFilter={reportFilter}
+            onFilterChange={setReportFilter}
+            onOpenResolve={(rep) => {
+              setResolveTarget(rep);
+              setResolveAction('REQUEST_CHANGES');
+              setResolveNotes(rep.resolutionNotes || '');
+            }}
+          />
         </TabsContent>
 
-        <TabsContent value="audit" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-              Immutable Audit Trail
-            </h2>
-            <Input
-              value={auditActionFilter}
-              onChange={(e) => setAuditActionFilter(e.target.value)}
-              placeholder="Filter by action code..."
-              aria-label="Filter audit logs"
-              className="w-60 font-mono text-xs"
-            />
-          </div>
-
-          <Card>
-            <div className="divide-y divide-[var(--border-hairline)]">
-              {auditLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge variant="outline" className="font-mono">
-                      {log.action}
-                    </Badge>
-                    <span className="font-medium text-[var(--text-primary)]">
-                      {log.actorEmail || 'system'}
-                    </span>
-                    {log.resourceType ? (
-                      <span className="text-[var(--text-muted)]">{log.resourceType}</span>
-                    ) : null}
-                  </div>
-                  <span className="font-mono text-[var(--text-muted)] tnum">
-                    {formatDateTime(log.createdAt)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Card>
+        <TabsContent value="audit">
+          <AuditLogsTab
+            auditLogs={auditLogs}
+            auditActionFilter={auditActionFilter}
+            onFilterChange={setAuditActionFilter}
+          />
         </TabsContent>
 
         {isPlatformAdmin ? (
-          <TabsContent value="orgs" className="space-y-4">
-            <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-              Organization Verification Controls
-            </h2>
-            <Card>
-              <div className="divide-y divide-[var(--border-hairline)]">
-                {orgs.map((o) => (
-                  <div
-                    key={o.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Link
-                          to={`/organizations/${o.slug}`}
-                          className="text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)]"
-                        >
-                          {o.name}
-                        </Link>
-                        <VerificationBadge status={o.verificationStatus || 'UNVERIFIED'} />
-                      </div>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {humanizeToken(o.orgType)} · {o.memberCount} member(s)
-                      </p>
-                    </div>
-
-                    <SelectNative
-                      aria-label={`Verification status for ${o.name}`}
-                      value={o.verificationStatus}
-                      onChange={(e) =>
-                        verifyOrgMutation.mutate({
-                          orgId: o.id,
-                          verificationStatus: e.target.value,
-                        })
-                      }
-                      className="h-8 w-40 text-xs py-0"
-                    >
-                      <option value="UNVERIFIED">Unverified</option>
-                      <option value="VERIFIED">Verified</option>
-                    </SelectNative>
-                  </div>
-                ))}
-              </div>
-            </Card>
+          <TabsContent value="orgs">
+            <OrganizationsVerificationTab
+              orgs={orgs}
+              onUpdateVerification={(orgId, verificationStatus) =>
+                verifyOrgMutation.mutate({ orgId, verificationStatus })
+              }
+            />
           </TabsContent>
         ) : null}
 
         {isPlatformAdmin ? (
-          <TabsContent value="users" className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-[var(--text-primary)]">
-                Platform User Accounts
-              </h2>
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--text-muted)]"
-                  aria-hidden="true"
-                />
-                <Input
-                  value={userSearch}
-                  onChange={(e) => setUserSearch(e.target.value)}
-                  placeholder="Search name or email..."
-                  aria-label="Search platform users"
-                  className="pl-8 w-64"
-                />
-              </div>
-            </div>
-
-            <Card>
-              <div className="divide-y divide-[var(--border-hairline)]">
-                {filteredUsers.map((u) => (
-                  <div
-                    key={u.userId}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="font-medium text-[var(--text-primary)]">
-                        {u.displayName}{' '}
-                        <span className="font-mono text-xs text-[var(--text-muted)]">
-                          @{u.username}
-                        </span>
-                      </p>
-                      <p className="text-xs text-[var(--text-muted)]">{u.email}</p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={statusToBadgeVariant(u.status)}>{u.status}</Badge>
-                      {u.userId === user?.userId ? (
-                        <Badge variant="accent">Current Admin Session</Badge>
-                      ) : (
-                        <>
-                          <SelectNative
-                            aria-label={`Platform role for ${u.username}`}
-                            value={u.platformRole}
-                            onChange={(e) =>
-                              updateUserMutation.mutate({
-                                userId: u.userId,
-                                payload: { platformRole: e.target.value, status: u.status },
-                              })
-                            }
-                            className="h-7 w-auto text-xs py-0 px-2"
-                          >
-                            <option value="USER">USER</option>
-                            <option value="MODERATOR">MODERATOR</option>
-                            <option value="PLATFORM_ADMIN">PLATFORM_ADMIN</option>
-                          </SelectNative>
-
-                          <SelectNative
-                            aria-label={`Account status for ${u.username}`}
-                            value={u.status}
-                            onChange={(e) => {
-                              const nextStatus = e.target.value;
-                              if (nextStatus === 'RESTRICTED' || nextStatus === 'DEACTIVATED') {
-                                setConfirmDecision({
-                                  kind: 'user-status',
-                                  userId: u.userId,
-                                  platformRole: u.platformRole,
-                                  nextStatus,
-                                  title: `Set @${u.username} to ${nextStatus}?`,
-                                  desc: 'Restricting or deactivating revokes active refresh sessions immediately.',
-                                });
-                              } else {
-                                updateUserMutation.mutate({
-                                  userId: u.userId,
-                                  payload: { platformRole: u.platformRole, status: nextStatus },
-                                });
-                              }
-                            }}
-                            className="h-7 w-auto text-xs py-0 px-2"
-                          >
-                            <option value="ACTIVE">ACTIVE</option>
-                            <option value="RESTRICTED">RESTRICTED</option>
-                            <option value="DEACTIVATED">DEACTIVATED</option>
-                          </SelectNative>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
+          <TabsContent value="users">
+            <UsersGovernanceTab
+              currentUserId={user?.userId}
+              users={filteredUsers}
+              userSearch={userSearch}
+              onSearchChange={setUserSearch}
+              onRoleChange={(u, platformRole) =>
+                updateUserMutation.mutate({
+                  userId: u.userId,
+                  payload: { platformRole, status: u.status },
+                })
+              }
+              onStatusChange={(u, nextStatus) => {
+                if (nextStatus === 'RESTRICTED' || nextStatus === 'DEACTIVATED') {
+                  setConfirmDecision({
+                    kind: 'user-status',
+                    userId: u.userId,
+                    platformRole: u.platformRole,
+                    nextStatus,
+                    title: `Set @${u.username} to ${nextStatus}?`,
+                    desc: 'Restricting or deactivating revokes active access tokens, refresh sessions, and live streams immediately.',
+                  });
+                } else {
+                  updateUserMutation.mutate({
+                    userId: u.userId,
+                    payload: { platformRole: u.platformRole, status: nextStatus },
+                  });
+                }
+              }}
+            />
           </TabsContent>
         ) : null}
       </Tabs>
 
-      {/* Moderation Report Resolution Dialog */}
-      <Dialog open={Boolean(resolveTarget)} onOpenChange={(o) => !o && setResolveTarget(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Resolve Moderation Report</DialogTitle>
-            <DialogDescription>
-              Select an audited outcome for report #{resolveTarget?.id?.slice(0, 8)}.
-            </DialogDescription>
-          </DialogHeader>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!resolveTarget || resolveNotes.trim().length < 5) return;
-              resolveReportMutation.mutate({
-                reportId: resolveTarget.id,
-                action: resolveAction,
-                resolutionNotes: resolveNotes.trim(),
-              });
-            }}
-          >
-            <FormField label="Moderation Action" htmlFor="rep-action">
-              <SelectNative
-                id="rep-action"
-                value={resolveAction}
-                onChange={(e) => setResolveAction(e.target.value)}
-              >
-                <option value="DISMISS">Dismiss Report</option>
-                <option value="REQUEST_CHANGES">Request Changes</option>
-                <option value="HIDE_CONTENT">Hide Reported Content</option>
-                <option value="RESTRICT_ACCOUNT">Restrict Account (Revokes Sessions)</option>
-                <option value="ESCALATE">Escalate to Platform Admin</option>
-              </SelectNative>
-            </FormField>
-            <FormField label="Audit Resolution Notes" htmlFor="rep-notes" required>
-              <Textarea
-                id="rep-notes"
-                required
-                minLength={5}
-                value={resolveNotes}
-                onChange={(e) => setResolveNotes(e.target.value)}
-                placeholder="Document specific policy findings and follow-up obligations..."
-              />
-            </FormField>
-            <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setResolveTarget(null)}>
-                Cancel
-              </Button>
-              <Button
-                type="submit"
-                variant={
-                  resolveAction === 'HIDE_CONTENT' || resolveAction === 'RESTRICT_ACCOUNT'
-                    ? 'danger'
-                    : 'primary'
-                }
-                loading={resolveReportMutation.isPending}
-              >
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                Execute Action
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      {/* Challenge Reject & Destructive User Guardrail Dialogs */}
-      <Dialog
-        open={confirmDecision?.kind === 'challenge-reject'}
-        onOpenChange={(o) => {
-          if (!o) {
-            setConfirmDecision(null);
-            setRejectReason('');
-          }
+      <AdminActionDialogs
+        resolveTarget={resolveTarget}
+        resolveAction={resolveAction}
+        resolveNotes={resolveNotes}
+        onResolveActionChange={setResolveAction}
+        onResolveNotesChange={setResolveNotes}
+        onCloseResolve={() => setResolveTarget(null)}
+        onSubmitResolve={(e) => {
+          e.preventDefault();
+          if (!resolveTarget || resolveNotes.trim().length < 5) return;
+          resolveReportMutation.mutate({
+            reportId: resolveTarget.id,
+            action: resolveAction,
+            resolutionNotes: resolveNotes.trim(),
+          });
         }}
-      >
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>{confirmDecision?.title}</DialogTitle>
-            <DialogDescription>{confirmDecision?.desc}</DialogDescription>
-          </DialogHeader>
-          <form
-            className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!confirmDecision) return;
-              challengeDecisionMutation.mutate({
-                challengeId: confirmDecision.challengeId,
-                decision: 'REJECT',
-                note: rejectReason.trim() || 'Rejected during moderation review.',
-              });
-            }}
-          >
-            <FormField label="Moderation Feedback Note" htmlFor="reject-challenge-note">
-              <Textarea
-                id="reject-challenge-note"
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Explain what needs clarification or correction before resubmission..."
-                maxLength={600}
-              />
-            </FormField>
-            <div className="flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setConfirmDecision(null);
-                  setRejectReason('');
-                }}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" variant="danger" loading={challengeDecisionMutation.isPending}>
-                Confirm Rejection
-              </Button>
-            </div>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmDialog
-        open={confirmDecision?.kind === 'user-status'}
-        onOpenChange={(o) => !o && setConfirmDecision(null)}
-        title={confirmDecision?.title}
-        description={confirmDecision?.desc}
-        confirmLabel="Confirm Action"
-        loading={updateUserMutation.isPending}
-        onConfirm={() => {
+        isResolving={resolveReportMutation.isPending}
+        confirmDecision={confirmDecision}
+        rejectReason={rejectReason}
+        onRejectReasonChange={setRejectReason}
+        onCloseConfirm={() => {
+          setConfirmDecision(null);
+          setRejectReason('');
+        }}
+        onSubmitReject={(e) => {
+          e.preventDefault();
+          if (!confirmDecision) return;
+          challengeDecisionMutation.mutate({
+            challengeId: confirmDecision.challengeId,
+            decision: 'REJECT',
+            note: rejectReason.trim() || 'Rejected during moderation review.',
+          });
+        }}
+        onConfirmUserStatus={() => {
           if (confirmDecision?.kind === 'user-status') {
             updateUserMutation.mutate({
               userId: confirmDecision.userId,
@@ -699,6 +340,8 @@ export function AdminPage() {
             });
           }
         }}
+        isDecidingChallenge={challengeDecisionMutation.isPending}
+        isUpdatingUser={updateUserMutation.isPending}
       />
     </div>
   );

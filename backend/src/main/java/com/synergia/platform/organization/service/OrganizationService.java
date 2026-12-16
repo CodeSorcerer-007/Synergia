@@ -7,7 +7,11 @@ import com.synergia.platform.common.exception.ForbiddenActionException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.common.security.TokenHashUtil;
+import com.synergia.platform.common.security.RealtimeSessionRegistry;
+import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.common.security.UserAuthStateService;
 import com.synergia.platform.common.validation.UrlValidator;
+import com.synergia.platform.workspace.service.WorkspaceAccessGuard;
 import com.synergia.platform.notification.service.NotificationService;
 import com.synergia.platform.organization.api.OrganizationDtos.*;
 import com.synergia.platform.organization.domain.Invitation;
@@ -29,6 +33,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +47,9 @@ public class OrganizationService {
     private final UserProfileRepository profileRepository;
     private final NotificationService notificationService;
     private final AuditService auditService;
+    private final RealtimeSessionRegistry realtimeSessionRegistry;
+    private final UserAuthStateService userAuthStateService;
+    private final WorkspaceAccessGuard workspaceAccessGuard;
 
     public OrganizationService(
         OrganizationRepository organizationRepository,
@@ -50,7 +58,10 @@ public class OrganizationService {
         UserRepository userRepository,
         UserProfileRepository profileRepository,
         NotificationService notificationService,
-        AuditService auditService
+        AuditService auditService,
+        RealtimeSessionRegistry realtimeSessionRegistry,
+        UserAuthStateService userAuthStateService,
+        @Lazy WorkspaceAccessGuard workspaceAccessGuard
     ) {
         this.organizationRepository = organizationRepository;
         this.memberRepository = memberRepository;
@@ -59,6 +70,9 @@ public class OrganizationService {
         this.profileRepository = profileRepository;
         this.notificationService = notificationService;
         this.auditService = auditService;
+        this.realtimeSessionRegistry = realtimeSessionRegistry;
+        this.userAuthStateService = userAuthStateService;
+        this.workspaceAccessGuard = workspaceAccessGuard;
     }
 
     @Transactional
@@ -315,6 +329,7 @@ public class OrganizationService {
         String oldRole = target.getRole();
         target.setRole(req.role());
         memberRepository.save(target);
+        revalidateWorkspaceStreams(targetUserId, "Organization role updated.");
         auditService.record(
             "ORGANIZATION_ROLE_UPDATED",
             "ORGANIZATION",
@@ -355,7 +370,22 @@ public class OrganizationService {
 
         target.markRemoved();
         memberRepository.save(target);
+        revalidateWorkspaceStreams(targetUserId, "Removed from organization.");
         auditService.record("ORGANIZATION_MEMBER_REMOVED", "ORGANIZATION", orgId, Map.of("targetUserId", targetUserId.toString()));
+    }
+
+    private void revalidateWorkspaceStreams(UUID userId, String reason) {
+        if (realtimeSessionRegistry == null || realtimeSessionRegistry.activeSessionCount(userId) == 0) {
+            return;
+        }
+        SynergiaUserPrincipal targetPrincipal = userAuthStateService.findCurrentState(userId)
+            .map(s -> new SynergiaUserPrincipal(s.userId(), s.email(), s.platformRole()))
+            .orElse(new SynergiaUserPrincipal(userId, "", "USER"));
+        realtimeSessionRegistry.revalidateUserWorkspaces(
+            userId,
+            wsId -> workspaceAccessGuard.hasReadAccess(wsId, targetPrincipal),
+            reason
+        );
     }
 
     @Transactional(readOnly = true)

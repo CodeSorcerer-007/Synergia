@@ -1,5 +1,6 @@
 package com.synergia.platform;
 
+import com.synergia.platform.common.security.UserAuthStateService;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
@@ -36,6 +37,9 @@ public abstract class AbstractIntegrationTest {
 
     @Autowired
     protected JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    protected UserAuthStateService userAuthStateService;
 
     public record RegisteredActor(UUID userId, String email, String username, String accessToken, List<String> recoveryCodes, String refreshCookieHeader) {}
 
@@ -159,5 +163,10 @@ public abstract class AbstractIntegrationTest {
             .retrieve()
             .toEntity(MAP_TYPE);
         return (String) requireBody(res).get("accessToken");
+    }
+
+    protected void promoteToRole(UUID userId, String role) {
+        jdbcTemplate.update("UPDATE users SET platform_role = ? WHERE id = ?", role, userId);
+        userAuthStateService.evictUserState(userId);
     }
 }

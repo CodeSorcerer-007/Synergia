@@ -14,7 +14,9 @@ import com.synergia.platform.common.audit.AuditService;
 import com.synergia.platform.common.exception.BadRequestException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
 import com.synergia.platform.common.pagination.PageResponse;
+import com.synergia.platform.common.security.RealtimeSessionRegistry;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.common.security.UserAuthStateService;
 import com.synergia.platform.impact.api.SolutionDtos.ContributionResponse;
 import com.synergia.platform.impact.repository.SolutionRepository;
 import com.synergia.platform.impact.service.SolutionService;
@@ -50,6 +52,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -134,6 +137,8 @@ public class AdminAndDashboardService {
     private final UserService userService;
     private final RefreshSessionRepository refreshSessionRepository;
     private final AuditService auditService;
+    private final UserAuthStateService userAuthStateService;
+    private final RealtimeSessionRegistry realtimeSessionRegistry;
 
     public AdminAndDashboardService(
         UserRepository userRepository,
@@ -159,6 +164,43 @@ public class AdminAndDashboardService {
         RefreshSessionRepository refreshSessionRepository,
         AuditService auditService
     ) {
+        this(
+            userRepository, profileRepository, organizationRepository, organizationMemberRepository,
+            organizationService, challengeRepository, challengeService, applicationRepository,
+            applicationService, workspaceRepository, workspaceService, submissionRepository,
+            solutionRepository, solutionService, reportRepository, auditLogRepository,
+            notificationRepository, notificationService, matchingService, userService,
+            refreshSessionRepository, auditService, null, null
+        );
+    }
+
+    @Autowired
+    public AdminAndDashboardService(
+        UserRepository userRepository,
+        UserProfileRepository profileRepository,
+        OrganizationRepository organizationRepository,
+        OrganizationMemberRepository organizationMemberRepository,
+        OrganizationService organizationService,
+        ChallengeRepository challengeRepository,
+        ChallengeService challengeService,
+        ChallengeApplicationRepository applicationRepository,
+        ApplicationService applicationService,
+        WorkspaceRepository workspaceRepository,
+        WorkspaceCollaborationService workspaceService,
+        SubmissionRepository submissionRepository,
+        SolutionRepository solutionRepository,
+        SolutionService solutionService,
+        ReportRepository reportRepository,
+        AuditLogRepository auditLogRepository,
+        NotificationRepository notificationRepository,
+        NotificationService notificationService,
+        MatchingService matchingService,
+        UserService userService,
+        RefreshSessionRepository refreshSessionRepository,
+        AuditService auditService,
+        UserAuthStateService userAuthStateService,
+        RealtimeSessionRegistry realtimeSessionRegistry
+    ) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
         this.organizationRepository = organizationRepository;
@@ -181,6 +223,8 @@ public class AdminAndDashboardService {
         this.userService = userService;
         this.refreshSessionRepository = refreshSessionRepository;
         this.auditService = auditService;
+        this.userAuthStateService = userAuthStateService;
+        this.realtimeSessionRegistry = realtimeSessionRegistry;
     }
 
     @Transactional(readOnly = true)
@@ -340,6 +384,7 @@ public class AdminAndDashboardService {
             );
         }
 
+        String previousRole = user.getPlatformRole();
         if (req.platformRole() != null) {
             user.setPlatformRole(req.platformRole());
         }
@@ -347,8 +392,18 @@ public class AdminAndDashboardService {
             user.setStatus(req.status());
         }
         userRepository.save(user);
-        if ("RESTRICTED".equals(user.getStatus()) || "DEACTIVATED".equals(user.getStatus())) {
+        boolean disabled = "RESTRICTED".equals(user.getStatus()) || "DEACTIVATED".equals(user.getStatus());
+        boolean roleChanged = !previousRole.equals(user.getPlatformRole());
+        if (disabled) {
             refreshSessionRepository.revokeAllActiveForUser(userId);
+            if (userAuthStateService != null) {
+                userAuthStateService.revokeAllAccessTokens(userId);
+            }
+            if (realtimeSessionRegistry != null) {
+                realtimeSessionRegistry.disconnectUser(userId, "Account status changed to " + user.getStatus() + ".");
+            }
+        } else if (roleChanged && userAuthStateService != null) {
+            userAuthStateService.evictUserState(userId);
         }
         auditService.record("ADMIN_USER_UPDATED", "USER", userId,
             Map.of("platformRole", user.getPlatformRole(), "status", user.getStatus(), "adminId", admin.userId().toString()));

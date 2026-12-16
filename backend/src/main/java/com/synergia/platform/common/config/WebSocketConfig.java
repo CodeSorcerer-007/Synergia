@@ -3,7 +3,9 @@ package com.synergia.platform.common.config;
 import com.synergia.platform.common.exception.ForbiddenActionException;
 import com.synergia.platform.common.exception.UnauthorizedException;
 import com.synergia.platform.common.security.JwtService;
+import com.synergia.platform.common.security.RealtimeSessionRegistry;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.common.security.UserAuthStateService;
 import com.synergia.platform.common.security.WsTicketService;
 import com.synergia.platform.workspace.service.WorkspaceAccessGuard;
 import java.util.List;
@@ -22,9 +24,13 @@ import org.springframework.messaging.support.ChannelInterceptor;
 import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import org.springframework.web.socket.config.annotation.WebSocketTransportRegistration;
+import org.springframework.web.socket.handler.WebSocketHandlerDecorator;
 
 @Configuration
 @EnableWebSocketMessageBroker
@@ -33,17 +39,23 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final AppProperties properties;
     private final JwtService jwtService;
     private final WsTicketService wsTicketService;
+    private final UserAuthStateService userAuthStateService;
+    private final RealtimeSessionRegistry sessionRegistry;
     private final WorkspaceAccessGuard workspaceAccessGuard;
 
     public WebSocketConfig(
         AppProperties properties,
         JwtService jwtService,
         WsTicketService wsTicketService,
+        UserAuthStateService userAuthStateService,
+        RealtimeSessionRegistry sessionRegistry,
         @Lazy WorkspaceAccessGuard workspaceAccessGuard
     ) {
         this.properties = properties;
         this.jwtService = jwtService;
         this.wsTicketService = wsTicketService;
+        this.userAuthStateService = userAuthStateService;
+        this.sessionRegistry = sessionRegistry;
         this.workspaceAccessGuard = workspaceAccessGuard;
     }
 
@@ -66,24 +78,42 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     }
 
     @Override
+    public void configureWebSocketTransport(@NonNull WebSocketTransportRegistration registration) {
+        registration.addDecoratorFactory(handler -> new WebSocketHandlerDecorator(handler) {
+            @Override
+            public void afterConnectionEstablished(@NonNull WebSocketSession session) throws Exception {
+                sessionRegistry.registerTransportSession(session);
+                super.afterConnectionEstablished(session);
+            }
+
+            @Override
+            public void afterConnectionClosed(@NonNull WebSocketSession session, @NonNull CloseStatus closeStatus)
+                throws Exception {
+                sessionRegistry.unregisterTransportSession(session.getId());
+                super.afterConnectionClosed(session, closeStatus);
+            }
+        });
+    }
+
+    @Override
     public void configureClientInboundChannel(@NonNull ChannelRegistration registration) {
         registration.interceptors(new ChannelInterceptor() {
             @Override
             public @Nullable Message<?> preSend(@NonNull Message<?> message, @NonNull MessageChannel channel) {
                 StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
-                if (accessor == null) {
+                if (accessor == null || accessor.getCommand() == null) {
                     return message;
                 }
-                if (StompCommand.CONNECT.equals(accessor.getCommand())) {
+                String sessionId = accessor.getSessionId();
+                StompCommand command = accessor.getCommand();
+                if (StompCommand.CONNECT.equals(command)) {
                     SynergiaUserPrincipal principal = authenticateConnect(accessor);
                     accessor.setUser(new UsernamePasswordAuthenticationToken(
                         principal, null, principal.authorities()
                     ));
-                } else if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
-                    if (!(accessor.getUser() instanceof UsernamePasswordAuthenticationToken auth)
-                        || !(auth.getPrincipal() instanceof SynergiaUserPrincipal principal)) {
-                        throw new UnauthorizedException("WebSocket authentication required.");
-                    }
+                    sessionRegistry.bindUser(sessionId, principal.userId());
+                } else if (StompCommand.SUBSCRIBE.equals(command)) {
+                    SynergiaUserPrincipal principal = requireActiveSessionPrincipal(accessor);
                     String destination = accessor.getDestination();
                     if (destination == null) {
                         throw new ForbiddenActionException("Invalid subscription destination.");
@@ -99,13 +129,31 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                         if (!workspaceAccessGuard.hasReadAccess(workspaceId, principal)) {
                             throw new ForbiddenActionException("Cannot subscribe to private workspace events.");
                         }
+                        sessionRegistry.recordWorkspaceSubscription(sessionId, accessor.getSubscriptionId(), workspaceId);
                     } else {
                         throw new ForbiddenActionException("Subscription to this destination is not permitted.");
                     }
+                } else if (StompCommand.UNSUBSCRIBE.equals(command)) {
+                    sessionRegistry.removeSubscription(sessionId, accessor.getSubscriptionId());
+                } else if (StompCommand.SEND.equals(command)) {
+                    requireActiveSessionPrincipal(accessor);
+                } else if (StompCommand.DISCONNECT.equals(command)) {
+                    sessionRegistry.unregisterTransportSession(sessionId);
                 }
                 return message;
             }
         });
+    }
+
+    private SynergiaUserPrincipal requireActiveSessionPrincipal(StompHeaderAccessor accessor) {
+        if (!(accessor.getUser() instanceof UsernamePasswordAuthenticationToken auth)
+            || !(auth.getPrincipal() instanceof SynergiaUserPrincipal principal)) {
+            throw new UnauthorizedException("WebSocket authentication required.");
+        }
+        var state = userAuthStateService.findCurrentState(principal.userId())
+            .filter(UserAuthStateService.UserAuthState::isActive)
+            .orElseThrow(() -> new UnauthorizedException("Account is no longer active."));
+        return new SynergiaUserPrincipal(state.userId(), state.email(), state.platformRole());
     }
 
     private SynergiaUserPrincipal authenticateConnect(StompHeaderAccessor accessor) {
@@ -113,15 +161,24 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         if (ticket != null && !ticket.isBlank()) {
             var payload = wsTicketService.consumeTicket(ticket)
                 .orElseThrow(() -> new UnauthorizedException("Invalid or expired WebSocket ticket."));
-            return new SynergiaUserPrincipal(payload.userId(), payload.email(), payload.platformRole());
+            var state = userAuthStateService.findCurrentState(payload.userId())
+                .filter(UserAuthStateService.UserAuthState::isActive)
+                .orElseThrow(() -> new UnauthorizedException("Account is not active."));
+            return new SynergiaUserPrincipal(state.userId(), state.email(), state.platformRole());
         }
         String authHeader = accessor.getFirstNativeHeader("Authorization");
         if (authHeader != null && authHeader.startsWith("Bearer ")) {
             Jwt jwt = jwtService.decodeAndValidate(authHeader.substring(7));
             UUID userId = UUID.fromString(jwt.getSubject());
-            String email = jwt.getClaimAsString("email");
-            String role = jwt.getClaimAsString("platformRole");
-            return new SynergiaUserPrincipal(userId, email, role != null ? role : "USER");
+            Object rawTv = jwt.getClaim("tv");
+            Long tv = rawTv instanceof Number n ? n.longValue() : 0L;
+            if (!userAuthStateService.isTokenVersionValid(userId, tv)) {
+                throw new UnauthorizedException("Session has been revoked.");
+            }
+            var state = userAuthStateService.findCurrentState(userId)
+                .filter(UserAuthStateService.UserAuthState::isActive)
+                .orElseThrow(() -> new UnauthorizedException("Account is not active."));
+            return new SynergiaUserPrincipal(state.userId(), state.email(), state.platformRole());
         }
         throw new UnauthorizedException("WebSocket CONNECT requires Authorization or X-WS-Ticket header.");
     }

@@ -1,6 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, refreshSessionToken, setAccessToken, setSlowWakeupListener } from '@/lib/api/client';
+import {
+  api,
+  broadcastAuthLogout,
+  broadcastAuthSession,
+  refreshSessionToken,
+  setAccessToken,
+  setSlowWakeupListener,
+  subscribeAuthSync,
+} from '@/lib/api/client';
 
 const SESSION_HINT_KEY = 'synergia_has_session';
 
@@ -76,6 +84,19 @@ export function AuthProvider({ children }) {
     setSlowWakeupListener(setIsSlowWakeup);
     return () => setSlowWakeupListener(null);
   }, []);
+
+  useEffect(() => {
+    return subscribeAuthSync((event) => {
+      if (event.type === 'SESSION_REFRESHED' && event.payload?.user) {
+        writeSessionHint(true);
+        setUser(event.payload.user);
+      } else if (event.type === 'SESSION_CLEARED') {
+        writeSessionHint(false);
+        setUser(null);
+        qc.clear();
+      }
+    });
+  }, [qc]);
 
   useEffect(() => {
     let active = true;
@@ -157,7 +178,7 @@ export function AuthProvider({ children }) {
   const applyAuthSession = useCallback(
     (authRes) => {
       writeSessionHint(true);
-      setAccessToken(authRes.accessToken);
+      broadcastAuthSession(authRes);
       setUser(authRes.user);
       qc.invalidateQueries();
       return authRes;
@@ -198,7 +219,7 @@ export function AuthProvider({ children }) {
       await api.post('/auth/logout', undefined, { skipAuthRefresh: true });
     } finally {
       writeSessionHint(false);
-      setAccessToken(null);
+      broadcastAuthLogout();
       setUser(null);
       qc.clear();
     }

@@ -9,6 +9,10 @@ import com.synergia.platform.common.exception.BadRequestException;
 import com.synergia.platform.common.exception.ConflictException;
 import com.synergia.platform.common.exception.ForbiddenActionException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
+import com.synergia.platform.common.security.RealtimeSessionRegistry;
+import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.common.security.UserAuthStateService;
+import com.synergia.platform.workspace.service.WorkspaceAccessGuard;
 import com.synergia.platform.common.security.TokenHashUtil;
 import com.synergia.platform.notification.service.NotificationService;
 import com.synergia.platform.organization.domain.Invitation;
@@ -34,6 +38,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,6 +57,9 @@ public class TeamService {
     private final NotificationService notificationService;
     private final AuditService auditService;
     private final EvaluatorAssignmentRepository evaluatorAssignmentRepository;
+    private final RealtimeSessionRegistry realtimeSessionRegistry;
+    private final UserAuthStateService userAuthStateService;
+    private final WorkspaceAccessGuard workspaceAccessGuard;
 
     public TeamService(
         TeamRepository teamRepository,
@@ -65,7 +73,10 @@ public class TeamService {
         UserProfileRepository profileRepository,
         NotificationService notificationService,
         AuditService auditService,
-        EvaluatorAssignmentRepository evaluatorAssignmentRepository
+        EvaluatorAssignmentRepository evaluatorAssignmentRepository,
+        RealtimeSessionRegistry realtimeSessionRegistry,
+        UserAuthStateService userAuthStateService,
+        @Lazy WorkspaceAccessGuard workspaceAccessGuard
     ) {
         this.teamRepository = teamRepository;
         this.teamMemberRepository = teamMemberRepository;
@@ -79,6 +90,9 @@ public class TeamService {
         this.notificationService = notificationService;
         this.auditService = auditService;
         this.evaluatorAssignmentRepository = evaluatorAssignmentRepository;
+        this.realtimeSessionRegistry = realtimeSessionRegistry;
+        this.userAuthStateService = userAuthStateService;
+        this.workspaceAccessGuard = workspaceAccessGuard;
     }
 
     @Transactional
@@ -375,6 +389,16 @@ public class TeamService {
             target.setResponsibilities(req.responsibilities().trim());
         }
         teamMemberRepository.save(target);
+        if (realtimeSessionRegistry != null && realtimeSessionRegistry.activeSessionCount(targetUserId) > 0) {
+            SynergiaUserPrincipal targetPrincipal = userAuthStateService.findCurrentState(targetUserId)
+                .map(s -> new SynergiaUserPrincipal(s.userId(), s.email(), s.platformRole()))
+                .orElse(new SynergiaUserPrincipal(targetUserId, "", "USER"));
+            realtimeSessionRegistry.revalidateUserWorkspaces(
+                targetUserId,
+                wsId -> workspaceAccessGuard.hasReadAccess(wsId, targetPrincipal),
+                "Team membership updated."
+            );
+        }
 
         auditService.record("TEAM_MEMBER_UPDATED", "TEAM", teamId,
             Map.of("targetUserId", targetUserId.toString(), "role", target.getRole()));

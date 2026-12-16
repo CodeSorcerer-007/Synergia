@@ -98,8 +98,11 @@ class SecurityAndAuthIT extends AbstractIntegrationTest {
                 .toBodilessEntity()
         );
 
-        // Deactivate account -> subsequent login blocked
+        // Deactivate account -> existing access token rejected IMMEDIATELY (401) AND subsequent login blocked
         authedClient(freshToken).post().uri("/users/me/deactivate").retrieve().toBodilessEntity();
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            authedClient(freshToken).get().uri("/users/me").retrieve().toBodilessEntity()
+        );
         assertThrows(HttpClientErrorException.Unauthorized.class, () ->
             client().post()
                 .uri("/auth/login")
@@ -107,6 +110,57 @@ class SecurityAndAuthIT extends AbstractIntegrationTest {
                 .body(Map.of("email", actor.email(), "password", "RecoveredPass999!"))
                 .retrieve()
                 .toBodilessEntity()
+        );
+    }
+
+    @Test
+    void passwordChangeAndAdminRoleDemotionTakeEffectImmediatelyOnExistingJwt() {
+        RegisteredActor user = registerUser("Live Revoke User", "live-rev");
+        assertEquals(200, authedClient(user.accessToken()).get().uri("/users/me").retrieve().toBodilessEntity().getStatusCode().value());
+
+        // Changing password immediately invalidates the previously issued access token
+        authedClient(user.accessToken()).post()
+            .uri("/auth/change-password")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("currentPassword", "TestPassword123!", "newPassword", "NewStrongPass456!"))
+            .retrieve()
+            .toBodilessEntity();
+        assertThrows(HttpClientErrorException.Unauthorized.class, () ->
+            authedClient(user.accessToken()).get().uri("/users/me").retrieve().toBodilessEntity()
+        );
+
+        // Fresh login after password change works; promoting to PLATFORM_ADMIN grants /admin/overview immediately
+        ResponseEntity<Map<String, Object>> reLogged = client().post()
+            .uri("/auth/login")
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("email", user.email(), "password", "NewStrongPass456!"))
+            .retrieve()
+            .toEntity(MAP_TYPE);
+        String freshJwt = (String) requireBody(reLogged).get("accessToken");
+        assertThrows(HttpClientErrorException.Forbidden.class, () ->
+            authedClient(freshJwt).get().uri("/admin/overview").retrieve().toBodilessEntity()
+        );
+
+        // Promote to PLATFORM_ADMIN via another admin account -> SAME JWT immediately gains admin access
+        RegisteredActor bootstrapAdmin = registerUser("Bootstrap Admin", "boot-adm");
+        promoteToRole(bootstrapAdmin.userId(), "PLATFORM_ADMIN");
+        authedClient(bootstrapAdmin.accessToken()).patch()
+            .uri("/admin/users/" + user.userId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("platformRole", "PLATFORM_ADMIN"))
+            .retrieve()
+            .toBodilessEntity();
+        assertEquals(200, authedClient(freshJwt).get().uri("/admin/overview").retrieve().toBodilessEntity().getStatusCode().value());
+
+        // Demote back to USER -> SAME JWT is IMMEDIATELY forbidden (403), no 15-minute delay!
+        authedClient(bootstrapAdmin.accessToken()).patch()
+            .uri("/admin/users/" + user.userId())
+            .contentType(MediaType.APPLICATION_JSON)
+            .body(Map.of("platformRole", "USER"))
+            .retrieve()
+            .toBodilessEntity();
+        assertThrows(HttpClientErrorException.Forbidden.class, () ->
+            authedClient(freshJwt).get().uri("/admin/overview").retrieve().toBodilessEntity()
         );
     }
 

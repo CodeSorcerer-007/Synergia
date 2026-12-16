@@ -3,6 +3,7 @@ package com.synergia.platform.auth.api;
 import com.synergia.platform.auth.api.AuthDtos.*;
 import com.synergia.platform.auth.service.AuthService;
 import com.synergia.platform.common.config.AppProperties;
+import com.synergia.platform.common.security.ClientIpResolver;
 import com.synergia.platform.common.security.CookieUtil;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.common.security.WsTicketService;
@@ -26,17 +27,20 @@ public class AuthController {
     private final CookieUtil cookieUtil;
     private final WsTicketService wsTicketService;
     private final AppProperties properties;
+    private final ClientIpResolver clientIpResolver;
 
     public AuthController(
         AuthService authService,
         CookieUtil cookieUtil,
         WsTicketService wsTicketService,
-        AppProperties properties
+        AppProperties properties,
+        ClientIpResolver clientIpResolver
     ) {
         this.authService = authService;
         this.cookieUtil = cookieUtil;
         this.wsTicketService = wsTicketService;
         this.properties = properties;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @PostMapping("/register")
@@ -134,7 +138,6 @@ public class AuthController {
     }
 
     private String extractClientIp(HttpServletRequest req) {
-        String remoteAddr = req.getRemoteAddr();
-        return (remoteAddr != null && !remoteAddr.isBlank()) ? remoteAddr : "unknown";
+        return clientIpResolver.resolve(req);
     }
 }

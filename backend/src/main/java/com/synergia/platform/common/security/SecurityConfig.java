@@ -33,6 +33,7 @@ import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -46,11 +47,18 @@ public class SecurityConfig {
 
     private final AppProperties properties;
     private final JwtService jwtService;
+    private final UserAuthStateService userAuthStateService;
     private final ObjectMapper objectMapper;
 
-    public SecurityConfig(AppProperties properties, JwtService jwtService, ObjectMapper objectMapper) {
+    public SecurityConfig(
+        AppProperties properties,
+        JwtService jwtService,
+        UserAuthStateService userAuthStateService,
+        ObjectMapper objectMapper
+    ) {
         this.properties = properties;
         this.jwtService = jwtService;
+        this.userAuthStateService = userAuthStateService;
         this.objectMapper = objectMapper;
     }
 
@@ -144,14 +152,29 @@ public class SecurityConfig {
     Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {
         return jwt -> {
             UUID userId = UUID.fromString(jwt.getSubject());
-            String email = jwt.getClaimAsString("email");
-            String platformRole = jwt.getClaimAsString("platformRole");
-            String effectiveRole = platformRole != null ? platformRole : "USER";
-            SynergiaUserPrincipal principal = new SynergiaUserPrincipal(userId, email, effectiveRole);
+            UserAuthStateService.UserAuthState state = userAuthStateService.findCurrentState(userId)
+                .orElseThrow(() -> new InvalidBearerTokenException("Account is no longer available."));
+            if (!state.isActive()) {
+                throw new InvalidBearerTokenException("Account is not active.");
+            }
+            Long claimVersion = extractTokenVersion(jwt);
+            if (!userAuthStateService.isTokenVersionValid(userId, claimVersion)) {
+                throw new InvalidBearerTokenException("Session has been revoked. Please sign in again.");
+            }
+            String effectiveRole = state.platformRole();
+            SynergiaUserPrincipal principal = new SynergiaUserPrincipal(userId, state.email(), effectiveRole);
             Collection<GrantedAuthority> authorities = new ArrayList<>();
             authorities.add(new SimpleGrantedAuthority("ROLE_" + effectiveRole));
             return new UsernamePasswordAuthenticationToken(principal, jwt, authorities);
         };
+    }
+
+    private Long extractTokenVersion(Jwt jwt) {
+        Object raw = jwt.getClaim("tv");
+        if (raw instanceof Number n) {
+            return n.longValue();
+        }
+        return 0L;
     }
 
     @Bean

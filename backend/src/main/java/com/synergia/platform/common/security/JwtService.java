@@ -51,6 +51,10 @@ public class JwtService {
     }
 
     public String issueAccessToken(UUID userId, String normalizedEmail, String platformRole) {
+        return issueAccessToken(userId, normalizedEmail, platformRole, 0L);
+    }
+
+    public String issueAccessToken(UUID userId, String normalizedEmail, String platformRole, long tokenVersion) {
         Instant now = Instant.now();
         Instant exp = now.plusSeconds(properties.jwt().accessExpirationSeconds());
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -62,6 +66,7 @@ public class JwtService {
             .claim("email", normalizedEmail)
             .claim("platformRole", platformRole)
             .claim("roles", List.of(platformRole))
+            .claim("tv", tokenVersion)
             .build();
         JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
         return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();

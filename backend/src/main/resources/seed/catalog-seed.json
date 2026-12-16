@@ -1,0 +1,1917 @@
+{
+  "fieldContextsBySlug": {
+    "monsoon-relief-shelter-intake-roster": "District school relief camps typically operate on shared 10-inch Android tablets rotated across 8-hour volunteer shifts during monsoon outages.",
+    "lorawan-storm-drain-silt-probe": "Check-dam silt builds rapidly during first monsoon runoff; village water committees inspect upstream chambers weekly using hand tools.",
+    "keyboard-chemistry-diagram-navigator": "NCERT Class 11-12 Chemistry assessments commonly rely on raster images of reaction mechanisms that screen readers cannot traverse element by element.",
+    "bus-stop-shade-heat-exposure-map": "Ward transit audits combine municipal tree-canopy inventories with peak afternoon commuter waiting times along exposed arterial bus corridors.",
+    "coastal-building-plan-sla-analyzer": "Single-window municipal permit desks across coastal districts juggle CRZ setbacks, storm-drainage NOCs, and fire-safety clearances on shared tracking sheets.",
+    "bilingual-trade-shop-signoff-sheets": "Evening ITI cohorts rotate between English and regional-language shop bays where floor Wi-Fi is unavailable.",
+    "clinic-interpreter-shift-matrix": "Neighborhood mohalla clinics rely on part-time language volunteers across morning and evening OPD blocks without centralized HR software.",
+    "library-daisy-audiobook-repair-tracker": "Public talking-book lending benches circulate tactile MP3 and DAISY players across elderly patrons with limited spare-parts tracking.",
+    "village-milk-cooler-defrost-logger": "Primary dairy co-op collection centres experience frequent rural voltage dips and unattended overnight compressor trips.",
+    "ward-nala-photo-exif-stripper": "Pre-monsoon drain cleanups involve field volunteers photographing choked culverts on personal smartphones.",
+    "physics-usb-oscilloscope-csv-cleaner": "Undergraduate teaching labs often run 15-20 low-cost USB scopes on shared offline lab PCs with inconsistent CSV encodings.",
+    "storefront-ramp-door-clearance-registry": "Commuters using wheelchairs or walkers frequently lack exact centimetre step and entrance-width data before visiting neighborhood shops.",
+    "depot-ev-van-charger-load-balancer": "Municipal feeder depots face steep DISCOM Time-of-Day peak surcharges when utility vans plug in simultaneously at shift handover.",
+    "scanned-invoice-high-contrast-table-reader": "Gram panchayat and small NGO treasurers frequently receive thermal or flatbed-scanned vendor bills containing sensitive bank and tax identifiers."
+  },
+  "users": [
+    {
+      "key": "admin",
+      "devOnly": true,
+      "devEmail": "admin@synergia.local",
+      "showcasePrefix": null,
+      "role": "PLATFORM_ADMIN",
+      "username": "platform-admin",
+      "displayName": "Kavita Deshpande",
+      "headline": "Platform operations and security oversight lead",
+      "biography": "Managed urban local body e-Governance migrations in Karnataka before stepping into governance review.",
+      "location": "Bengaluru, KA",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 20,
+      "experienceLevel": "PRINCIPAL",
+      "preferredRoles": [
+        "Architecture",
+        "Security"
+      ],
+      "interests": [
+        "software-systems",
+        "public-services"
+      ],
+      "skills": [
+        {
+          "skillSlug": "java",
+          "proficiency": "EXPERT",
+          "years": 9,
+          "note": "Maintained municipal service backends"
+        },
+        {
+          "skillSlug": "postgresql",
+          "proficiency": "EXPERT",
+          "years": 8,
+          "note": "PostgreSQL HA & index tuning"
+        },
+        {
+          "skillSlug": "security-appsec",
+          "proficiency": "ADVANCED",
+          "years": 6,
+          "note": "OWASP audit lead"
+        }
+      ]
+    },
+    {
+      "key": "trust-reviewer",
+      "devOnly": true,
+      "devEmail": "mod@synergia.local",
+      "showcasePrefix": null,
+      "role": "MODERATOR",
+      "username": "trust-reviewer",
+      "displayName": "Rohan Kulkarni",
+      "headline": "Community standards and brief clarity reviewer",
+      "biography": "Former civic procurement reviewer checking challenge rubrics, DPDP data clauses, and safety reports.",
+      "location": "Pune, MH",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 25,
+      "experienceLevel": "SENIOR",
+      "preferredRoles": [
+        "Review",
+        "Research"
+      ],
+      "interests": [
+        "accessibility",
+        "public-services"
+      ],
+      "skills": [
+        {
+          "skillSlug": "accessibility-wcag",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "GIGW / WCAG portal audits"
+        },
+        {
+          "skillSlug": "ux-research",
+          "proficiency": "ADVANCED",
+          "years": 6,
+          "note": "Relief desk field studies"
+        },
+        {
+          "skillSlug": "technical-writing",
+          "proficiency": "EXPERT",
+          "years": 7,
+          "note": "Plain-language civic briefs"
+        }
+      ]
+    },
+    {
+      "key": "orgLeadHousing",
+      "devOnly": false,
+      "devEmail": "civic@synergia.local",
+      "showcasePrefix": "relief-ops",
+      "role": "USER",
+      "username": "meera-nair",
+      "displayName": "Meera Nair",
+      "headline": "Disaster preparedness coordinator for coastal flood relief camps",
+      "biography": "Twelve years coordinating monsoon school shelter camps, relief ration stock, and volunteer intake desks.",
+      "location": "Kochi, KL",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 15,
+      "experienceLevel": "SENIOR",
+      "preferredRoles": [
+        "Product Lead",
+        "Evaluator"
+      ],
+      "interests": [
+        "software-systems",
+        "public-services"
+      ],
+      "skills": [
+        {
+          "skillSlug": "product-design",
+          "proficiency": "ADVANCED",
+          "years": 6,
+          "note": "Designed camp shift intake SOPs"
+        },
+        {
+          "skillSlug": "postgresql",
+          "proficiency": "INTERMEDIATE",
+          "years": 4,
+          "note": "Relief camp capacity exports"
+        },
+        {
+          "skillSlug": "accessibility-wcag",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Tablet operator contrast rules"
+        }
+      ]
+    },
+    {
+      "key": "orgLeadWater",
+      "devOnly": false,
+      "devEmail": "verdant@synergia.local",
+      "showcasePrefix": "water-ops",
+      "role": "USER",
+      "username": "rajeshwar-kulkarni",
+      "displayName": "Dr. Rajeshwar Kulkarni",
+      "headline": "Field hydrology engineer for rain-fed check-dam gauging stations",
+      "biography": "Maintains 28 nala silt and water-level loggers across Sahyadri watersheds and trains panchayat monitors.",
+      "location": "Pune, MH",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 20,
+      "experienceLevel": "PRINCIPAL",
+      "preferredRoles": [
+        "Hardware Lead",
+        "Evaluator"
+      ],
+      "interests": [
+        "sustainability",
+        "hardware-iot"
+      ],
+      "skills": [
+        {
+          "skillSlug": "embedded-iot",
+          "proficiency": "EXPERT",
+          "years": 10,
+          "note": "IN865 LoRaWAN & piezometer nodes"
+        },
+        {
+          "skillSlug": "pcb-hardware",
+          "proficiency": "ADVANCED",
+          "years": 7,
+          "note": "KiCad sensor carriers"
+        },
+        {
+          "skillSlug": "python",
+          "proficiency": "ADVANCED",
+          "years": 6,
+          "note": "Calibration drift scripts"
+        }
+      ]
+    },
+    {
+      "key": "orgLeadEdu",
+      "devOnly": false,
+      "devEmail": "edu@synergia.local",
+      "showcasePrefix": "school-coop",
+      "role": "USER",
+      "username": "deepa-subramanian",
+      "displayName": "Dr. Deepa Subramanian",
+      "headline": "Assistive technology coordinator for VidyaSetu schools",
+      "biography": "Helps Class 11-12 teachers turn static NCERT science diagrams into tactile and keyboard-navigable study aids.",
+      "location": "Chennai, TN",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "LIMITED",
+      "weeklyHours": 10,
+      "experienceLevel": "PRINCIPAL",
+      "preferredRoles": [
+        "Curriculum Lead",
+        "Mentor"
+      ],
+      "interests": [
+        "education",
+        "accessibility"
+      ],
+      "skills": [
+        {
+          "skillSlug": "ux-research",
+          "proficiency": "EXPERT",
+          "years": 8,
+          "note": "Student screen-reader usability sessions"
+        },
+        {
+          "skillSlug": "accessibility-wcag",
+          "proficiency": "EXPERT",
+          "years": 9,
+          "note": "GIGW / WCAG 2.2 school accessibility"
+        },
+        {
+          "skillSlug": "technical-writing",
+          "proficiency": "ADVANCED",
+          "years": 8,
+          "note": "Bilingual ITI workshop guides"
+        }
+      ]
+    },
+    {
+      "key": "orgLeadTransit",
+      "devOnly": false,
+      "devEmail": "transit@synergia.local",
+      "showcasePrefix": "transit-ops",
+      "role": "USER",
+      "username": "karthik-hegde",
+      "displayName": "Karthik Hegde",
+      "headline": "City bus feeder infrastructure and depot schedule planner",
+      "biography": "Works on accessible kerb-height bus bays, shaded stop shelters, and e-bus charger scheduling.",
+      "location": "Bengaluru, KA",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 16,
+      "experienceLevel": "SENIOR",
+      "preferredRoles": [
+        "Planner",
+        "Evaluator"
+      ],
+      "interests": [
+        "sustainability",
+        "accessibility"
+      ],
+      "skills": [
+        {
+          "skillSlug": "data-analysis",
+          "proficiency": "ADVANCED",
+          "years": 6,
+          "note": "BMTC feeder & GTFS detour audits"
+        },
+        {
+          "skillSlug": "postgresql",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "PostGIS ward joins"
+        },
+        {
+          "skillSlug": "python",
+          "proficiency": "INTERMEDIATE",
+          "years": 4,
+          "note": "Route headways ETL"
+        }
+      ]
+    },
+    {
+      "key": "orgLeadClinic",
+      "devOnly": false,
+      "devEmail": "clinic@synergia.local",
+      "showcasePrefix": "clinic-ops",
+      "role": "USER",
+      "username": "farhana-siddiqui",
+      "displayName": "Dr. Farhana Siddiqui",
+      "headline": "Primary health centre coordinator managing ASHA and interpreter schedules",
+      "biography": "Runs mohalla clinic shift rosters and heat-relief triage improvements without storing patient charts.",
+      "location": "Lucknow, UP",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "LIMITED",
+      "weeklyHours": 12,
+      "experienceLevel": "INTERMEDIATE",
+      "preferredRoles": [
+        "Operations",
+        "UX Research"
+      ],
+      "interests": [
+        "accessibility",
+        "public-services",
+        "education"
+      ],
+      "skills": [
+        {
+          "skillSlug": "product-design",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Clinic intake signage"
+        },
+        {
+          "skillSlug": "ux-research",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "OPD waiting-area studies"
+        },
+        {
+          "skillSlug": "technical-writing",
+          "proficiency": "INTERMEDIATE",
+          "years": 4,
+          "note": "Volunteer handbooks"
+        }
+      ]
+    },
+    {
+      "key": "orgLeadCold",
+      "devOnly": false,
+      "devEmail": "cold@synergia.local",
+      "showcasePrefix": "cold-ops",
+      "role": "USER",
+      "username": "harpreet-gill",
+      "displayName": "Harpreet Singh Gill",
+      "headline": "Farmer producer co-op cold-room and dairy chiller maintenance lead",
+      "biography": "Keeps solar walk-in milk chillers and mandi cold storage monitors running across rural Punjab.",
+      "location": "Ludhiana, PB",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 14,
+      "experienceLevel": "SENIOR",
+      "preferredRoles": [
+        "Hardware",
+        "Maintainer"
+      ],
+      "interests": [
+        "hardware-iot",
+        "sustainability"
+      ],
+      "skills": [
+        {
+          "skillSlug": "embedded-iot",
+          "proficiency": "ADVANCED",
+          "years": 6,
+          "note": "ESP32 & DS18B20 thermistor rigs"
+        },
+        {
+          "skillSlug": "pcb-hardware",
+          "proficiency": "INTERMEDIATE",
+          "years": 4,
+          "note": "DIN-rail relay boards"
+        },
+        {
+          "skillSlug": "docker-devops",
+          "proficiency": "INTERMEDIATE",
+          "years": 3,
+          "note": "Local Grafana log collectors"
+        }
+      ]
+    },
+    {
+      "key": "b1",
+      "devOnly": false,
+      "devEmail": "maya@synergia.local",
+      "showcasePrefix": "builder-maya",
+      "role": "USER",
+      "username": "maya-krishnan",
+      "displayName": "Maya Krishnan",
+      "headline": "Backend & offline-sync developer working with civic nonprofits",
+      "biography": "Eight years building Java/Spring APIs and PostgreSQL tools for block-level intake desks on flaky mobile networks.",
+      "location": "Bengaluru, KA",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 24,
+      "experienceLevel": "SENIOR",
+      "preferredRoles": [
+        "Team Lead",
+        "Backend Engineer"
+      ],
+      "interests": [
+        "software-systems",
+        "public-services",
+        "sustainability"
+      ],
+      "skills": [
+        {
+          "skillSlug": "java",
+          "proficiency": "EXPERT",
+          "years": 8,
+          "note": "Spring Boot APIs for municipal portals"
+        },
+        {
+          "skillSlug": "spring-boot",
+          "proficiency": "EXPERT",
+          "years": 7,
+          "note": "Transaction & outbox reliability"
+        },
+        {
+          "skillSlug": "postgresql",
+          "proficiency": "ADVANCED",
+          "years": 7,
+          "note": "Indexing & query tuning"
+        },
+        {
+          "skillSlug": "react",
+          "proficiency": "ADVANCED",
+          "years": 4,
+          "note": "Internal admin dashboards"
+        }
+      ]
+    },
+    {
+      "key": "b2",
+      "devOnly": false,
+      "devEmail": "arjun@synergia.local",
+      "showcasePrefix": "builder-arjun",
+      "role": "USER",
+      "username": "arjun-deshmukh",
+      "displayName": "Arjun Deshmukh",
+      "headline": "UI engineer focused on GIGW/WCAG 2.2 keyboard navigation & low-bandwidth React",
+      "biography": "Rebuilds public service forms for screen-reader users and entry-level library machines; tests regularly with NVDA.",
+      "location": "Pune, MH",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 20,
+      "experienceLevel": "SENIOR",
+      "preferredRoles": [
+        "Frontend Engineer",
+        "Accessibility Lead"
+      ],
+      "interests": [
+        "accessibility",
+        "education",
+        "software-systems"
+      ],
+      "skills": [
+        {
+          "skillSlug": "react",
+          "proficiency": "EXPERT",
+          "years": 6,
+          "note": "Accessible ARIA widgets"
+        },
+        {
+          "skillSlug": "javascript",
+          "proficiency": "EXPERT",
+          "years": 7,
+          "note": "Zero-dependency vanilla DOM fallback"
+        },
+        {
+          "skillSlug": "accessibility-wcag",
+          "proficiency": "EXPERT",
+          "years": 5,
+          "note": "NVDA & VoiceOver audits"
+        },
+        {
+          "skillSlug": "ux-research",
+          "proficiency": "INTERMEDIATE",
+          "years": 3,
+          "note": "School accessibility testing"
+        }
+      ]
+    },
+    {
+      "key": "b3",
+      "devOnly": false,
+      "devEmail": "ananya@synergia.local",
+      "showcasePrefix": "builder-ananya",
+      "role": "USER",
+      "username": "ananya-chatterjee",
+      "displayName": "Ananya Chatterjee",
+      "headline": "Hydrology data analyst & civic GIS script author",
+      "biography": "Turns ward-level CSVs, bus feeder timetables, and watershed logger exports into transparent open maps.",
+      "location": "Kolkata, WB",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 18,
+      "experienceLevel": "INTERMEDIATE",
+      "preferredRoles": [
+        "Data Analyst",
+        "Domain Researcher"
+      ],
+      "interests": [
+        "sustainability",
+        "public-services"
+      ],
+      "skills": [
+        {
+          "skillSlug": "python",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Pandas & shapely geospatial scripts"
+        },
+        {
+          "skillSlug": "data-analysis",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Watershed runoff & transit equity"
+        },
+        {
+          "skillSlug": "postgresql",
+          "proficiency": "INTERMEDIATE",
+          "years": 3,
+          "note": "Spatial aggregate queries"
+        },
+        {
+          "skillSlug": "domain-research",
+          "proficiency": "ADVANCED",
+          "years": 4,
+          "note": "Panchayat water board interviews"
+        }
+      ]
+    },
+    {
+      "key": "b4",
+      "devOnly": false,
+      "devEmail": "vikram@synergia.local",
+      "showcasePrefix": "builder-vikram",
+      "role": "USER",
+      "username": "vikramaditya-joshi",
+      "displayName": "Vikramaditya Joshi",
+      "headline": "Low-power ESP32/IN865 firmware developer & KiCad board designer",
+      "biography": "Builds solar and coin-cell telemetry loggers tested for monsoon humidity and voltage swings.",
+      "location": "Ahmedabad, GJ",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 22,
+      "experienceLevel": "SENIOR",
+      "preferredRoles": [
+        "Hardware Engineer",
+        "Firmware"
+      ],
+      "interests": [
+        "hardware-iot",
+        "sustainability"
+      ],
+      "skills": [
+        {
+          "skillSlug": "embedded-iot",
+          "proficiency": "EXPERT",
+          "years": 8,
+          "note": "ESP32 & STM32 sleep optimization"
+        },
+        {
+          "skillSlug": "pcb-hardware",
+          "proficiency": "ADVANCED",
+          "years": 6,
+          "note": "4-layer tropicalized sensor boards"
+        },
+        {
+          "skillSlug": "python",
+          "proficiency": "INTERMEDIATE",
+          "years": 4,
+          "note": "Bench fixture serial loggers"
+        }
+      ]
+    },
+    {
+      "key": "b5",
+      "devOnly": false,
+      "devEmail": "nandini@synergia.local",
+      "showcasePrefix": "builder-nandini",
+      "role": "USER",
+      "username": "nandini-iyer",
+      "displayName": "Nandini Iyer",
+      "headline": "Service designer simplifying relief-camp & ITI paper checklists",
+      "biography": "Shadows ASHA workers, shelter coordinators, and co-op staff before sketching a single screen.",
+      "location": "Chennai, TN",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "LIMITED",
+      "weeklyHours": 12,
+      "experienceLevel": "INTERMEDIATE",
+      "preferredRoles": [
+        "Product Designer",
+        "UX Researcher"
+      ],
+      "interests": [
+        "accessibility",
+        "public-services",
+        "education"
+      ],
+      "skills": [
+        {
+          "skillSlug": "product-design",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Compact 360px phone forms"
+        },
+        {
+          "skillSlug": "ux-research",
+          "proficiency": "ADVANCED",
+          "years": 6,
+          "note": "Bilingual relief camp walks"
+        },
+        {
+          "skillSlug": "technical-writing",
+          "proficiency": "INTERMEDIATE",
+          "years": 4,
+          "note": "Printable laminated desk cards"
+        }
+      ]
+    },
+    {
+      "key": "b6",
+      "devOnly": false,
+      "devEmail": "siddharth@synergia.local",
+      "showcasePrefix": "builder-siddharth",
+      "role": "USER",
+      "username": "siddharth-menon",
+      "displayName": "Siddharth Menon",
+      "headline": "Application security engineer focused on offline browser storage & DPDP hygiene",
+      "biography": "Audits shared clinic terminals, CSV formula safety, and token-rotation APIs.",
+      "location": "Thiruvananthapuram, KL",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 15,
+      "experienceLevel": "SENIOR",
+      "preferredRoles": [
+        "Security Reviewer",
+        "DevOps"
+      ],
+      "interests": [
+        "software-systems",
+        "public-services"
+      ],
+      "skills": [
+        {
+          "skillSlug": "security-appsec",
+          "proficiency": "EXPERT",
+          "years": 7,
+          "note": "Browser storage & OWASP ASVS checks"
+        },
+        {
+          "skillSlug": "docker-devops",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Rootless container deployments"
+        },
+        {
+          "skillSlug": "java",
+          "proficiency": "INTERMEDIATE",
+          "years": 4,
+          "note": "Spring Security filter hardening"
+        }
+      ]
+    },
+    {
+      "key": "b7",
+      "devOnly": false,
+      "devEmail": "prerna@synergia.local",
+      "showcasePrefix": "builder-prerna",
+      "role": "USER",
+      "username": "prerna-joshi",
+      "displayName": "Prerna Joshi",
+      "headline": "Former ITI workshop instructor & multilingual curriculum writer",
+      "biography": "Converts dense safety checklists and Class 6-8 maths worksheets into low-ink Hindi/English PDFs.",
+      "location": "Jaipur, RJ",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "AVAILABLE",
+      "weeklyHours": 16,
+      "experienceLevel": "INTERMEDIATE",
+      "preferredRoles": [
+        "Documentation",
+        "Contributor"
+      ],
+      "interests": [
+        "education",
+        "accessibility"
+      ],
+      "skills": [
+        {
+          "skillSlug": "technical-writing",
+          "proficiency": "EXPERT",
+          "years": 6,
+          "note": "ITI workshop playbooks"
+        },
+        {
+          "skillSlug": "react",
+          "proficiency": "INTERMEDIATE",
+          "years": 3,
+          "note": "Checklist preview apps"
+        },
+        {
+          "skillSlug": "domain-research",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Government school printer constraints"
+        }
+      ]
+    },
+    {
+      "key": "b8",
+      "devOnly": false,
+      "devEmail": "imran@synergia.local",
+      "showcasePrefix": "builder-imran",
+      "role": "USER",
+      "username": "imran-qureshi",
+      "displayName": "Imran Qureshi",
+      "headline": "Python & SQL engineer optimizing e-bus charging & municipal SLA queues",
+      "biography": "Writes deterministic ToD tariff charging schedules and civic portal bottleneck diagnostics.",
+      "location": "Hyderabad, TS",
+      "timezone": "Asia/Kolkata",
+      "linkLabel": null,
+      "linkUrl": null,
+      "availability": "LIMITED",
+      "weeklyHours": 10,
+      "experienceLevel": "INTERMEDIATE",
+      "preferredRoles": [
+        "Data Engineer",
+        "Backend"
+      ],
+      "interests": [
+        "sustainability",
+        "software-systems"
+      ],
+      "skills": [
+        {
+          "skillSlug": "python",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Deterministic MILP/ToD tariff schedules"
+        },
+        {
+          "skillSlug": "postgresql",
+          "proficiency": "ADVANCED",
+          "years": 5,
+          "note": "Window function bottleneck queries"
+        },
+        {
+          "skillSlug": "data-analysis",
+          "proficiency": "INTERMEDIATE",
+          "years": 4,
+          "note": "Approval SLA turnaround baselines"
+        }
+      ]
+    }
+  ],
+  "organizations": [
+    {
+      "key": "shelterOrg",
+      "name": "Coastal & Flood Relief Cell Kerala",
+      "slug": "kerala-flood-relief-cell",
+      "description": "Kerala district civic & disaster preparedness office coordinating monsoon relief camps in schools, coastal setback clearances, and NGO supply depots.",
+      "orgType": "CIVIC",
+      "website": null,
+      "verificationStatus": "VERIFIED",
+      "ownerKey": "orgLeadHousing",
+      "extraMembers": [
+        {
+          "userKey": "b6",
+          "role": "CHALLENGE_MANAGER"
+        },
+        {
+          "userKey": "b1",
+          "role": "MEMBER"
+        }
+      ]
+    },
+    {
+      "key": "waterOrg",
+      "name": "Sahyadri Watershed Trust",
+      "slug": "sahyadri-watershed-trust",
+      "description": "Community watershed cooperative maintaining check-dam gauges, silt turbidity nodes, and small-farm irrigation intakes.",
+      "orgType": "NONPROFIT",
+      "website": null,
+      "verificationStatus": "VERIFIED",
+      "ownerKey": "orgLeadWater",
+      "extraMembers": [
+        {
+          "userKey": "b4",
+          "role": "CHALLENGE_MANAGER"
+        }
+      ]
+    },
+    {
+      "key": "eduOrg",
+      "name": "VidyaSetu Open School Collective",
+      "slug": "vidyasetu-school-collective",
+      "description": "Nineteen-school cooperative developing accessible STEM diagrams, Bharati Braille proofing utilities, and ITI shop checklists.",
+      "orgType": "UNIVERSITY",
+      "website": null,
+      "verificationStatus": "VERIFIED",
+      "ownerKey": "orgLeadEdu",
+      "extraMembers": [
+        {
+          "userKey": "b2",
+          "role": "MEMBER"
+        }
+      ]
+    },
+    {
+      "key": "transitOrg",
+      "name": "Namma Transit Mobility Lab",
+      "slug": "namma-transit-mobility-lab",
+      "description": "Urban bus and paratransit operations group improving accessible bus bays, shaded waiting shelters, and e-bus depot charging.",
+      "orgType": "CIVIC",
+      "website": null,
+      "verificationStatus": "VERIFIED",
+      "ownerKey": "orgLeadTransit",
+      "extraMembers": [
+        {
+          "userKey": "b8",
+          "role": "CHALLENGE_MANAGER"
+        }
+      ]
+    },
+    {
+      "key": "clinicOrg",
+      "name": "ArogyaSeva Mohalla Clinics",
+      "slug": "arogyaseva-mohalla-clinics",
+      "description": "Primary health centre network coordinating multilingual clinic volunteers and summer heat-wave waiting spaces.",
+      "orgType": "COMMUNITY",
+      "website": null,
+      "verificationStatus": "UNVERIFIED",
+      "ownerKey": "orgLeadClinic",
+      "extraMembers": []
+    },
+    {
+      "key": "coldOrg",
+      "name": "KrishiSheet Rural Cold-Chain Co-op",
+      "slug": "krishisheet-cold-chain-coop",
+      "description": "Farmer producer cooperative operating solar walk-in milk chillers, PHC cold rooms, and mandi logistics.",
+      "orgType": "STARTUP",
+      "website": null,
+      "verificationStatus": "VERIFIED",
+      "ownerKey": "orgLeadCold",
+      "extraMembers": []
+    }
+  ],
+  "challenges": [
+    {
+      "key": "ch1",
+      "orgKey": "shelterOrg",
+      "creatorKey": "orgLeadHousing",
+      "categorySlug": "public-services",
+      "slug": "monsoon-relief-shelter-intake-roster",
+      "title": "Monsoon Relief Shelter Intake & Bed Count Roster (Offline Tablet Mode)",
+      "summary": "Replace paper registers at monsoon relief camps in schools with an offline-ready Android tablet intake tool that syncs safely when mobile data returns.",
+      "problemStatement": "During heavy monsoon flooding, school relief camps lose 4G coverage and run on shared Android tablets. Volunteers currently hand-write family intake sheets and re-enter totals at the taluk desk next morning, causing delayed ration and cot dispatches.",
+      "desiredOutcome": "A conflict-safe web intake desk keeping local shift logs encrypted per operator session, reconciling cot counts against taluk headquarters cleanly.",
+      "constraints": "Must operate without cell service for 12 hours, zero PII in browser localStorage/public caches, and clean CSV export immune to formula injection.",
+      "deliverables": "Working React client, Spring/PostgreSQL sync spec, offline conflict unit tests, and 1-page volunteer desk card.",
+      "eligibility": "Teams of 2-5 covering React accessibility, backend sync, and storage threat review.",
+      "difficulty": "ADVANCED",
+      "participationMode": "TEAM",
+      "status": "PUBLISHED",
+      "blindEval": true,
+      "maxTeamSize": 5,
+      "rewardDescription": "Civic emergency operations mini-grant arranged directly by Coastal & Flood Relief Cell Kerala",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 28000000,
+      "opensOffsetHours": -480,
+      "closesOffsetHours": 432,
+      "dueOffsetHours": 1080,
+      "tags": [
+        "offline-sync",
+        "monsoon-relief",
+        "dpdp-privacy"
+      ],
+      "requiredSkillSlugs": [
+        "java",
+        "postgresql",
+        "react",
+        "security-appsec"
+      ],
+      "popularity": 48
+    },
+    {
+      "key": "ch2",
+      "orgKey": "waterOrg",
+      "creatorKey": "orgLeadWater",
+      "categorySlug": "hardware-iot",
+      "slug": "lorawan-storm-drain-silt-probe",
+      "title": "LoRaWAN IN865 Storm-Drain Silt & Turbidity Probe Under ₹4,500/Node",
+      "summary": "Build an open-hardware optical backscatter node tuned for India IN865 MHz to warn panchayat water committees when check-dam silt spikes overnight.",
+      "problemStatement": "Imported continuous turbidity probes cost ₹1,10,000 apiece and choke on agricultural runoff within a week. Rural watershed trusts need a low-cost submerged optical pair on IN865 LoRaWAN that village operators can wipe clean with a brush.",
+      "desiredOutcome": "KiCad PCB schematics, C/Python sleep firmware lasting 90 days on a solar 18650 pack, and 72-hour mud-bucket calibration logs.",
+      "constraints": "BOM must stay under ₹4,500 at 50-unit batches on Robu/Indian parts lists; IN865 (865-867 MHz) ISM band; deep sleep under 120 µA; IP65 connector housing.",
+      "deliverables": "KiCad Gerber zip, C/Python firmware repo, NTU calibration spreadsheet, and PVC housing cut list.",
+      "eligibility": "Solo hardware builders or small firmware/PCB pairs.",
+      "difficulty": "EXPERT",
+      "participationMode": "EITHER",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": "Field pilot parts stipend from Sahyadri Watershed Trust",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 35000000,
+      "opensOffsetHours": -336,
+      "closesOffsetHours": 600,
+      "dueOffsetHours": 1440,
+      "tags": [
+        "lorawan-in865",
+        "watershed",
+        "open-hardware"
+      ],
+      "requiredSkillSlugs": [
+        "embedded-iot",
+        "pcb-hardware",
+        "python"
+      ],
+      "popularity": 41
+    },
+    {
+      "key": "keyboard-chemistry-diagram-navigator",
+      "orgKey": "eduOrg",
+      "creatorKey": "orgLeadEdu",
+      "categorySlug": "accessibility",
+      "slug": "keyboard-chemistry-diagram-navigator",
+      "title": "Keyboard-Navigable Organic Chemistry Equation & Diagram Reader",
+      "summary": "Give visually impaired Class 11-12 NCERT Chemistry students semantic keyboard navigation over reaction diagrams currently trapped inside PNG sheets.",
+      "problemStatement": "School chemistry quizzes routinely embed cropped reaction PNGs with two words of alt text, leaving visually impaired students dependent on scribes during timed tests.",
+      "desiredOutcome": "A WCAG 2.2 AA React component letting students arrow through reactants, catalysts, electron arrows, and balanced products in NVDA or VoiceOver.",
+      "constraints": "Runs 100% client-side with zero external speech API charges; full keyboard focus indicators and ARIA live announcements.",
+      "deliverables": "Interactive component library, axe-core + manual NVDA verification notes, and 10 converted sample NCERT reaction problems.",
+      "eligibility": "Frontend accessibility engineers and STEM educators.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "TEAM",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": "Open curriculum accessibility fellowship",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 15000000,
+      "opensOffsetHours": -264,
+      "closesOffsetHours": 504,
+      "dueOffsetHours": 1176,
+      "tags": [
+        "wcag",
+        "ncert-stem",
+        "screen-reader"
+      ],
+      "requiredSkillSlugs": [
+        "react",
+        "javascript",
+        "accessibility-wcag",
+        "ux-research"
+      ],
+      "popularity": 36
+    },
+    {
+      "key": "ch4",
+      "orgKey": "transitOrg",
+      "creatorKey": "orgLeadTransit",
+      "categorySlug": "sustainability",
+      "slug": "bus-stop-shade-heat-exposure-map",
+      "title": "City Bus Stop Shade Deficit & Heat Exposure Priority Map",
+      "summary": "Join municipal street-tree CSVs with bus boarding counts and surface heat bands to rank which concrete bus stops need shade shelters first.",
+      "problemStatement": "Civic horticultural drives plant avenue trees in uniform stretches instead of prioritizing exposed concrete bus bays where commuters wait 20 minutes in 42°C summer afternoons.",
+      "desiredOutcome": "A transparent Python and PostgreSQL ranking notebook plus static GeoJSON export that ward committees and resident associations can inspect line by line.",
+      "constraints": "Must use open public GTFS and municipal tree tables only; every weight formula must be editable and non-opaque.",
+      "deliverables": "Reproducible Python script, PostgreSQL aggregation view, methodology note, and ward ranking export.",
+      "eligibility": "Open to solo analysts or pairs.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "EITHER",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": -192,
+      "closesOffsetHours": 696,
+      "dueOffsetHours": 1296,
+      "tags": [
+        "transit",
+        "urban-heat",
+        "open-data"
+      ],
+      "requiredSkillSlugs": [
+        "python",
+        "data-analysis",
+        "postgresql"
+      ],
+      "popularity": 34
+    },
+    {
+      "key": "ch5",
+      "orgKey": "shelterOrg",
+      "creatorKey": "orgLeadHousing",
+      "categorySlug": "software-systems",
+      "slug": "coastal-building-plan-sla-analyzer",
+      "title": "Coastal & Flood-Zone Building Plan Approval & SLA Bottleneck Analyzer",
+      "summary": "Pinpoint which flood-setback, drainage, and fire-NOC checklists send single-window residential building permits into three-month resubmission loops.",
+      "problemStatement": "Coastal homeowners submitting single-window municipal building plans get bounced between CRZ setback, drainage, and fire cells without clear consolidated correction codes, delaying approvals past 75 days.",
+      "desiredOutcome": "An anonymized CSV ingest tool and stage-turnaround breakdown highlighting repeat correction codes without exposing homeowner identities.",
+      "constraints": "All owner names, phone numbers, and plot door numbers must be stripped on import before persistence.",
+      "deliverables": "CSV sanitizer, PostgreSQL bottleneck views, and reproducible benchmark fixture anonymized from 400 permits.",
+      "eligibility": "Backend/SQL and data builders.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "TEAM",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": "Civic governance reporting stipend",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 17500000,
+      "opensOffsetHours": -144,
+      "closesOffsetHours": 648,
+      "dueOffsetHours": 1488,
+      "tags": [
+        "permits",
+        "urban-governance",
+        "analytics"
+      ],
+      "requiredSkillSlugs": [
+        "java",
+        "postgresql",
+        "react",
+        "data-analysis"
+      ],
+      "popularity": 27
+    },
+    {
+      "key": "bilingual-trade-shop-signoff-sheets",
+      "orgKey": "eduOrg",
+      "creatorKey": "orgLeadEdu",
+      "categorySlug": "education",
+      "slug": "bilingual-trade-shop-signoff-sheets",
+      "title": "Bilingual ITI Workshop Sign-Off & Tool Safety Checklist",
+      "summary": "Let evening fitter and electrician ITI instructors record safety pass-offs on phones in English and Hindi/Tamil without workshop Wi-Fi.",
+      "problemStatement": "ITI instructors tick electrical lockout-tagout and lathe safety checks on oiled paper sheets across two language batches, spending two hours re-typing attendance every Friday.",
+      "desiredOutcome": "A 360px phone checklist screen supporting offline queued check-offs and printable weekly cohort sign-off sheets.",
+      "constraints": "Zero external accounts for trainees; exports standard Excel/CSV attendance summary cleanly.",
+      "deliverables": "Mobile web UI, bilingual term glossary JSON, and instructor walkthrough guide.",
+      "eligibility": "Designers, technical writers, and React builders.",
+      "difficulty": "BEGINNER",
+      "participationMode": "EITHER",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": "Vocational curriculum micro-grant",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 9500000,
+      "opensOffsetHours": -120,
+      "closesOffsetHours": 792,
+      "dueOffsetHours": 1632,
+      "tags": [
+        "iti-vocational",
+        "bilingual",
+        "mobile"
+      ],
+      "requiredSkillSlugs": [
+        "react",
+        "product-design",
+        "technical-writing"
+      ],
+      "popularity": 22
+    },
+    {
+      "key": "ch7",
+      "orgKey": "clinicOrg",
+      "creatorKey": "orgLeadClinic",
+      "categorySlug": "public-services",
+      "slug": "clinic-interpreter-shift-matrix",
+      "title": "Mohalla Clinic Hindi & Regional Language Volunteer Shift Matrix",
+      "summary": "Coordinate volunteer patient-navigation helpers across five neighborhood mohalla clinics without keeping any patient health details.",
+      "problemStatement": "Clinic coordinators pass a shared spreadsheet around via messaging every Wednesday, causing accidental double-shifts and exposing personal mobile numbers to every volunteer.",
+      "desiredOutcome": "Conflict-checked helper shift scheduling grid keyed purely by clinic block and language pair.",
+      "constraints": "Must store zero patient names, ABHA IDs, or chart notes inside scheduling tables.",
+      "deliverables": "Scheduling REST API, conflict test suite, and coordinator roster screen.",
+      "eligibility": "Teams of 2-4.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "TEAM",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": -96,
+      "closesOffsetHours": 528,
+      "dueOffsetHours": 1128,
+      "tags": [
+        "mohalla-clinic",
+        "scheduling",
+        "dpdp-privacy"
+      ],
+      "requiredSkillSlugs": [
+        "spring-boot",
+        "postgresql",
+        "ux-research"
+      ],
+      "popularity": 25
+    },
+    {
+      "key": "library-daisy-audiobook-repair-tracker",
+      "orgKey": "eduOrg",
+      "creatorKey": "orgLeadEdu",
+      "categorySlug": "software-systems",
+      "slug": "library-daisy-audiobook-repair-tracker",
+      "title": "Library Spoken-Word MP3 & Daisy Player Repair Bench Tracker",
+      "summary": "Help Indian public library staff track jammed tactile keys, battery swaps, and returned parts across senior-citizen audio players.",
+      "problemStatement": "Regional talking-book libraries repair 90 loaned players a month in a back room using paper slips tucked inside battery doors.",
+      "desiredOutcome": "Clean workbench ticket tracker linking unit serial number, common spare part stock, and reader wait queue.",
+      "constraints": "Fast barcode-optional lookup and zero member PII saved alongside bench repair tickets.",
+      "deliverables": "Lightweight Spring/React ticket bench and CSV parts reorder sheet.",
+      "eligibility": "Solo full-stack or frontend+docs duo.",
+      "difficulty": "BEGINNER",
+      "participationMode": "SOLO",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 1,
+      "rewardDescription": "Library technology volunteer award",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 7500000,
+      "opensOffsetHours": -96,
+      "closesOffsetHours": 576,
+      "dueOffsetHours": 1248,
+      "tags": [
+        "libraries",
+        "repair",
+        "inventory"
+      ],
+      "requiredSkillSlugs": [
+        "react",
+        "postgresql",
+        "accessibility-wcag"
+      ],
+      "popularity": 18
+    },
+    {
+      "key": "ch9",
+      "orgKey": "coldOrg",
+      "creatorKey": "orgLeadCold",
+      "categorySlug": "hardware-iot",
+      "slug": "village-milk-cooler-defrost-logger",
+      "title": "Village Milk-Collection Cooler Defrost & Buzzer Logger Under ₹2,000",
+      "summary": "Catch late-night bulk-milk chiller failures early with a ₹2,000 dual-sensor thermistor box that logs local CSVs and sounds a hallway buzzer at 8°C.",
+      "problemStatement": "Rural milk-collection centres lost entire evening tanker batches when aging chiller timers stayed stuck overnight during power fluctuations.",
+      "desiredOutcome": "Two-probe ESP32 logger writing hourly CSVs over local Wi-Fi plus buzzer relay alarm when above 8°C for 30 minutes.",
+      "constraints": "Uses safe isolated low-voltage probes; never touches compressor mains wiring; BIS-safe enclosure guidance and zero cloud fees.",
+      "deliverables": "Wiring diagram, Arduino/ESP-IDF code, threshold hysteresis test logs, and printable operator checklist.",
+      "eligibility": "Hardware and embedded builders.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "EITHER",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": "Co-op equipment bench grant",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 12500000,
+      "opensOffsetHours": -72,
+      "closesOffsetHours": 624,
+      "dueOffsetHours": 1392,
+      "tags": [
+        "dairy-coop",
+        "cold-storage",
+        "esp32"
+      ],
+      "requiredSkillSlugs": [
+        "embedded-iot",
+        "pcb-hardware",
+        "python"
+      ],
+      "popularity": 31
+    },
+    {
+      "key": "ward-nala-photo-exif-stripper",
+      "orgKey": "waterOrg",
+      "creatorKey": "orgLeadWater",
+      "categorySlug": "public-services",
+      "slug": "ward-nala-photo-exif-stripper",
+      "title": "Ward Nala & Storm-Drain Maintenance Photo EXIF Stripper",
+      "summary": "Let ward crews log clogged culvert grates with a browser upload tool that strips camera metadata while preserving drain ID and inspection pin.",
+      "problemStatement": "Watershed volunteers send compressed messaging screenshots without drain numbers, or raw camera uploads containing home GPS headers.",
+      "desiredOutcome": "Mobile-friendly upload screen stripping private EXIF camera tags client/server side and attaching clean GeoJSON inspection notes.",
+      "constraints": "No proprietary mobile app install needed; safe MIME + image re-encoding validation.",
+      "deliverables": "Browser form, Java image sanitizer test, and inspection log table.",
+      "eligibility": "Beginner-friendly team challenge.",
+      "difficulty": "BEGINNER",
+      "participationMode": "TEAM",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": -48,
+      "closesOffsetHours": 744,
+      "dueOffsetHours": 1536,
+      "tags": [
+        "stormwater",
+        "exif-privacy",
+        "civic"
+      ],
+      "requiredSkillSlugs": [
+        "java",
+        "security-appsec",
+        "react"
+      ],
+      "popularity": 15
+    },
+    {
+      "key": "physics-usb-oscilloscope-csv-cleaner",
+      "orgKey": "eduOrg",
+      "creatorKey": "orgLeadEdu",
+      "categorySlug": "education",
+      "slug": "physics-usb-oscilloscope-csv-cleaner",
+      "title": "College Physics Pocket USB Oscilloscope CSV Cleaner (Under ₹3,000 Scopes)",
+      "summary": "Fix malformed UTF-8 headers and dropped sample lines from budget ₹3,000 USB scopes so college lab batches never waste half a period debugging spreadsheets.",
+      "problemStatement": "BSc and diploma physics labs spend 25 minutes of every practical period trying to clean BOM characters and inconsistent decimal commas exported by cheap USB oscilloscopes.",
+      "desiredOutcome": "Drag-and-drop local browser sanitizer normalizing timestamps, detecting clipped channels, and exporting clean CSV/SVG step plots.",
+      "constraints": "100% browser execution; works offline on shared college lab computers.",
+      "deliverables": "Static client-side utility + test corpus of sample scope CSV dumps.",
+      "eligibility": "Solo developer or student engineer.",
+      "difficulty": "BEGINNER",
+      "participationMode": "SOLO",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 1,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": -48,
+      "closesOffsetHours": 816,
+      "dueOffsetHours": 1560,
+      "tags": [
+        "stem-labs",
+        "csv",
+        "college-labs"
+      ],
+      "requiredSkillSlugs": [
+        "javascript",
+        "data-analysis",
+        "product-design"
+      ],
+      "popularity": 14
+    },
+    {
+      "key": "storefront-ramp-door-clearance-registry",
+      "orgKey": "transitOrg",
+      "creatorKey": "orgLeadTransit",
+      "categorySlug": "accessibility",
+      "slug": "storefront-ramp-door-clearance-registry",
+      "title": "Shopfront Step Height, Ramp Slope & Door Clearance Registry",
+      "summary": "Publish factual street-access measurements, step height in cm, ramp gradient, and entrance width beyond vague star ratings.",
+      "problemStatement": "Wheelchair and walker users rely on vague accessible tags only to encounter an 8 cm kerb step or narrow shutter door at the shop.",
+      "desiredOutcome": "Structured municipal review & volunteer field survey tool with verified photo evidence links and accessible public map filters.",
+      "constraints": "Strict WCAG AA keyboard form + moderated entry publication.",
+      "deliverables": "Field survey form, PostgreSQL clearance schema, and exportable ward GeoJSON.",
+      "eligibility": "Teams of 2-4.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "TEAM",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": "Neighbourhood accessibility fellowship",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 12000000,
+      "opensOffsetHours": -48,
+      "closesOffsetHours": 672,
+      "dueOffsetHours": 1440,
+      "tags": [
+        "wheelchair-access",
+        "field-survey",
+        "rpwd"
+      ],
+      "requiredSkillSlugs": [
+        "react",
+        "accessibility-wcag",
+        "ux-research"
+      ],
+      "popularity": 20
+    },
+    {
+      "key": "depot-ev-van-charger-load-balancer",
+      "orgKey": "transitOrg",
+      "creatorKey": "orgLeadTransit",
+      "categorySlug": "sustainability",
+      "slug": "depot-ev-van-charger-load-balancer",
+      "title": "E-Bus & Utility Van Depot Charger Load Balancer (ToD Tariff)",
+      "summary": "Schedule 14 municipal service vans and feeder buses across six 11 kW chargers during off-peak DISCOM tariff windows without tripping the depot feeder.",
+      "problemStatement": "DISCOM peak demand penalties spike when every driver plugs in simultaneously at 6 PM, even when half the feeder vehicles ran under 35 km that day.",
+      "desiredOutcome": "Deterministic charging schedule generator factoring route departure times, minimum SOC targets, and DISCOM Time-of-Day windows.",
+      "constraints": "Explainable algorithmic rules with full conflict logs; zero black-box scheduling.",
+      "deliverables": "Python/Java scheduler library, CSV tariff importer, and dispatch operator shift preview.",
+      "eligibility": "Engineers interested in EV depot and DISCOM tariff scheduling.",
+      "difficulty": "ADVANCED",
+      "participationMode": "TEAM",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": "Clean fleet pilot stipend",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 24000000,
+      "opensOffsetHours": -24,
+      "closesOffsetHours": 768,
+      "dueOffsetHours": 1680,
+      "tags": [
+        "ev-fleet",
+        "load-balancing",
+        "tod-tariff"
+      ],
+      "requiredSkillSlugs": [
+        "java",
+        "python",
+        "data-analysis"
+      ],
+      "popularity": 17
+    },
+    {
+      "key": "scanned-invoice-high-contrast-table-reader",
+      "orgKey": "shelterOrg",
+      "creatorKey": "orgLeadHousing",
+      "categorySlug": "software-systems",
+      "slug": "scanned-invoice-high-contrast-table-reader",
+      "title": "Local High-Contrast PDF Table Extractor for Gram Panchayat & NGO Accounts",
+      "summary": "Convert scanned multi-column vendor bills into keyboard-navigable high-contrast HTML/CSV tables locally for low-vision bookkeepers.",
+      "problemStatement": "Nonprofit treasurers with low vision receive vendor invoices as flat scanned PDFs with tiny 7pt gray line items that screen magnifiers turn blurry.",
+      "desiredOutcome": "Offline-only table extraction pipeline producing high-contrast navigable HTML/CSV outputs with explicit cell confidence highlights.",
+      "constraints": "Invoices contain PAN/GST/bank numbers and must never leave the local machine.",
+      "deliverables": "Local parser, high-contrast keyboard viewer, and regression test invoices.",
+      "eligibility": "Teams of 2-3.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "TEAM",
+      "status": "PUBLISHED",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": "Civic bookkeeping accessibility grant",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 16000000,
+      "opensOffsetHours": -24,
+      "closesOffsetHours": 840,
+      "dueOffsetHours": 1728,
+      "tags": [
+        "invoices",
+        "low-vision",
+        "local-first"
+      ],
+      "requiredSkillSlugs": [
+        "python",
+        "accessibility-wcag",
+        "react"
+      ],
+      "popularity": 16
+    },
+    {
+      "key": "chClosed1",
+      "orgKey": "transitOrg",
+      "creatorKey": "orgLeadTransit",
+      "categorySlug": "accessibility",
+      "slug": "kerb-ramp-field-audit-companion",
+      "title": "Footpath Kerb-Ramp Slope & Tactile Paving Field Audit Companion",
+      "summary": "Standardized GIGW & RPWD 2016 footpath slope and tactile-tile inspection workflow replacing paper field sheets.",
+      "problemStatement": "Smart City accessibility teams needed uniform kerb measurements across ward junctions to prioritize civil repair crews.",
+      "desiredOutcome": "Accessible mobile field form producing reproducible GeoJSON footpath repair queues.",
+      "constraints": "Offline capture + WCAG AA UI.",
+      "deliverables": "Inspection web app, rubric criteria, and GIS export.",
+      "eligibility": "Completed pilot cohort.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "TEAM",
+      "status": "CLOSED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": "Urban Accessibility Award",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 20000000,
+      "opensOffsetHours": -2280,
+      "closesOffsetHours": -1488,
+      "dueOffsetHours": -336,
+      "tags": [
+        "rpwd",
+        "kerb-ramps",
+        "field-audit"
+      ],
+      "requiredSkillSlugs": [
+        "react",
+        "accessibility-wcag",
+        "postgresql"
+      ],
+      "popularity": 64
+    },
+    {
+      "key": "chClosed2",
+      "orgKey": "coldOrg",
+      "creatorKey": "orgLeadCold",
+      "categorySlug": "hardware-iot",
+      "slug": "clinic-cold-chain-fridge-watchdog",
+      "title": "PHC Vaccine Cold-Chain Excursion Logger & Nurse-Station Buzzer",
+      "summary": "Low-power dual-probe vaccine ILR fridge monitor with audible nurse-station buzzer during extended rural grid outages.",
+      "problemStatement": "Rural PHCs lacked multi-day battery backup logging when overnight grid outages warmed vaccine compartments past 8°C.",
+      "desiredOutcome": "Calibrated open firmware and clinic log viewer running 14+ days on backup LiFePO4 pack.",
+      "constraints": "Outage battery life ≥ 14 days; BOM under ₹4,200.",
+      "deliverables": "Firmware source, chamber calibration table, and buzzer wiring.",
+      "eligibility": "Completed hardware cohort.",
+      "difficulty": "ADVANCED",
+      "participationMode": "TEAM",
+      "status": "CLOSED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": "Rural Cold-Chain Grant",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 32000000,
+      "opensOffsetHours": -2688,
+      "closesOffsetHours": -1872,
+      "dueOffsetHours": -528,
+      "tags": [
+        "cold-chain",
+        "iot",
+        "rural-phc"
+      ],
+      "requiredSkillSlugs": [
+        "embedded-iot",
+        "python",
+        "docker-devops"
+      ],
+      "popularity": 59
+    },
+    {
+      "key": "chClosed3",
+      "orgKey": "eduOrg",
+      "creatorKey": "orgLeadEdu",
+      "categorySlug": "education",
+      "slug": "community-radio-math-workbook-composer",
+      "title": "Low-Ink Community Radio Math Worksheet Generator",
+      "summary": "Produce compact, monochrome printable math packets matched to regional community radio lesson broadcasts.",
+      "problemStatement": "Students tuning into regional educational radio lessons lacked affordable matching printed problem sets on school duplicator paper.",
+      "desiredOutcome": "Deterministic PDF generator creating crisp 2-page packets under 150 KB.",
+      "constraints": "Maximum 150 KB per weekly booklet; high contrast monochrome output.",
+      "deliverables": "Python CLI, teacher form preview, and sample Class 6-8 NCERT-aligned templates.",
+      "eligibility": "Completed education cohort.",
+      "difficulty": "BEGINNER",
+      "participationMode": "TEAM",
+      "status": "CLOSED",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": -2448,
+      "closesOffsetHours": -1728,
+      "dueOffsetHours": -696,
+      "tags": [
+        "open-education",
+        "print-ready"
+      ],
+      "requiredSkillSlugs": [
+        "python",
+        "technical-writing",
+        "react"
+      ],
+      "popularity": 49
+    },
+    {
+      "key": "chClosed4",
+      "orgKey": "transitOrg",
+      "creatorKey": "orgLeadTransit",
+      "categorySlug": "software-systems",
+      "slug": "bmtc-feeder-detour-checker",
+      "title": "BMTC Feeder Accessible Bay Detour & Lift Outage Diff Checker",
+      "summary": "Cross-check daily utility road-cutting notices against GTFS accessible stops so dispatchers flag blocked feeder bays before 6 AM.",
+      "problemStatement": "Temporary water-main closures frequently block wheelchair bus bays for days before dispatch bulletins catch the detour impact.",
+      "desiredOutcome": "Automated street-segment diff pipeline flagging affected accessible stops every morning.",
+      "constraints": "Runs locally on city depot schedules; exports plain-text dispatcher alerts.",
+      "deliverables": "Java diff engine, PostGIS query suite, and dispatch alert digest.",
+      "eligibility": "Completed cohort.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "TEAM",
+      "status": "CLOSED",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": "Transit Reliability Stipend",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 16000000,
+      "opensOffsetHours": -2112,
+      "closesOffsetHours": -1320,
+      "dueOffsetHours": -432,
+      "tags": [
+        "gtfs",
+        "bmtc-feeder",
+        "civic-ops"
+      ],
+      "requiredSkillSlugs": [
+        "java",
+        "postgresql",
+        "data-analysis"
+      ],
+      "popularity": 52
+    },
+    {
+      "key": "chClosed5",
+      "orgKey": "eduOrg",
+      "creatorKey": "orgLeadEdu",
+      "categorySlug": "accessibility",
+      "slug": "braille-embosser-brf-linter",
+      "title": "Batch .brf Page-Break & Margin Linter for Bharati Braille Embossers",
+      "summary": "Detect orphaned mathematical expressions and line-wrap overflows inside Bharati/Nemeth .brf files before embossing heavy braille sheets.",
+      "problemStatement": "Braille transcribers often discover formatting wrap glitches only after feeding 180 pages of thick tractor paper through a school embosser.",
+      "desiredOutcome": "Fast command-line and browser `.brf` file inspector catching width, page-number, and orphan heading errors in under a second.",
+      "constraints": "Must handle 40-cell and 32-cell carriage modes strictly offline.",
+      "deliverables": "Browser/CLI linter, rule explanations, and test `.brf` corpus.",
+      "eligibility": "Completed accessibility cohort.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "SOLO",
+      "status": "CLOSED",
+      "blindEval": false,
+      "maxTeamSize": 1,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": -1824,
+      "closesOffsetHours": -1176,
+      "dueOffsetHours": -456,
+      "tags": [
+        "bharati-braille",
+        "nemeth",
+        "transcribers"
+      ],
+      "requiredSkillSlugs": [
+        "javascript",
+        "accessibility-wcag",
+        "technical-writing"
+      ],
+      "popularity": 44
+    },
+    {
+      "key": "chClosed6",
+      "orgKey": "waterOrg",
+      "creatorKey": "orgLeadWater",
+      "categorySlug": "sustainability",
+      "slug": "village-borewell-nitrate-strip-reader",
+      "title": "Card-Calibrated Camera Reader for Village Borewell Nitrate Test Strips",
+      "summary": "Remove shade and dusk white-balance guesswork when gram panchayat volunteers photograph ₹80 colorimetric nitrate strips.",
+      "problemStatement": "Field workers reading strips under tubelight vs harsh midday sun frequently misread the BIS IS 10500 (45 mg/L) nitrate threshold.",
+      "desiredOutcome": "Color-chart calibration pipeline correcting phone photos against printed 6-patch reference cards.",
+      "constraints": "Outputs explicit uncertainty ranges rather than false clinical pass/fail claims.",
+      "deliverables": "Color correction script, printable gray/color reference card PDF, and spectrophotometer test curve.",
+      "eligibility": "Completed cohort.",
+      "difficulty": "ADVANCED",
+      "participationMode": "TEAM",
+      "status": "CLOSED",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": "Watershed Citizen Science Prize",
+      "rewardCurrency": "INR",
+      "rewardAmountMinor": 22500000,
+      "opensOffsetHours": -2880,
+      "closesOffsetHours": -2016,
+      "dueOffsetHours": -744,
+      "tags": [
+        "borewell-water",
+        "colorimetry",
+        "bis-is10500"
+      ],
+      "requiredSkillSlugs": [
+        "python",
+        "data-analysis",
+        "domain-research"
+      ],
+      "popularity": 55
+    },
+    {
+      "key": "neighborhood-cooling-center-capacity-board",
+      "orgKey": "clinicOrg",
+      "creatorKey": "orgLeadClinic",
+      "categorySlug": "public-services",
+      "slug": "neighborhood-cooling-center-capacity-board",
+      "title": "Summer Heat-Action Cooling Shelter Seat & Transit Capacity Board",
+      "summary": "Let public libraries and community halls broadcast available shaded or cooled seats during heatwave warnings under 100 KB per load.",
+      "problemStatement": "During May heatwave alerts, senior citizens ride buses across wards only to find community cooling halls already at capacity.",
+      "desiredOutcome": "High-contrast public capacity board with 1-click coordinator headcount updates.",
+      "constraints": "Must load cleanly under 100 KB on entry-level Android phones; WCAG AAA contrast.",
+      "deliverables": "Public board, coordinator PIN view, and mobile stress-test summary.",
+      "eligibility": "Open to civic web builders.",
+      "difficulty": "BEGINNER",
+      "participationMode": "EITHER",
+      "status": "PENDING_REVIEW",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": -24,
+      "closesOffsetHours": 600,
+      "dueOffsetHours": 1200,
+      "tags": [
+        "heatwave-action",
+        "libraries"
+      ],
+      "requiredSkillSlugs": [
+        "react",
+        "accessibility-wcag"
+      ],
+      "popularity": 5
+    },
+    {
+      "key": "prescription-bottle-large-print-instructions",
+      "orgKey": "clinicOrg",
+      "creatorKey": "orgLeadClinic",
+      "categorySlug": "accessibility",
+      "slug": "prescription-bottle-large-print-instructions",
+      "title": "Large-Print Bilingual (Hindi / English) PHC Medication Timing Sheet Generator",
+      "summary": "Generate tear-off dosing icons for PHC dispensers helping elderly patients manage morning/evening pill schedules.",
+      "problemStatement": "Handwritten OPD dosing abbreviations confuse elderly or semi-literate patients taking four tablets with different food schedules.",
+      "desiredOutcome": "Offline browser layout tool printing clean visual time-of-day dosing sheets with plain-language icons.",
+      "constraints": "Strictly stateless: prints directly via browser print CSS without saving patient names.",
+      "deliverables": "Print layout builder, pharmacist usability feedback, and language packs.",
+      "eligibility": "Designers and frontend builders.",
+      "difficulty": "BEGINNER",
+      "participationMode": "EITHER",
+      "status": "PENDING_REVIEW",
+      "blindEval": false,
+      "maxTeamSize": 3,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": -16,
+      "closesOffsetHours": 696,
+      "dueOffsetHours": 1320,
+      "tags": [
+        "phc-pharmacy",
+        "large-print",
+        "bilingual"
+      ],
+      "requiredSkillSlugs": [
+        "product-design",
+        "accessibility-wcag",
+        "technical-writing"
+      ],
+      "popularity": 3
+    },
+    {
+      "key": "municipal-rfp-clarity-linter-draft",
+      "orgKey": "shelterOrg",
+      "creatorKey": "orgLeadHousing",
+      "categorySlug": "software-systems",
+      "slug": "municipal-rfp-clarity-linter-draft",
+      "title": "Municipal Tender Boilerplate & MSME Clarity Linter",
+      "summary": "Flag contradictory EMD/earnest-money clauses and dense legal jargon in municipal draft tenders so small local co-ops can actually bid.",
+      "problemStatement": "Local trades and small software shops skip urban local body tenders because templates copy irrelevant heavy-civil bonding clauses.",
+      "desiredOutcome": "Transparent deterministic rule set flagging unclear clauses before tender release.",
+      "constraints": "Deterministic ruleset only; explain every flagged phrase inline.",
+      "deliverables": "Rule schema, editor preview UI, and annotated municipal tender fixtures.",
+      "eligibility": "Draft under internal review.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "TEAM",
+      "status": "DRAFT",
+      "blindEval": false,
+      "maxTeamSize": 4,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": 120,
+      "closesOffsetHours": 720,
+      "dueOffsetHours": 1800,
+      "tags": [
+        "msme-tenders",
+        "plain-language"
+      ],
+      "requiredSkillSlugs": [
+        "java",
+        "technical-writing"
+      ],
+      "popularity": 0
+    },
+    {
+      "key": "canal-seepage-loss-balance-notebook",
+      "orgKey": "waterOrg",
+      "creatorKey": "orgLeadWater",
+      "categorySlug": "sustainability",
+      "slug": "canal-seepage-loss-balance-notebook",
+      "title": "Unlined Canal Seepage Loss Balance Notebook",
+      "summary": "Track seasonal upstream and downstream canal flow deltas across 65 km of distributary channels to target lining repairs.",
+      "problemStatement": "Water user associations need clear seepage-loss estimates before prioritizing annual concrete lining budgets.",
+      "desiredOutcome": "Reproducible Python/SQL water-balance workbook with weir rating curves.",
+      "constraints": "Transparent calculations matching CWC gauging tables.",
+      "deliverables": "Workbook, sample gauge CSVs, and annual repair ranking table.",
+      "eligibility": "Draft brief.",
+      "difficulty": "INTERMEDIATE",
+      "participationMode": "SOLO",
+      "status": "DRAFT",
+      "blindEval": false,
+      "maxTeamSize": 1,
+      "rewardDescription": null,
+      "rewardCurrency": null,
+      "rewardAmountMinor": null,
+      "opensOffsetHours": 168,
+      "closesOffsetHours": 864,
+      "dueOffsetHours": 1872,
+      "tags": [
+        "irrigation",
+        "cwc-water-balance"
+      ],
+      "requiredSkillSlugs": [
+        "python",
+        "data-analysis"
+      ],
+      "popularity": 0
+    }
+  ],
+  "solutions": [
+    {
+      "challengeKey": "chClosed1",
+      "teamName": "Indiranagar Field Crew",
+      "leadKey": "b2",
+      "contributorKey": "b5",
+      "publisherKey": "orgLeadTransit",
+      "title": "Municipal Footpath Kerb-Ramp & Tactile Inspection Tool",
+      "outcomeSummary": "Used by six Smart City footpath inspectors across 112 ward corners during a two-month concrete repair audit, replacing manual spreadsheet re-entry.",
+      "validationNotes": "Evaluated alongside municipal RPWD accessibility auditors across 112 junctions; passed axe-core and NVDA/VoiceOver checks.",
+      "lessonsLearned": "Compressing inspection photos on-device before upload cut cellular data use roughly 70% along outer feeder corridors.",
+      "futureWork": "Add municipal grievance portal webhook export next quarter.",
+      "demoUrl": null,
+      "verificationStatus": "PUBLISHER_CONFIRMED",
+      "metrics": [
+        {
+          "name": "Intersections Audited",
+          "value": "112",
+          "unit": "junctions",
+          "baseline": "18 junctions/week",
+          "method": "Timestamped inspector submissions across 8 wards",
+          "evidenceUrl": null,
+          "status": "PUBLISHER_CONFIRMED"
+        },
+        {
+          "name": "Entry Time per Corner",
+          "value": "42",
+          "unit": "seconds",
+          "baseline": "135 seconds (paper sheet)",
+          "method": "Timed field comparison over 30 corners",
+          "evidenceUrl": null,
+          "status": "EVIDENCE_ATTACHED"
+        }
+      ],
+      "publishedOffsetHours": -288
+    },
+    {
+      "challengeKey": "chClosed2",
+      "teamName": "Punjab Cold-Chain Builders",
+      "leadKey": "b4",
+      "contributorKey": "b3",
+      "publisherKey": "orgLeadCold",
+      "title": "Dual-Probe PHC Vaccine Fridge Outage Monitor & Alarm",
+      "outcomeSummary": "Engineered a dual-thermistor logger with latching buzzer alert and 16.4-day LiFePO4 standby autonomy verified across 14 simulated power brownouts.",
+      "validationNotes": "Bench-tested inside an environmental chamber cycling 2°C–38°C across 14 simulated rural grid outages with NABL-calibrated reference probe.",
+      "lessonsLearned": "Swapping OLED screens for a tiny bi-color status LED plus piezo chime lowered standby current draw by 62%.",
+      "futureWork": "Publish printable snap-fit DIN mount for older PHC vaccine ILR refrigerators.",
+      "demoUrl": null,
+      "verificationStatus": "PLATFORM_VERIFIED",
+      "metrics": [
+        {
+          "name": "Blackout Battery Autonomy",
+          "value": "16.4",
+          "unit": "days",
+          "baseline": "14 day minimum",
+          "method": "Continuous chamber draw log at 25°C",
+          "evidenceUrl": null,
+          "status": "PLATFORM_VERIFIED"
+        },
+        {
+          "name": "Unit Parts Cost (50-lot)",
+          "value": "₹3,450",
+          "unit": "per unit",
+          "baseline": "₹4,200 ceiling",
+          "method": "Robu.in / Lamington Rd 50-lot BOM quote",
+          "evidenceUrl": null,
+          "status": "PUBLISHER_CONFIRMED"
+        }
+      ],
+      "publishedOffsetHours": -480
+    },
+    {
+      "challengeKey": "chClosed3",
+      "teamName": "Chennai Mudra Co-op",
+      "leadKey": "b7",
+      "contributorKey": "b2",
+      "publisherKey": "orgLeadEdu",
+      "title": "Monochrome Radio-Aligned Math Packet Composer",
+      "outcomeSummary": "Built a static worksheet builder generating 12 weeks of crisp high-contrast math packets that cut toner consumption roughly in thirds on school duplicators.",
+      "validationNotes": "Reviewed by four government middle-school teachers for readability and ink density on recycled paper.",
+      "lessonsLearned": "Replacing filled gray boxes with cross-hatched SVG grid strokes prevented ink smudging on older school duplicators.",
+      "futureWork": "Add Tamil and Hindi teacher answer-key sidecars.",
+      "demoUrl": null,
+      "verificationStatus": "EVIDENCE_ATTACHED",
+      "metrics": [
+        {
+          "name": "Page Toner Ink Density",
+          "value": "6.2",
+          "unit": "% page area",
+          "baseline": "19% standard workbook PDF",
+          "method": "Grayscale raster pixel coverage test",
+          "evidenceUrl": null,
+          "status": "EVIDENCE_ATTACHED"
+        }
+      ],
+      "publishedOffsetHours": -672
+    },
+    {
+      "challengeKey": "chClosed4",
+      "teamName": "Majestic Dispatch Group",
+      "leadKey": "b8",
+      "contributorKey": "b1",
+      "publisherKey": "orgLeadTransit",
+      "title": "Automated GTFS Wheelchair Stop Detour Checker",
+      "outcomeSummary": "Caught 98.4% of kerb-bay construction conflicts across 42 municipal road-cutting notices before morning accessible bus rollouts.",
+      "validationNotes": "Validated historically against six weeks of BWSSB/road utility closure notices and depot dispatch logs.",
+      "lessonsLearned": "Normalizing Road/Rd, Cross, and Main variants alongside Pin/Ward tokens eliminated most missed matches.",
+      "futureWork": "Publish RSS/webhook adapter for feeder shuttle coordinators.",
+      "demoUrl": null,
+      "verificationStatus": "PUBLISHER_CONFIRMED",
+      "metrics": [
+        {
+          "name": "Detour Conflict Detection Rate",
+          "value": "98.4",
+          "unit": "% notices",
+          "baseline": "61% manual review",
+          "method": "6-week historical road notice vs dispatch audit",
+          "evidenceUrl": null,
+          "status": "PUBLISHER_CONFIRMED"
+        },
+        {
+          "name": "Morning Triage Runtime",
+          "value": "3.4",
+          "unit": "seconds",
+          "baseline": "35 minutes manual scan",
+          "method": "Full 1,400-stop GTFS pass",
+          "evidenceUrl": null,
+          "status": "EVIDENCE_ATTACHED"
+        }
+      ],
+      "publishedOffsetHours": -384
+    },
+    {
+      "challengeKey": "chClosed5",
+      "teamName": "40-Cell Bharati Guild",
+      "leadKey": "b2",
+      "contributorKey": "b7",
+      "publisherKey": "orgLeadEdu",
+      "title": "Offline .brf Margin & Orphan Linter for Bharati Braille",
+      "outcomeSummary": "Scanned 180-page Class 9 algebra workbooks in 0.4 seconds before embossing, catching 14 pagination defects without cloud uploads.",
+      "validationNotes": "Confirmed by two certified Bharati Braille transcribers against production embosser test batches.",
+      "lessonsLearned": "Treating Nemeth math block indicators separately avoided false positives on long fraction lines.",
+      "futureWork": "Add Bharati contracted script table hints.",
+      "demoUrl": null,
+      "verificationStatus": "EVIDENCE_ATTACHED",
+      "metrics": [
+        {
+          "name": "Pre-Emboss Defects Caught",
+          "value": "14",
+          "unit": "issues/book",
+          "baseline": "Discovered post-print",
+          "method": "Audited 3 Class 9 algebra `.brf` volumes",
+          "evidenceUrl": null,
+          "status": "EVIDENCE_ATTACHED"
+        }
+      ],
+      "publishedOffsetHours": -432
+    },
+    {
+      "challengeKey": "chClosed6",
+      "teamName": "Mula-Mutha Volunteers",
+      "leadKey": "b3",
+      "contributorKey": "b4",
+      "publisherKey": "orgLeadWater",
+      "title": "White-Balance Calibrated Nitrate Strip Reader",
+      "outcomeSummary": "Achieved ±2.1 mg/L mean error against bench spectrophotometry across 60 village borewell water samples photographed under mixed outdoor and veranda light.",
+      "validationNotes": "Cross-checked against Pune hydrology lab spectrophotometer across 60 rural borewell samples against BIS IS 10500 limits.",
+      "lessonsLearned": "Matte laser-printed reference cards prevented specular phone-flash glare that skewed smartphone AWB.",
+      "futureWork": "Extend reference swatches to fluoride and iron field strips.",
+      "demoUrl": null,
+      "verificationStatus": "PLATFORM_VERIFIED",
+      "metrics": [
+        {
+          "name": "Mean Nitrate Calibration Error",
+          "value": "2.1",
+          "unit": "mg/L",
+          "baseline": "±8.5 mg/L visual estimate",
+          "method": "60 paired strip vs lab spec tests",
+          "evidenceUrl": null,
+          "status": "PLATFORM_VERIFIED"
+        }
+      ],
+      "publishedOffsetHours": -720
+    }
+  ]
+}

@@ -1,37 +1,15 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Calendar,
-  CheckCircle2,
-  GripVertical,
-  History,
-  Kanban,
-  List,
-  Plus,
-  Search,
-} from 'lucide-react';
+import { Calendar, Kanban, List, Plus, Search } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { Button } from '@/components/ui/button';
-import { FormField, Input, Label, SelectNative, Textarea } from '@/components/ui/input';
+import { Input, Label, SelectNative } from '@/components/ui/input';
 import { Badge, Card, ProgressBar, statusToBadgeVariant } from '@/components/ui/primitives';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/overlay';
 import { EmptyState, PageSkeleton, useToast } from '@/components/feedback/Feedback';
 import { cn } from '@/lib/utils';
-import { formatDate, formatDateTime, humanizeToken } from '@/lib/formatters';
-
-const KANBAN_COLUMNS = [
-  { status: 'TODO', label: 'To Do', hint: 'Not started yet' },
-  { status: 'IN_PROGRESS', label: 'In Progress', hint: 'Working on it' },
-  { status: 'BLOCKED', label: 'Blocked', hint: 'Needs help' },
-  { status: 'IN_REVIEW', label: 'In Review', hint: 'Ready to check' },
-  { status: 'DONE', label: 'Done', hint: 'Finished' },
-];
+import { formatDate, humanizeToken } from '@/lib/formatters';
+import { TaskKanbanBoard, TaskListView } from '@/components/workspace/plan/TaskViews';
+import { TaskInspectorDialog } from '@/components/workspace/plan/TaskInspectorDialog';
 
 export function PlanTab({ workspace }) {
   const { notify } = useToast();
@@ -48,12 +26,14 @@ export function PlanTab({ workspace }) {
   const [dropTargetCol, setDropTargetCol] = useState(null);
 
   const [selectedTask, setSelectedTask] = useState(null);
-  const [editTitle, setEditTitle] = useState('');
-  const [editDesc, setEditDesc] = useState('');
-  const [editStatus, setEditStatus] = useState('TODO');
-  const [editPriority, setEditPriority] = useState('MEDIUM');
-  const [editMilestoneId, setEditMilestoneId] = useState('');
-  const [editAssigneeId, setEditAssigneeId] = useState('');
+  const [editState, setEditState] = useState({
+    title: '',
+    description: '',
+    status: 'TODO',
+    priority: 'MEDIUM',
+    milestoneId: '',
+    assigneeId: '',
+  });
   const [commentBody, setCommentBody] = useState('');
 
   const milestonesQuery = useQuery({
@@ -159,22 +139,22 @@ export function PlanTab({ workspace }) {
           .includes(searchFilter.trim().toLowerCase())
       )
     : allTasks;
-
   const teamMembers = workspace.team?.activeMembers || [];
 
   const openTaskInspector = (task) => {
     setSelectedTask(task);
-    setEditTitle(task.title);
-    setEditDesc(task.description || '');
-    setEditStatus(task.status);
-    setEditPriority(task.priority);
-    setEditMilestoneId(task.milestoneId || '');
-    setEditAssigneeId(task.assigneeId || '');
+    setEditState({
+      title: task.title,
+      description: task.description || '',
+      status: task.status,
+      priority: task.priority,
+      milestoneId: task.milestoneId || '',
+      assigneeId: task.assigneeId || '',
+    });
   };
 
   return (
     <div className="space-y-6">
-      {/* Milestones Strip */}
       <section className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -275,7 +255,6 @@ export function PlanTab({ workspace }) {
         )}
       </section>
 
-      {/* Tasks Toolbar + Add Task */}
       <section className="space-y-4 border-t border-[var(--border-hairline)] pt-6">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
@@ -384,379 +363,83 @@ export function PlanTab({ workspace }) {
           </div>
         </div>
 
-        {/* List View vs Kanban Drag-and-Drop Board */}
         {viewMode === 'list' ? (
-          filteredTasks.length === 0 ? (
-            <EmptyState
-              icon={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />}
-              title="No tasks yet"
-              description="Add a task above to break down your milestones and track ownership."
-            />
-          ) : (
-            <Card>
-              <div className="divide-y divide-[var(--border-hairline)]">
-                {filteredTasks.map((task) => (
-                  <div
-                    key={task.id}
-                    className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between hover:bg-[var(--bg-subtle)]/50 transition-colors"
-                  >
-                    <div className="min-w-0 space-y-0.5">
-                      <button
-                        type="button"
-                        onClick={() => openTaskInspector(task)}
-                        className="text-left text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent)] cursor-pointer"
-                      >
-                        {task.title}
-                      </button>
-                      <p className="text-xs text-[var(--text-muted)]">
-                        {task.milestoneTitle || 'Backlog'}
-                        {task.assigneeDisplayName
-                          ? ` · Assigned to ${task.assigneeDisplayName}`
-                          : ' · Unassigned'}
-                      </p>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      <Badge variant={statusToBadgeVariant(task.priority)}>
-                        {humanizeToken(task.priority)}
-                      </Badge>
-                      {workspace.canWriteCollaboration ? (
-                        <SelectNative
-                          aria-label={`Change status for ${task.title}`}
-                          value={task.status}
-                          onChange={(e) =>
-                            updateTaskMutation.mutate({
-                              id: task.id,
-                              payload: {
-                                status: e.target.value,
-                                expectedVersion: task.version,
-                              },
-                            })
-                          }
-                          className="h-7 w-auto text-xs py-0 px-2"
-                        >
-                          {KANBAN_COLUMNS.map((c) => (
-                            <option key={c.status} value={c.status}>
-                              {c.label}
-                            </option>
-                          ))}
-                        </SelectNative>
-                      ) : (
-                        <Badge variant={statusToBadgeVariant(task.status)}>
-                          {humanizeToken(task.status)}
-                        </Badge>
-                      )}
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => openTaskInspector(task)}
-                      >
-                        Details
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </Card>
-          )
+          <TaskListView
+            tasks={filteredTasks}
+            canWrite={workspace.canWriteCollaboration}
+            onSelectTask={openTaskInspector}
+            onStatusChange={(task, nextStatus) =>
+              updateTaskMutation.mutate({
+                id: task.id,
+                payload: { status: nextStatus, expectedVersion: task.version },
+              })
+            }
+          />
         ) : (
-          <div className="grid gap-3 overflow-x-auto pb-2 md:grid-cols-5">
-            {KANBAN_COLUMNS.map((col) => {
-              const colTasks = filteredTasks.filter((t) => t.status === col.status);
-              const isDropActive = dropTargetCol === col.status;
-              return (
-                <div
-                  key={col.status}
-                  onDragOver={(e) => {
-                    if (!workspace.canWriteCollaboration) return;
-                    e.preventDefault();
-                    setDropTargetCol(col.status);
-                  }}
-                  onDragLeave={() => {
-                    if (dropTargetCol === col.status) setDropTargetCol(null);
-                  }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDropTargetCol(null);
-                    const id = e.dataTransfer.getData('text/plain') || draggedTaskId;
-                    const taskObj = allTasks.find((t) => t.id === id);
-                    if (taskObj && taskObj.status !== col.status) {
-                      updateTaskMutation.mutate({
-                        id: taskObj.id,
-                        payload: { status: col.status, expectedVersion: taskObj.version },
-                      });
-                    }
-                    setDraggedTaskId(null);
-                  }}
-                  className={cn(
-                    'flex min-h-[260px] flex-col gap-2.5 rounded-[var(--radius-lg)] border p-3 transition-colors',
-                    isDropActive
-                      ? 'border-[var(--accent)] bg-[var(--accent-soft)]/50'
-                      : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)]/65'
-                  )}
-                >
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <div>
-                      <span className="text-[var(--text-primary)]">{col.label}</span>
-                      <span className="ml-1.5 text-[11px] font-normal text-[var(--text-muted)]">
-                        {col.hint}
-                      </span>
-                    </div>
-                    <Badge variant="outline" className="tnum">
-                      {colTasks.length}
-                    </Badge>
-                  </div>
-
-                  <div className="space-y-2">
-                    {colTasks.map((task) => (
-                      <div
-                        key={task.id}
-                        draggable={workspace.canWriteCollaboration}
-                        onDragStart={(e) => {
-                          setDraggedTaskId(task.id);
-                          e.dataTransfer.setData('text/plain', task.id);
-                        }}
-                        className="rounded-[var(--radius-md)] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-xs)] space-y-2"
-                      >
-                        <div className="flex items-start justify-between gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openTaskInspector(task)}
-                            className="text-left text-xs font-semibold leading-snug text-[var(--text-primary)] hover:text-[var(--accent)] cursor-pointer"
-                          >
-                            {task.title}
-                          </button>
-                          {workspace.canWriteCollaboration ? (
-                            <GripVertical
-                              className="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)] cursor-grab"
-                              aria-hidden="true"
-                            />
-                          ) : null}
-                        </div>
-
-                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[11px] text-[var(--text-muted)]">
-                          <Badge variant={statusToBadgeVariant(task.priority)}>
-                            {humanizeToken(task.priority)}
-                          </Badge>
-                          <span>{task.assigneeDisplayName || 'Unassigned'}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <TaskKanbanBoard
+            tasks={filteredTasks}
+            allTasks={allTasks}
+            canWrite={workspace.canWriteCollaboration}
+            draggedTaskId={draggedTaskId}
+            dropTargetCol={dropTargetCol}
+            onDragStart={setDraggedTaskId}
+            onDragOverCol={setDropTargetCol}
+            onDragLeaveCol={(status) => {
+              if (dropTargetCol === status) setDropTargetCol(null);
+            }}
+            onDropOnCol={(taskObj, nextStatus) => {
+              setDropTargetCol(null);
+              if (taskObj && taskObj.status !== nextStatus) {
+                updateTaskMutation.mutate({
+                  id: taskObj.id,
+                  payload: { status: nextStatus, expectedVersion: taskObj.version },
+                });
+              }
+              setDraggedTaskId(null);
+            }}
+            onSelectTask={openTaskInspector}
+          />
         )}
       </section>
 
-      {/* Rich Task Inspector Modal */}
-      <Dialog
-        open={Boolean(selectedTask)}
-        onOpenChange={(open) => {
-          if (!open) setSelectedTask(null);
+      <TaskInspectorDialog
+        selectedTask={selectedTask}
+        onClose={() => setSelectedTask(null)}
+        canWrite={workspace.canWriteCollaboration}
+        milestones={milestones}
+        teamMembers={teamMembers}
+        editState={editState}
+        onEditChange={(field, val) => setEditState((prev) => ({ ...prev, [field]: val }))}
+        onSaveTask={(e) => {
+          e.preventDefault();
+          if (!selectedTask) return;
+          updateTaskMutation.mutate({
+            id: selectedTask.id,
+            payload: {
+              title: editState.title.trim(),
+              description: editState.description,
+              status: editState.status,
+              priority: editState.priority,
+              milestoneId: editState.milestoneId || null,
+              clearMilestone: !editState.milestoneId,
+              assigneeId: editState.assigneeId || null,
+              clearAssignee: !editState.assigneeId,
+              expectedVersion: selectedTask.version,
+            },
+          });
         }}
-      >
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>{selectedTask?.title}</DialogTitle>
-            <DialogDescription>
-              Edit task details, assign team members, discuss progress, or inspect change history.
-            </DialogDescription>
-          </DialogHeader>
-
-          {selectedTask ? (
-            <div className="space-y-6">
-              <form
-                className="space-y-4"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  updateTaskMutation.mutate({
-                    id: selectedTask.id,
-                    payload: {
-                      title: editTitle.trim(),
-                      description: editDesc,
-                      status: editStatus,
-                      priority: editPriority,
-                      milestoneId: editMilestoneId || null,
-                      clearMilestone: !editMilestoneId,
-                      assigneeId: editAssigneeId || null,
-                      clearAssignee: !editAssigneeId,
-                      expectedVersion: selectedTask.version,
-                    },
-                  });
-                }}
-              >
-                <FormField label="Task Title" htmlFor="inspector-title">
-                  <Input
-                    id="inspector-title"
-                    value={editTitle}
-                    onChange={(e) => setEditTitle(e.target.value)}
-                    disabled={!workspace.canWriteCollaboration}
-                  />
-                </FormField>
-
-                <FormField label="Description" htmlFor="inspector-desc">
-                  <Textarea
-                    id="inspector-desc"
-                    value={editDesc}
-                    onChange={(e) => setEditDesc(e.target.value)}
-                    disabled={!workspace.canWriteCollaboration}
-                  />
-                </FormField>
-
-                <div className="grid gap-3 sm:grid-cols-4">
-                  <FormField label="Status" htmlFor="inspector-status">
-                    <SelectNative
-                      id="inspector-status"
-                      value={editStatus}
-                      onChange={(e) => setEditStatus(e.target.value)}
-                      disabled={!workspace.canWriteCollaboration}
-                    >
-                      {KANBAN_COLUMNS.map((c) => (
-                        <option key={c.status} value={c.status}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </SelectNative>
-                  </FormField>
-
-                  <FormField label="Priority" htmlFor="inspector-priority">
-                    <SelectNative
-                      id="inspector-priority"
-                      value={editPriority}
-                      onChange={(e) => setEditPriority(e.target.value)}
-                      disabled={!workspace.canWriteCollaboration}
-                    >
-                      <option value="LOW">Low</option>
-                      <option value="MEDIUM">Medium</option>
-                      <option value="HIGH">High</option>
-                      <option value="URGENT">Urgent</option>
-                    </SelectNative>
-                  </FormField>
-
-                  <FormField label="Milestone" htmlFor="inspector-ms">
-                    <SelectNative
-                      id="inspector-ms"
-                      value={editMilestoneId}
-                      onChange={(e) => setEditMilestoneId(e.target.value)}
-                      disabled={!workspace.canWriteCollaboration}
-                    >
-                      <option value="">None</option>
-                      {milestones.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.title}
-                        </option>
-                      ))}
-                    </SelectNative>
-                  </FormField>
-
-                  <FormField label="Assignee" htmlFor="inspector-assignee">
-                    <SelectNative
-                      id="inspector-assignee"
-                      value={editAssigneeId}
-                      onChange={(e) => setEditAssigneeId(e.target.value)}
-                      disabled={!workspace.canWriteCollaboration}
-                    >
-                      <option value="">Unassigned</option>
-                      {teamMembers.map((m) => (
-                        <option key={m.userId} value={m.userId}>
-                          {m.displayName}
-                        </option>
-                      ))}
-                    </SelectNative>
-                  </FormField>
-                </div>
-
-                {workspace.canWriteCollaboration ? (
-                  <div className="flex justify-end">
-                    <Button type="submit" size="sm" loading={updateTaskMutation.isPending}>
-                      Save Task Changes
-                    </Button>
-                  </div>
-                ) : null}
-              </form>
-
-              <div className="grid gap-4 border-t border-[var(--border-hairline)] pt-4 sm:grid-cols-2">
-                <div className="space-y-3">
-                  <h3 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                    Task Comments
-                  </h3>
-                  <div className="space-y-2 max-h-44 overflow-y-auto">
-                    {(taskCommentsQuery.data || []).length === 0 ? (
-                      <p className="text-xs text-[var(--text-muted)]">No comments yet.</p>
-                    ) : (
-                      (taskCommentsQuery.data || []).map((c) => (
-                        <div
-                          key={c.id}
-                          className="rounded-[var(--radius-sm)] border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/60 p-2.5 text-xs"
-                        >
-                          <p className="font-semibold text-[var(--text-primary)]">
-                            {c.authorDisplayName}
-                          </p>
-                          <p className="text-[var(--text-secondary)] mt-0.5">{c.content}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-
-                  {workspace.canWriteCollaboration ? (
-                    <form
-                      className="flex gap-2"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (!commentBody.trim()) return;
-                        postTaskCommentMutation.mutate({
-                          id: selectedTask.id,
-                          content: commentBody.trim(),
-                        });
-                      }}
-                    >
-                      <Input
-                        value={commentBody}
-                        onChange={(e) => setCommentBody(e.target.value)}
-                        placeholder="Add comment..."
-                        aria-label="Add task comment"
-                      />
-                      <Button type="submit" size="sm" loading={postTaskCommentMutation.isPending}>
-                        Send
-                      </Button>
-                    </form>
-                  ) : null}
-                </div>
-
-                <div className="space-y-3">
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                    <History className="h-3.5 w-3.5" aria-hidden="true" />
-                    Change History
-                  </h3>
-                  <div className="space-y-2 max-h-56 overflow-y-auto">
-                    {(taskHistoryQuery.data || []).length === 0 ? (
-                      <p className="text-xs text-[var(--text-muted)]">No history entries yet.</p>
-                    ) : (
-                      (taskHistoryQuery.data || []).map((h) => (
-                        <div
-                          key={h.id}
-                          className="border-b border-[var(--border-hairline)] pb-1.5 text-xs"
-                        >
-                          <p className="font-medium text-[var(--text-primary)]">
-                            {h.actorDisplayName} changed {h.fieldName}
-                          </p>
-                          <p className="font-mono text-[11px] text-[var(--text-muted)]">
-                            {h.oldValue || 'none'} -&gt; {h.newValue || 'none'} ·{' '}
-                            {formatDateTime(h.createdAt)}
-                          </p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </DialogContent>
-      </Dialog>
+        isSavingTask={updateTaskMutation.isPending}
+        comments={taskCommentsQuery.data || []}
+        commentBody={commentBody}
+        onCommentBodyChange={setCommentBody}
+        onPostComment={(e) => {
+          e.preventDefault();
+          if (!selectedTask || !commentBody.trim()) return;
+          postTaskCommentMutation.mutate({ id: selectedTask.id, content: commentBody.trim() });
+        }}
+        isPostingComment={postTaskCommentMutation.isPending}
+        history={taskHistoryQuery.data || []}
+      />
     </div>
   );
 }

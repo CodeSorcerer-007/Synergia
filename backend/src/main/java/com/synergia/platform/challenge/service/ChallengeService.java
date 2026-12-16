@@ -1,5 +1,10 @@
 package com.synergia.platform.challenge.service;
 
+import static com.synergia.platform.challenge.service.ChallengeValidator.generateUniqueSlug;
+import static com.synergia.platform.challenge.service.ChallengeValidator.trimOrNull;
+import static com.synergia.platform.challenge.service.ChallengeValidator.validateCriteriaWeights;
+import static com.synergia.platform.challenge.service.ChallengeValidator.validateTimeline;
+
 import com.synergia.platform.application.repository.ChallengeApplicationRepository;
 import com.synergia.platform.challenge.api.ChallengeDtos.*;
 import com.synergia.platform.challenge.domain.Challenge;
@@ -19,12 +24,10 @@ import com.synergia.platform.common.exception.InvalidStateTransitionException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
 import com.synergia.platform.common.pagination.PageResponse;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
-import com.synergia.platform.organization.domain.Organization;
 import com.synergia.platform.organization.repository.OrganizationMemberRepository;
 import com.synergia.platform.organization.repository.OrganizationRepository;
 import com.synergia.platform.organization.service.OrganizationService;
 import com.synergia.platform.user.domain.Skill;
-import com.synergia.platform.user.domain.UserProfile;
 import com.synergia.platform.user.repository.SkillRepository;
 import com.synergia.platform.user.repository.UserProfileRepository;
 import java.time.Instant;
@@ -36,8 +39,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -53,13 +54,10 @@ public class ChallengeService {
     private final ChallengeTagRepository tagRepository;
     private final ChallengeRequiredSkillRepository requiredSkillRepository;
     private final EvaluationCriterionRepository criterionRepository;
-    private final OrganizationRepository organizationRepository;
-    private final OrganizationMemberRepository organizationMemberRepository;
     private final OrganizationService organizationService;
     private final SkillRepository skillRepository;
-    private final UserProfileRepository profileRepository;
-    private final ChallengeApplicationRepository applicationRepository;
     private final AuditService auditService;
+    private final ChallengeMapper challengeMapper;
     private final boolean requireApprovalOnPublish;
 
     public ChallengeService(
@@ -84,7 +82,6 @@ public class ChallengeService {
         );
     }
 
-    @Autowired
     public ChallengeService(
         ChallengeRepository challengeRepository,
         ChallengeCategoryRepository categoryRepository,
@@ -98,6 +95,42 @@ public class ChallengeService {
         UserProfileRepository profileRepository,
         ChallengeApplicationRepository applicationRepository,
         AuditService auditService,
+        boolean requireApprovalOnPublish
+    ) {
+        this(
+            challengeRepository,
+            categoryRepository,
+            tagRepository,
+            requiredSkillRepository,
+            criterionRepository,
+            organizationService,
+            skillRepository,
+            auditService,
+            new ChallengeMapper(
+                categoryRepository,
+                tagRepository,
+                requiredSkillRepository,
+                criterionRepository,
+                organizationRepository,
+                organizationMemberRepository,
+                profileRepository,
+                applicationRepository
+            ),
+            requireApprovalOnPublish
+        );
+    }
+
+    @Autowired
+    public ChallengeService(
+        ChallengeRepository challengeRepository,
+        ChallengeCategoryRepository categoryRepository,
+        ChallengeTagRepository tagRepository,
+        ChallengeRequiredSkillRepository requiredSkillRepository,
+        EvaluationCriterionRepository criterionRepository,
+        OrganizationService organizationService,
+        SkillRepository skillRepository,
+        AuditService auditService,
+        ChallengeMapper challengeMapper,
         @Value("${synergia.moderation.require-challenge-approval:false}") boolean requireApprovalOnPublish
     ) {
         this.challengeRepository = challengeRepository;
@@ -105,13 +138,10 @@ public class ChallengeService {
         this.tagRepository = tagRepository;
         this.requiredSkillRepository = requiredSkillRepository;
         this.criterionRepository = criterionRepository;
-        this.organizationRepository = organizationRepository;
-        this.organizationMemberRepository = organizationMemberRepository;
         this.organizationService = organizationService;
         this.skillRepository = skillRepository;
-        this.profileRepository = profileRepository;
-        this.applicationRepository = applicationRepository;
         this.auditService = auditService;
+        this.challengeMapper = challengeMapper;
         this.requireApprovalOnPublish = requireApprovalOnPublish;
     }
 
@@ -127,7 +157,7 @@ public class ChallengeService {
         validateTimeline(req.applicationOpensAt(), req.applicationClosesAt(), req.startsAt(), req.dueAt());
 
         UUID challengeId = UUID.randomUUID();
-        String slug = generateUniqueSlug(req.title());
+        String slug = generateUniqueSlug(req.title(), challengeRepository);
         Challenge challenge = new Challenge(
             challengeId,
             slug,
@@ -379,15 +409,7 @@ public class ChallengeService {
             default -> "newest";
         };
         Page<Challenge> results = challengeRepository.searchPublic(
-            effectiveStatus,
-            qVal,
-            catVal,
-            skillVal,
-            diffVal,
-            modeVal,
-            rewardMode,
-            orgIdVal,
-            normalizedSort,
+            effectiveStatus, qVal, catVal, skillVal, diffVal, modeVal, rewardMode, orgIdVal, normalizedSort,
             PageRequest.of(safePage, safeSize)
         );
         return PageResponse.from(mapChallengesToCards(results));
@@ -406,167 +428,24 @@ public class ChallengeService {
     public ChallengeDetailResponse getById(UUID challengeId, Optional<SynergiaUserPrincipal> viewer) {
         Challenge challenge = challengeRepository.findWithCategoryById(challengeId)
             .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
-        return buildDetail(challenge, viewer);
+        boolean canManage = viewer.map(v -> canUserManage(challenge, v)).orElse(false);
+        return challengeMapper.buildDetail(challenge, viewer, canManage);
     }
 
     @Transactional(readOnly = true)
     public ChallengeDetailResponse getBySlug(String slug, Optional<SynergiaUserPrincipal> viewer) {
         Challenge challenge = challengeRepository.findWithCategoryBySlug(slug)
             .orElseThrow(() -> new ResourceNotFoundException("Challenge not found."));
-        return buildDetail(challenge, viewer);
-    }
-
-    private ChallengeDetailResponse buildDetail(Challenge challenge, Optional<SynergiaUserPrincipal> viewer) {
         boolean canManage = viewer.map(v -> canUserManage(challenge, v)).orElse(false);
-        if (!"PUBLISHED".equals(challenge.getStatus()) && !"CLOSED".equals(challenge.getStatus()) && !canManage) {
-            throw new ResourceNotFoundException("Challenge not found.");
-        }
-        if ("ORGANIZATION".equals(challenge.getVisibility())) {
-            boolean orgMember = challenge.getOrganizationId() != null && viewer
-                .flatMap(v -> organizationMemberRepository.findByOrganizationIdAndUserIdAndStatus(challenge.getOrganizationId(), v.userId(), "ACTIVE"))
-                .isPresent();
-            if (!orgMember && !canManage) {
-                throw new ResourceNotFoundException("Challenge not found.");
-            }
-        }
-        if ("INVITE_ONLY".equals(challenge.getVisibility()) && !canManage) {
-            boolean hasApp = viewer.flatMap(v -> applicationRepository.findFirstByChallengeIdAndApplicantIdOrderByCreatedAtDesc(challenge.getId(), v.userId())).isPresent();
-            if (!hasApp) {
-                throw new ResourceNotFoundException("Challenge not found.");
-            }
-        }
-
-        Organization org = challenge.getOrganizationId() != null
-            ? organizationRepository.findById(challenge.getOrganizationId()).orElse(null)
-            : null;
-        UserProfile creator = profileRepository.findById(challenge.getCreatedBy()).orElse(null);
-
-        List<String> tags = tagRepository.findByChallengeId(challenge.getId()).stream().map(tag -> tag.getTag()).sorted().toList();
-        List<RequiredSkillDto> reqSkills = requiredSkillRepository.findByChallengeId(challenge.getId()).stream()
-            .map(rs -> new RequiredSkillDto(rs.getSkill().getId(), rs.getSkill().getSlug(), rs.getSkill().getName(), rs.getSkill().getCategory(), rs.getImportance()))
-            .toList();
-        List<EvaluationCriterionDto> criteria = criterionRepository.findByChallengeIdOrderBySortOrderAsc(challenge.getId()).stream()
-            .map(ec -> new EvaluationCriterionDto(ec.getId(), ec.getName(), ec.getDescription(), ec.getMaxScore(), ec.getWeightPercent(), ec.getSortOrder()))
-            .toList();
-
-        String myAppStatus = viewer
-            .flatMap(v -> applicationRepository.findFirstByChallengeIdAndApplicantIdOrderByCreatedAtDesc(challenge.getId(), v.userId()))
-            .map(a -> a.getStatus())
-            .orElse(null);
-
-        return new ChallengeDetailResponse(
-            challenge.getId(),
-            challenge.getSlug(),
-            challenge.getTitle(),
-            challenge.getSummary(),
-            challenge.getProblemStatement(),
-            challenge.getBackgroundContext(),
-            challenge.getDesiredOutcome(),
-            challenge.getConstraintsText(),
-            challenge.getExpectedDeliverables(),
-            challenge.getEligibilityRequirements(),
-            challenge.getCategory().getSlug(),
-            challenge.getCategory().getName(),
-            challenge.getDifficulty(),
-            challenge.getParticipationMode(),
-            challenge.getVisibility(),
-            challenge.getStatus(),
-            canManage ? challenge.getModerationNote() : null,
-            challenge.isBlindEvaluation(),
-            challenge.isAllowResubmission(),
-            challenge.getMaxParticipants(),
-            challenge.getMaxTeamSize(),
-            challenge.getRewardDescription(),
-            challenge.getRewardCurrency(),
-            challenge.getRewardAmountMinor(),
-            challenge.getRewardTerms(),
-            challenge.getApplicationOpensAt(),
-            challenge.getApplicationClosesAt(),
-            challenge.getStartsAt(),
-            challenge.getDueAt(),
-            challenge.getPublishedAt(),
-            challenge.getClosedAt(),
-            challenge.getPopularityScore(),
-            challenge.getVersion(),
-            new PublisherSummary(
-                org != null ? org.getId() : null,
-                org != null ? org.getName() : null,
-                org != null ? org.getSlug() : null,
-                org != null ? org.getVerificationStatus() : null,
-                challenge.getCreatedBy(),
-                creator != null ? creator.getDisplayName() : "Challenge Publisher"
-            ),
-            tags,
-            reqSkills,
-            criteria,
-            canManage,
-            myAppStatus
-        );
+        return challengeMapper.buildDetail(challenge, viewer, canManage);
     }
 
     public Page<ChallengeCardResponse> mapChallengesToCards(Page<Challenge> page) {
-        List<ChallengeCardResponse> cards = mapChallengeListToCards(page.getContent());
-        Map<UUID, ChallengeCardResponse> map = cards.stream().collect(Collectors.toMap(card -> card.id(), Function.identity()));
-        return page.map(c -> map.get(c.getId()));
+        return challengeMapper.mapChallengesToCards(page);
     }
 
     public List<ChallengeCardResponse> mapChallengeListToCards(List<Challenge> challenges) {
-        if (challenges.isEmpty()) {
-            return List.of();
-        }
-        List<UUID> ids = challenges.stream().map(c -> c.getId()).toList();
-        List<UUID> orgIds = challenges.stream().map(c -> c.getOrganizationId()).filter(java.util.Objects::nonNull).distinct().toList();
-        List<UUID> creatorIds = challenges.stream().map(c -> c.getCreatedBy()).distinct().toList();
-        List<UUID> categoryIds = challenges.stream().map(c -> c.getCategory().getId()).distinct().toList();
-
-        Map<UUID, Organization> orgMap = orgIds.isEmpty() ? Map.of() :
-            organizationRepository.findByIdIn(orgIds).stream().collect(Collectors.toMap(o -> o.getId(), Function.identity()));
-        Map<UUID, UserProfile> creatorMap = profileRepository.findByUserIdIn(creatorIds).stream()
-            .collect(Collectors.toMap(p -> p.getUserId(), Function.identity()));
-        Map<UUID, ChallengeCategory> catMap = categoryRepository.findAllById(categoryIds).stream()
-            .collect(Collectors.toMap(cat -> cat.getId(), Function.identity()));
-
-        Map<UUID, List<String>> tagMap = tagRepository.findByChallengeIdIn(ids).stream()
-            .collect(Collectors.groupingBy(t -> t.getChallengeId(), Collectors.mapping(t -> t.getTag(), Collectors.toList())));
-        Map<UUID, List<RequiredSkillDto>> skillMap = requiredSkillRepository.findByChallengeIdIn(ids).stream()
-            .collect(Collectors.groupingBy(rs -> rs.getChallengeId(),
-                Collectors.mapping(rs -> new RequiredSkillDto(rs.getSkill().getId(), rs.getSkill().getSlug(), rs.getSkill().getName(), rs.getSkill().getCategory(), rs.getImportance()), Collectors.toList())));
-
-        return challenges.stream().map(c -> {
-            Organization org = c.getOrganizationId() != null ? orgMap.get(c.getOrganizationId()) : null;
-            UserProfile creator = creatorMap.get(c.getCreatedBy());
-            ChallengeCategory cat = catMap.getOrDefault(c.getCategory().getId(), c.getCategory());
-            return new ChallengeCardResponse(
-                c.getId(),
-                c.getSlug(),
-                c.getTitle(),
-                c.getSummary(),
-                cat.getSlug(),
-                cat.getName(),
-                c.getDifficulty(),
-                c.getParticipationMode(),
-                c.getVisibility(),
-                c.getStatus(),
-                c.getMaxTeamSize(),
-                c.getRewardDescription(),
-                c.getRewardCurrency(),
-                c.getRewardAmountMinor(),
-                c.getApplicationClosesAt(),
-                c.getDueAt(),
-                c.getPublishedAt(),
-                c.getPopularityScore(),
-                new PublisherSummary(
-                    org != null ? org.getId() : null,
-                    org != null ? org.getName() : null,
-                    org != null ? org.getSlug() : null,
-                    org != null ? org.getVerificationStatus() : null,
-                    c.getCreatedBy(),
-                    creator != null ? creator.getDisplayName() : "Publisher"
-                ),
-                tagMap.getOrDefault(c.getId(), List.of()),
-                skillMap.getOrDefault(c.getId(), List.of())
-            );
-        }).toList();
+        return challengeMapper.mapChallengeListToCards(challenges);
     }
 
     public boolean canUserManage(Challenge challenge, SynergiaUserPrincipal actor) {
@@ -588,28 +467,6 @@ public class ChallengeService {
         }
         if (!challenge.getCreatedBy().equals(actorId)) {
             throw new ForbiddenActionException("You do not have permission to manage this challenge.");
-        }
-    }
-
-    private void validateCriteriaWeights(List<EvaluationCriterionInput> criteria) {
-        if (criteria == null || criteria.isEmpty()) {
-            throw new BadRequestException("INVALID_RUBRIC", "At least one evaluation criterion is required.");
-        }
-        int total = criteria.stream().mapToInt(c -> c.weightPercent()).sum();
-        if (total != 100) {
-            throw new BadRequestException("INVALID_RUBRIC", "Evaluation criteria weights must sum to exactly 100% (got " + total + "%).");
-        }
-    }
-
-    private void validateTimeline(Instant opens, Instant closes, Instant starts, Instant due) {
-        if (opens != null && closes != null && !opens.isBefore(closes)) {
-            throw new BadRequestException("INVALID_DATES", "Application opening date must be before application closing date.");
-        }
-        if (closes != null && due != null && closes.isAfter(due)) {
-            throw new BadRequestException("INVALID_DATES", "Application closing date must be on or before challenge due date.");
-        }
-        if (starts != null && due != null && starts.isAfter(due)) {
-            throw new BadRequestException("INVALID_DATES", "Challenge start date must be before challenge due date.");
         }
     }
 
@@ -656,23 +513,5 @@ public class ChallengeService {
             ));
         }
         criterionRepository.saveAll(list);
-    }
-
-    private String generateUniqueSlug(String title) {
-        String base = title.toLowerCase(Locale.ROOT)
-            .replaceAll("[^a-z0-9]+", "-")
-            .replaceAll("(^-|-$)", "");
-        if (base.isBlank()) base = "challenge";
-        if (base.length() > 90) base = base.substring(0, 90);
-        String candidate = base;
-        int n = 1;
-        while (challengeRepository.existsBySlug(candidate)) {
-            candidate = base + "-" + (++n);
-        }
-        return candidate;
-    }
-
-    private String trimOrNull(String s) {
-        return (s == null || s.isBlank()) ? null : s.trim();
     }
 }

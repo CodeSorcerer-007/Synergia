@@ -1,5 +1,7 @@
 package com.synergia.platform.auth.service;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import com.synergia.platform.auth.api.AuthDtos.*;
 import com.synergia.platform.auth.domain.RecoveryCode;
 import com.synergia.platform.auth.domain.RefreshSession;
@@ -15,8 +17,10 @@ import com.synergia.platform.common.exception.ConflictException;
 import com.synergia.platform.common.exception.UnauthorizedException;
 import com.synergia.platform.common.security.JwtService;
 import com.synergia.platform.common.security.RateLimiterService;
+import com.synergia.platform.common.security.RealtimeSessionRegistry;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
 import com.synergia.platform.common.security.TokenHashUtil;
+import com.synergia.platform.common.security.UserAuthStateService;
 import com.synergia.platform.user.domain.User;
 import com.synergia.platform.user.domain.UserProfile;
 import com.synergia.platform.user.repository.UserProfileRepository;
@@ -29,6 +33,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,8 +60,16 @@ public class AuthService {
     private final AuditService auditService;
     private final AppProperties properties;
     private final int registerRateLimit;
+    private final long refreshGraceSeconds;
     private final TransactionTemplate transactionTemplate;
     private final OutboxEventRepository outboxEventRepository;
+    private final UserAuthStateService userAuthStateService;
+    private final RealtimeSessionRegistry realtimeSessionRegistry;
+    private final String dummyPasswordHash;
+    private final Cache<String, RecentRotation> recentRotations = Caffeine.newBuilder()
+        .maximumSize(10_000)
+        .expireAfterWrite(Duration.ofSeconds(30))
+        .build();
 
     public AuthService(
         UserRepository userRepository,
@@ -68,12 +82,12 @@ public class AuthService {
         EmailDeliveryService emailDeliveryService,
         AuditService auditService,
         AppProperties properties,
-        @Value("${synergia.rate-limit.register-max:10}") int registerRateLimit
+        int registerRateLimit
     ) {
         this(
             userRepository, profileRepository, recoveryCodeRepository, refreshSessionRepository,
             passwordEncoder, jwtService, rateLimiter, emailDeliveryService, auditService,
-            properties, registerRateLimit, null, null
+            properties, registerRateLimit, 0L, null, null, null, null
         );
     }
 
@@ -90,8 +104,11 @@ public class AuthService {
         AuditService auditService,
         AppProperties properties,
         @Value("${synergia.rate-limit.register-max:10}") int registerRateLimit,
+        @Value("${synergia.jwt.refresh-grace-seconds:0}") long refreshGraceSeconds,
         TransactionTemplate transactionTemplate,
-        OutboxEventRepository outboxEventRepository
+        OutboxEventRepository outboxEventRepository,
+        UserAuthStateService userAuthStateService,
+        RealtimeSessionRegistry realtimeSessionRegistry
     ) {
         this.userRepository = userRepository;
         this.profileRepository = profileRepository;
@@ -104,13 +121,19 @@ public class AuthService {
         this.auditService = auditService;
         this.properties = properties;
         this.registerRateLimit = Math.max(registerRateLimit, 1);
+        this.refreshGraceSeconds = Math.max(refreshGraceSeconds, 0L);
         this.transactionTemplate = transactionTemplate;
         this.outboxEventRepository = outboxEventRepository;
+        this.userAuthStateService = userAuthStateService;
+        this.realtimeSessionRegistry = realtimeSessionRegistry;
+        this.dummyPasswordHash = initDummyPasswordHash(passwordEncoder);
     }
 
     public record AuthSessionResult(AuthResponse response, String rawRefreshToken) {}
 
     private record PendingVerificationSession(AuthSessionResult session, User user, String rawVerificationToken) {}
+
+    private record RecentRotation(AuthSessionResult result, String ipHash, String userAgent, Instant rotatedAt) {}
 
     public AuthSessionResult register(RegisterRequest req, String clientIp, String userAgent) {
         int regLimit = properties.seed() != null && properties.seed().enabled()
@@ -178,15 +201,18 @@ public class AuthService {
     @Transactional
     public AuthSessionResult login(LoginRequest req, String clientIp, String userAgent) {
         String normalizedEmail = normalizeEmail(req.email());
-        rateLimiter.checkLimit("auth-login-ip", safeKey(clientIp), 20, Duration.ofMinutes(5));
-        rateLimiter.checkLimit("auth-login-email", normalizedEmail, 10, Duration.ofMinutes(5));
+        String ipHash = safeKey(clientIp);
+        String ipEmailKey = ipHash + ":" + normalizedEmail;
+        rateLimiter.checkLimit("auth-login-ip", ipHash, 20, Duration.ofMinutes(5));
+        rateLimiter.checkLimit("auth-login-ip-email", ipEmailKey, 10, Duration.ofMinutes(5));
 
-        User user = userRepository.findByNormalizedEmail(normalizedEmail)
-            .orElseThrow(() -> new UnauthorizedException("Invalid email or password."));
-
-        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
+        Optional<User> userOpt = userRepository.findByNormalizedEmail(normalizedEmail);
+        String hashToVerify = userOpt.map(User::getPasswordHash).orElse(dummyPasswordHash);
+        boolean passwordMatches = passwordEncoder.matches(req.password(), hashToVerify);
+        if (userOpt.isEmpty() || !passwordMatches) {
             throw new UnauthorizedException("Invalid email or password.");
         }
+        User user = userOpt.get();
 
         if (!"ACTIVE".equals(user.getStatus())) {
             throw new UnauthorizedException("Account is currently " + user.getStatus().toLowerCase(Locale.ROOT) + ".");
@@ -195,6 +221,7 @@ public class AuthService {
         UserProfile profile = profileRepository.findById(user.getId())
             .orElseThrow(() -> new UnauthorizedException("Account profile unavailable."));
 
+        rateLimiter.resetLimit("auth-login-ip-email", ipEmailKey);
         String rawRefreshToken = createRefreshSession(user.getId(), UUID.randomUUID(), clientIp, userAgent);
         auditService.recordWithActor(user.getId(), normalizedEmail, "USER_LOGIN", "USER", user.getId(), Map.of());
         return buildAuthSessionResult(user, profile, null, false, rawRefreshToken);
@@ -206,12 +233,31 @@ public class AuthService {
             throw new UnauthorizedException("Refresh session missing.");
         }
         String tokenHash = TokenHashUtil.sha256Hex(rawRefreshToken);
-        RefreshSession session = refreshSessionRepository.findByTokenHash(tokenHash)
+        String ipHash = safeKey(clientIp);
+        String truncatedUa = truncate(userAgent, 255);
+
+        RefreshSession session = refreshSessionRepository.findByTokenHashForUpdate(tokenHash)
             .orElseThrow(() -> new UnauthorizedException("Invalid refresh session."));
 
         if (session.isRevoked()) {
+            if (refreshGraceSeconds > 0 && session.getReplacedById() != null) {
+                RecentRotation recent = recentRotations.getIfPresent(tokenHash);
+                if (recent != null
+                    && Instant.now().isBefore(recent.rotatedAt().plusSeconds(refreshGraceSeconds))
+                    && Objects.equals(recent.ipHash(), ipHash)
+                    && Objects.equals(recent.userAgent(), truncatedUa)) {
+                    return recent.result();
+                }
+            }
             // Reuse detection: revoke entire token family immediately
+            recentRotations.invalidate(tokenHash);
             refreshSessionRepository.revokeFamily(session.getFamilyId());
+            if (userAuthStateService != null) {
+                userAuthStateService.revokeAllAccessTokens(session.getUserId());
+            }
+            if (realtimeSessionRegistry != null) {
+                realtimeSessionRegistry.disconnectUser(session.getUserId(), "Session revoked due to refresh reuse.");
+            }
             auditService.recordWithActor(
                 session.getUserId(), null, "REFRESH_REUSE_DETECTED", "SESSION_FAMILY", session.getFamilyId(), Map.of()
             );
@@ -245,12 +291,16 @@ public class AuthService {
             session.getFamilyId(),
             TokenHashUtil.sha256Hex(newRawRefreshToken),
             Instant.now().plusSeconds(properties.jwt().refreshExpirationSeconds()),
-            truncate(userAgent, 255),
-            safeKey(clientIp)
+            truncatedUa,
+            ipHash
         );
         refreshSessionRepository.save(replacement);
 
-        return buildAuthSessionResult(user, profile, null, false, newRawRefreshToken);
+        AuthSessionResult result = buildAuthSessionResult(user, profile, null, false, newRawRefreshToken);
+        if (refreshGraceSeconds > 0) {
+            recentRotations.put(tokenHash, new RecentRotation(result, ipHash, truncatedUa, Instant.now()));
+        }
+        return result;
     }
 
     @Transactional
@@ -278,6 +328,7 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
         userRepository.save(user);
         refreshSessionRepository.revokeAllActiveForUser(userId);
+        revokeActiveAccessAndStreams(userId, "Password changed.");
         auditService.recordWithActor(userId, user.getNormalizedEmail(), "PASSWORD_CHANGED", "USER", userId, Map.of());
     }
 
@@ -287,8 +338,13 @@ public class AuthService {
         rateLimiter.checkLimit("auth-recover", safeKey(clientIp) + ":" + normalizedEmail, 8, Duration.ofMinutes(15));
         validatePasswordStrength(req.newPassword());
 
-        User user = userRepository.findByNormalizedEmail(normalizedEmail)
-            .orElseThrow(() -> new UnauthorizedException("Invalid email or recovery code."));
+        Optional<User> userOpt = userRepository.findByNormalizedEmail(normalizedEmail);
+        if (userOpt.isEmpty()) {
+            // Normalize response timing for non-existent accounts
+            hashRecoveryCode(UUID.randomUUID(), TokenHashUtil.normalizeRecoveryCode(req.recoveryCode()));
+            throw new UnauthorizedException("Invalid email or recovery code.");
+        }
+        User user = userOpt.get();
         if (!"ACTIVE".equals(user.getStatus())) {
             throw new UnauthorizedException("Account cannot be recovered in its current state.");
         }
@@ -318,6 +374,7 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(req.newPassword()));
         userRepository.save(user);
         refreshSessionRepository.revokeAllActiveForUser(user.getId());
+        revokeActiveAccessAndStreams(user.getId(), "Account recovered with new password.");
 
         UserProfile profile = profileRepository.findById(user.getId())
             .orElseThrow(() -> new UnauthorizedException("Account profile unavailable."));
@@ -445,7 +502,10 @@ public class AuthService {
         boolean emailSent,
         String rawRefreshToken
     ) {
-        String accessToken = jwtService.issueAccessToken(user.getId(), user.getNormalizedEmail(), user.getPlatformRole());
+        long tokenVersion = userAuthStateService != null ? userAuthStateService.currentTokenVersion(user.getId()) : 0L;
+        String accessToken = jwtService.issueAccessToken(
+            user.getId(), user.getNormalizedEmail(), user.getPlatformRole(), tokenVersion
+        );
         long remainingCodes = recoveryCodeRepository.countByUserIdAndUsedAtIsNull(user.getId());
         AuthUserSummary summary = new AuthUserSummary(
             user.getId(),
@@ -507,6 +567,25 @@ public class AuthService {
 
     private String safeKey(String ip) {
         return TokenHashUtil.sha256Hex(ip != null ? ip : "unknown");
+    }
+
+    private void revokeActiveAccessAndStreams(UUID userId, String reason) {
+        if (userAuthStateService != null) {
+            userAuthStateService.revokeAllAccessTokens(userId);
+        }
+        if (realtimeSessionRegistry != null) {
+            realtimeSessionRegistry.disconnectUser(userId, reason);
+        }
+    }
+
+    private static String initDummyPasswordHash(PasswordEncoder encoder) {
+        if (encoder != null) {
+            String encoded = encoder.encode("Synergia-Dummy-Constant-Time-Probe-9f8e7d!");
+            if (encoded != null && !encoded.isBlank()) {
+                return encoded;
+            }
+        }
+        return "$dummy$constant-time-verification-placeholder";
     }
 
     private String truncate(String s, int max) {

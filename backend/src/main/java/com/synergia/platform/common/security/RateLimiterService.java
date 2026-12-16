@@ -57,6 +57,18 @@ public class RateLimiterService {
         }
     }
 
+    public void resetLimit(String bucket, String key) {
+        String composedKey = "rl:" + bucket + ":" + key;
+        if (redisTemplate != null) {
+            try {
+                redisTemplate.delete(composedKey);
+            } catch (Exception ex) {
+                log.debug("Valkey/Redis unavailable when clearing rate limit key: {}", ex.getMessage());
+            }
+        }
+        localCounters.invalidate(composedKey);
+    }
+
     private static final class WindowCounter {
         private volatile long windowStartMs;
         private final AtomicInteger count = new AtomicInteger(0);

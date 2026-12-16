@@ -187,6 +187,20 @@ public class NotificationService {
         }
     }
 
+    public void closeEmittersForUser(UUID userId) {
+        var list = emitters.remove(userId);
+        if (list == null) {
+            return;
+        }
+        for (SseEmitter emitter : list) {
+            try {
+                emitter.complete();
+            } catch (Exception ignored) {
+                // Best-effort closure on session revocation
+            }
+        }
+    }
+
     private void pushSse(UUID userId, NotificationResponse dto) {
         var list = emitters.get(userId);
         if (list == null || list.isEmpty()) {

@@ -9,7 +9,9 @@ import com.synergia.platform.common.exception.ForbiddenActionException;
 import com.synergia.platform.common.exception.ResourceNotFoundException;
 import com.synergia.platform.common.pagination.PageResponse;
 import com.synergia.platform.common.security.RateLimiterService;
+import com.synergia.platform.common.security.RealtimeSessionRegistry;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.common.security.UserAuthStateService;
 import com.synergia.platform.contribution.repository.ContributionRecordRepository;
 import com.synergia.platform.discussion.repository.TaskCommentRepository;
 import com.synergia.platform.impact.repository.SolutionRepository;
@@ -33,6 +35,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
@@ -94,6 +97,8 @@ public class ModerationService {
     private final NotificationService notificationService;
     private final RefreshSessionRepository refreshSessionRepository;
     private final AuditService auditService;
+    private final UserAuthStateService userAuthStateService;
+    private final RealtimeSessionRegistry realtimeSessionRegistry;
 
     public ModerationService(
         ReportRepository reportRepository,
@@ -111,6 +116,33 @@ public class ModerationService {
         RefreshSessionRepository refreshSessionRepository,
         AuditService auditService
     ) {
+        this(
+            reportRepository, challengeRepository, organizationRepository, commentRepository,
+            solutionRepository, userRepository, profileRepository, organizationMemberRepository,
+            teamMemberRepository, contributionRecordRepository, rateLimiter, notificationService,
+            refreshSessionRepository, auditService, null, null
+        );
+    }
+
+    @Autowired
+    public ModerationService(
+        ReportRepository reportRepository,
+        ChallengeRepository challengeRepository,
+        OrganizationRepository organizationRepository,
+        TaskCommentRepository commentRepository,
+        SolutionRepository solutionRepository,
+        UserRepository userRepository,
+        UserProfileRepository profileRepository,
+        OrganizationMemberRepository organizationMemberRepository,
+        TeamMemberRepository teamMemberRepository,
+        ContributionRecordRepository contributionRecordRepository,
+        RateLimiterService rateLimiter,
+        NotificationService notificationService,
+        RefreshSessionRepository refreshSessionRepository,
+        AuditService auditService,
+        UserAuthStateService userAuthStateService,
+        RealtimeSessionRegistry realtimeSessionRegistry
+    ) {
         this.reportRepository = reportRepository;
         this.challengeRepository = challengeRepository;
         this.organizationRepository = organizationRepository;
@@ -125,6 +157,8 @@ public class ModerationService {
         this.notificationService = notificationService;
         this.refreshSessionRepository = refreshSessionRepository;
         this.auditService = auditService;
+        this.userAuthStateService = userAuthStateService;
+        this.realtimeSessionRegistry = realtimeSessionRegistry;
     }
 
     @Transactional
@@ -333,6 +367,12 @@ public class ModerationService {
                 u.setStatus("RESTRICTED");
                 userRepository.save(u);
                 refreshSessionRepository.revokeAllActiveForUser(u.getId());
+                if (userAuthStateService != null) {
+                    userAuthStateService.revokeAllAccessTokens(u.getId());
+                }
+                if (realtimeSessionRegistry != null) {
+                    realtimeSessionRegistry.disconnectUser(u.getId(), "Account restricted by moderation.");
+                }
             }
         });
     }

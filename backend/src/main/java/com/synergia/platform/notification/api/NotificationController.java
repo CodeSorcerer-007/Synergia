@@ -2,6 +2,7 @@ package com.synergia.platform.notification.api;
 
 import com.synergia.platform.common.exception.UnauthorizedException;
 import com.synergia.platform.common.security.SynergiaUserPrincipal;
+import com.synergia.platform.common.security.UserAuthStateService;
 import com.synergia.platform.common.security.WsTicketService;
 import com.synergia.platform.notification.api.NotificationDtos.*;
 import com.synergia.platform.notification.service.NotificationService;
@@ -26,10 +27,16 @@ public class NotificationController {
 
     private final NotificationService notificationService;
     private final WsTicketService wsTicketService;
+    private final UserAuthStateService userAuthStateService;
 
-    public NotificationController(NotificationService notificationService, WsTicketService wsTicketService) {
+    public NotificationController(
+        NotificationService notificationService,
+        WsTicketService wsTicketService,
+        UserAuthStateService userAuthStateService
+    ) {
         this.notificationService = notificationService;
         this.wsTicketService = wsTicketService;
+        this.userAuthStateService = userAuthStateService;
     }
 
     @GetMapping
@@ -76,6 +83,9 @@ public class NotificationController {
         if (ticket != null) {
             var payload = wsTicketService.consumeTicket(ticket)
                 .orElseThrow(() -> new UnauthorizedException("Invalid or expired stream ticket."));
+            userAuthStateService.findCurrentState(payload.userId())
+                .filter(UserAuthStateService.UserAuthState::isActive)
+                .orElseThrow(() -> new UnauthorizedException("Account is not active."));
             return notificationService.registerEmitter(payload.userId());
         }
         throw new UnauthorizedException("Authentication is required for live notifications.");
