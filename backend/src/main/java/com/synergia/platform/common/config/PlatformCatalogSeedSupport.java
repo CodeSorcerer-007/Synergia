@@ -542,7 +542,7 @@ public class PlatformCatalogSeedSupport {
             41
         );
 
-        Challenge ch3 = saveChallenge(
+        saveChallenge(
             eduOrg.getId(), orgLeadEdu.getId(), cats.get("accessibility"),
             "keyboard-chemistry-diagram-navigator",
             "Keyboard-Navigable Organic Chemistry Equation & Diagram Reader",
