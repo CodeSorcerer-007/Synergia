@@ -8,7 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface InvitationRepository extends JpaRepository<Invitation, UUID> {
     Optional<Invitation> findByTokenHash(String tokenHash);
-    List<Invitation> findByResourceTypeAndResourceIdAndStatusOrderByCreatedAtDesc(String resourceType, UUID resourceId, String status);
     List<Invitation> findByInviteeUserIdAndStatusOrderByCreatedAtDesc(UUID inviteeUserId, String status);
     List<Invitation> findByInviteeEmailIgnoreCaseAndStatusOrderByCreatedAtDesc(String email, String status);
     boolean existsByResourceTypeAndResourceIdAndInviteeEmailIgnoreCaseAndStatus(

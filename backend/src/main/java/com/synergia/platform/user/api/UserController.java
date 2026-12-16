@@ -33,11 +33,6 @@ public class UserController {
         return userService.updateMe(SynergiaUserPrincipal.currentRequired().userId(), request);
     }
 
-    @GetMapping("/me/profile-completion")
-    public ProfileCompletionResponse profileCompletion() {
-        return userService.getProfileCompletion(SynergiaUserPrincipal.currentRequired().userId());
-    }
-
     @GetMapping("/me/export")
     public PersonalDataExportResponse exportData() {
         return userService.exportPersonalData(SynergiaUserPrincipal.currentRequired().userId());

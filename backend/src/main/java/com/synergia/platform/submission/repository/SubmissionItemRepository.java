@@ -8,5 +8,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface SubmissionItemRepository extends JpaRepository<SubmissionItem, UUID> {
     List<SubmissionItem> findBySubmissionIdIn(Collection<UUID> submissionIds);
-    List<SubmissionItem> findBySubmissionId(UUID submissionId);
 }

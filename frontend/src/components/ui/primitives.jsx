@@ -44,29 +44,8 @@ export function CardTitle({ className, ...props }) {
   );
 }
 
-export function CardDescription({ className, ...props }) {
-  return (
-    <p
-      className={cn('text-sm leading-relaxed text-[var(--text-secondary)]', className)}
-      {...props}
-    />
-  );
-}
-
 export function CardContent({ className, ...props }) {
   return <div className={cn('p-5 pt-0', className)} {...props} />;
-}
-
-export function CardFooter({ className, ...props }) {
-  return (
-    <div
-      className={cn(
-        'flex items-center justify-between gap-3 border-t border-[var(--border-hairline)] px-5 py-3',
-        className
-      )}
-      {...props}
-    />
-  );
 }
 
 export function Separator({ className, orientation = 'horizontal', ...props }) {

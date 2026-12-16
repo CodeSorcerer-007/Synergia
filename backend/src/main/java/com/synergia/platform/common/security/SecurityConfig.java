@@ -97,9 +97,8 @@ public class SecurityConfig {
                     writeProblem(res, HttpStatus.FORBIDDEN, "FORBIDDEN", "You do not have permission to perform this action.", req.getRequestURI()))
             )
             .authorizeHttpRequests(auth -> auth
-                // Health & OpenAPI
+                // Health endpoints
                 .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                .requestMatchers("/v3/api-docs/**", "/swagger-ui.html", "/swagger-ui/**").permitAll()
                 // WebSocket & SSE ticket-authenticated endpoints (validated inside controller / STOMP interceptor)
                 .requestMatchers("/ws/**", "/api/v1/notifications/stream").permitAll()
                 // Public Auth endpoints

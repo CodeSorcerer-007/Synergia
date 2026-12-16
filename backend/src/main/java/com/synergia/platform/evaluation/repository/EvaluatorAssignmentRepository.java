@@ -10,5 +10,4 @@ public interface EvaluatorAssignmentRepository extends JpaRepository<EvaluatorAs
     List<EvaluatorAssignment> findByChallengeId(UUID challengeId);
     List<EvaluatorAssignment> findByEvaluatorId(UUID evaluatorId);
     Optional<EvaluatorAssignment> findByChallengeIdAndWorkspaceIdAndEvaluatorId(UUID challengeId, UUID workspaceId, UUID evaluatorId);
-    boolean existsByChallengeIdAndEvaluatorId(UUID challengeId, UUID evaluatorId);
 }

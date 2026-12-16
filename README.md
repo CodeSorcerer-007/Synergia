@@ -201,7 +201,6 @@ npm run dev
 Local URLs:
 - **Frontend**: `http://localhost:5173`
 - **Backend API**: `http://localhost:8080/api/v1`
-- **OpenAPI / Swagger UI** (`dev` only): `http://localhost:8080/swagger-ui.html`
 
 See [.env.example](.env.example) for every supported configuration variable.
 
@@ -268,7 +267,6 @@ GitHub Actions CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs al
 - [90-Second Product Walkthrough & Recording Guide](docs/WALKTHROUGH_GUIDE.md) — End-to-end demo script and recording checklist
 - [Zero-Cost & Free-Tier Inventory](docs/COST_INVENTORY.md) — Local and cloud free-tier service matrix
 - [Database Backup & Restore Guide](docs/DATABASE_BACKUP_RESTORE.md) — PostgreSQL `pg_dump` / `pg_restore` runbooks
-- [Original Build Specification](docs/planning/SYNERGIA_BUILD_PROMPT.md) — Historical planning specification
 
 ---
 

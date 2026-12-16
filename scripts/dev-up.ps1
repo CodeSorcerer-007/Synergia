@@ -60,4 +60,3 @@ Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd '$PWD\frontend
 Write-Host "SYNERGIA URLs:" -ForegroundColor Green
 Write-Host "  Frontend UI : http://localhost:5173"
 Write-Host "  Backend API : http://localhost:8080/api/v1"
-Write-Host "  Swagger Docs: http://localhost:8080/swagger-ui.html"

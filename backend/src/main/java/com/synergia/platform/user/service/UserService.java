@@ -193,13 +193,6 @@ public class UserService {
     }
 
     @Transactional(readOnly = true)
-    public ProfileCompletionResponse getProfileCompletion(UUID userId) {
-        UserProfile profile = profileRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException("Profile not found."));
-        return computeCompletion(profile, loadSkillDtos(userId), loadInterests(userId));
-    }
-
-    @Transactional(readOnly = true)
     public PublicProfileResponse getPublicProfile(String username, Optional<SynergiaUserPrincipal> viewer) {
         UserProfile profile = profileRepository.findByUsername(username)
             .orElseThrow(() -> new ResourceNotFoundException("Builder profile not found."));

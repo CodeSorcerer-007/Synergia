@@ -9,7 +9,6 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface SubmissionRepository extends JpaRepository<Submission, UUID> {
     List<Submission> findByWorkspaceIdOrderByVersionNumberDesc(UUID workspaceId);
-    List<Submission> findByChallengeIdOrderBySubmittedAtDesc(UUID challengeId);
     Optional<Submission> findTopByWorkspaceIdOrderByVersionNumberDesc(UUID workspaceId);
 
     @Query("""

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
-export const DEFAULT_TITLE = 'SYNERGIA: Real-World Challenges to Verified Solutions';
-export const DEFAULT_DESCRIPTION =
+const DEFAULT_TITLE = 'SYNERGIA: Real-World Challenges to Verified Solutions';
+const DEFAULT_DESCRIPTION =
   'SYNERGIA connects organizations facing real engineering, civic, climate, healthcare, and education challenges with multidisciplinary teams who collaborate in structured workspaces and publish verified outcomes.';
 const SITE_ORIGIN = 'https://synergia-zeta.vercel.app';
 

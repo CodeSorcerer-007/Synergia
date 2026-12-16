@@ -7,6 +7,5 @@ import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ApplicationEventRepository extends JpaRepository<ApplicationEvent, UUID> {
-    List<ApplicationEvent> findByApplicationIdOrderByCreatedAtAsc(UUID applicationId);
     List<ApplicationEvent> findByApplicationIdInOrderByCreatedAtAsc(Collection<UUID> applicationIds);
 }
