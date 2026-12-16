@@ -228,4 +228,27 @@ describe('Showcase provenance, security helpers, themes & accessibility', () => 
     await user.click(screen.getByRole('button', { name: /Speaker Notes/i }));
     expect(screen.getByLabelText('Speaker notes')).toHaveTextContent(/WorkspaceAccessGuard\.java/i);
   });
+
+  it('supports Fullscreen Theater presentation mode with slide HUD, speaker notes, and Escape exit', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter>
+        <PresentationPage />
+      </MemoryRouter>
+    );
+
+    const enterBtn = screen.getByRole('button', { name: /Present in fullscreen mode/i });
+    await user.click(enterBtn);
+
+    const hud = screen.getByTestId('fullscreen-presenter-hud');
+    expect(hud).toBeInTheDocument();
+    expect(hud).toHaveTextContent('01 / 07');
+
+    await user.click(screen.getByRole('button', { name: 'Next slide in fullscreen' }));
+    expect(hud).toHaveTextContent('02 / 07');
+    expect(screen.getByRole('heading', { name: 'Abstract' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByTestId('fullscreen-presenter-hud')).not.toBeInTheDocument();
+  });
 });

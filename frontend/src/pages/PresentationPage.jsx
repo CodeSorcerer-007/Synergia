@@ -16,8 +16,11 @@ import {
   LockOpen,
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
   Presentation,
   Rocket,
+  RotateCcw,
   Scale,
   Server,
   ShieldCheck,
@@ -917,11 +920,14 @@ function renderSlideContent(index, reduced, onZoomImage) {
 export function PresentationPage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [isPresenting, setIsPresenting] = useState(false);
   const [showOverview, setShowOverview] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [zoomedShot, setZoomedShot] = useState(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [timerRunning, setTimerRunning] = useState(false);
   const stageRef = useRef(null);
+  const hadNativeFullscreenRef = useRef(false);
   const prefersReduced = Boolean(useReducedMotion());
 
   const selectSlide = useCallback((nextIdx) => {
@@ -951,25 +957,73 @@ export function PresentationPage() {
     });
   }, []);
 
-  const toggleFullscreen = useCallback(async () => {
+  const enterFullscreen = useCallback(async () => {
+    setIsPresenting(true);
+    setTimerRunning(true);
+    stageRef.current?.focus?.({ preventScroll: true });
     try {
-      if (document.fullscreenElement === stageRef.current) {
-        await document.exitFullscreen?.();
-      } else {
-        await stageRef.current?.requestFullscreen?.();
+      if (document.fullscreenElement !== stageRef.current && stageRef.current?.requestFullscreen) {
+        await stageRef.current.requestFullscreen();
       }
     } catch {
-      // Browser denied fullscreen; keep inline theater intact
+      // Browser or iframe denied native fullscreen; fixed theater fallback stays active
     }
   }, []);
+
+  const exitFullscreen = useCallback(async () => {
+    setIsPresenting(false);
+    setTimerRunning(false);
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.();
+      }
+    } catch {
+      // Ignore native fullscreen exit errors
+    }
+  }, []);
+
+  const toggleFullscreen = useCallback(() => {
+    if (isPresenting || document.fullscreenElement) {
+      exitFullscreen();
+    } else {
+      enterFullscreen();
+    }
+  }, [enterFullscreen, exitFullscreen, isPresenting]);
 
   useEffect(() => {
     document.documentElement.scrollTop = 0;
   }, []);
 
   useEffect(() => {
+    if (!isPresenting) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    stageRef.current?.focus?.({ preventScroll: true });
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isPresenting]);
+
+  useEffect(() => {
+    if (!timerRunning) return undefined;
+    const id = window.setInterval(() => {
+      setElapsedSec((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [timerRunning]);
+
+  useEffect(() => {
     const onFullscreenChange = () => {
-      setIsFullscreen(document.fullscreenElement === stageRef.current);
+      const activeNative = document.fullscreenElement === stageRef.current;
+      if (activeNative) {
+        hadNativeFullscreenRef.current = true;
+        setIsPresenting(true);
+        setTimerRunning(true);
+      } else if (hadNativeFullscreenRef.current) {
+        hadNativeFullscreenRef.current = false;
+        setIsPresenting(false);
+        setTimerRunning(false);
+      }
     };
     document.addEventListener('fullscreenchange', onFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', onFullscreenChange);
@@ -983,10 +1037,13 @@ export function PresentationPage() {
         if (event.key === 'Escape') setZoomedShot(null);
         return;
       }
-      if (event.key === 'ArrowRight') {
+      if (event.key === 'ArrowRight' || event.key === 'PageDown') {
         event.preventDefault();
         goNext();
-      } else if (event.key === 'ArrowLeft') {
+      } else if (event.key === ' ' && isPresenting && tag !== 'BUTTON' && tag !== 'A') {
+        event.preventDefault();
+        goNext();
+      } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
         event.preventDefault();
         goPrev();
       } else if (event.key === 'Home') {
@@ -1004,16 +1061,65 @@ export function PresentationPage() {
       } else if (event.key === 'f' || event.key === 'F') {
         event.preventDefault();
         toggleFullscreen();
-      } else if (event.key === 'Escape' && showOverview) {
-        setShowOverview(false);
+      } else if (event.key === 'Escape') {
+        if (showOverview) {
+          setShowOverview(false);
+        } else if (isPresenting) {
+          exitFullscreen();
+        }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [goNext, goPrev, selectSlide, showOverview, toggleFullscreen, zoomedShot]);
+  }, [
+    exitFullscreen,
+    goNext,
+    goPrev,
+    isPresenting,
+    selectSlide,
+    showOverview,
+    toggleFullscreen,
+    zoomedShot,
+  ]);
 
   const progressPct = ((activeIndex + 1) / SLIDE_META.length) * 100;
   const activeSlideMeta = SLIDE_META[activeIndex];
+  const mins = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+  const secs = String(elapsedSec % 60).padStart(2, '0');
+
+  const zoomModal = zoomedShot ? (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={zoomedShot.caption}
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0B0D12]/90 p-4 backdrop-blur-sm"
+      onClick={() => setZoomedShot(null)}
+    >
+      <div
+        className="max-w-5xl space-y-2 rounded-xl border border-slate-700 bg-[#131722] p-3"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between px-1 text-xs text-slate-200">
+          <span className="font-semibold">{zoomedShot.caption}</span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            className="text-slate-300 hover:text-white"
+            onClick={() => setZoomedShot(null)}
+          >
+            <X className="h-4 w-4" aria-hidden="true" />
+            Close
+          </Button>
+        </div>
+        <img
+          src={zoomedShot.src}
+          alt={zoomedShot.caption}
+          className="max-h-[82vh] w-full rounded-lg object-contain"
+        />
+      </div>
+    </div>
+  ) : null;
 
   return (
     <div className="synergia-container py-4 space-y-3 sm:py-5">
@@ -1058,21 +1164,20 @@ export function PresentationPage() {
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant="primary"
             size="sm"
             onClick={toggleFullscreen}
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Present fullscreen'}
+            aria-label={isPresenting ? 'Exit fullscreen mode' : 'Present in fullscreen mode'}
+            aria-pressed={isPresenting}
           >
-            {isFullscreen ? (
+            {isPresenting ? (
               <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
             ) : (
               <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
             )}
-            <span className="hidden sm:inline">
-              {isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-            </span>
+            <span>{isPresenting ? 'Exit Fullscreen' : 'Present Fullscreen'}</span>
           </Button>
-          <Button variant="primary" size="sm" asChild>
+          <Button variant="outline" size="sm" asChild>
             <a
               href="/SYNERGIA_Project_Presentation.pptx"
               download="SYNERGIA_Project_Presentation.pptx"
@@ -1108,16 +1213,20 @@ export function PresentationPage() {
 
       <section
         ref={stageRef}
+        tabIndex={-1}
         aria-label={`Presentation slide ${activeIndex + 1} of ${SLIDE_META.length}`}
         className={cn(
-          'relative overflow-hidden rounded-[var(--radius-xl)] border border-[var(--border-strong)] shadow-[var(--shadow-md)]',
-          isFullscreen
-            ? 'flex h-screen w-screen flex-col justify-between gap-3 bg-[#0B0D12] p-4'
-            : 'min-h-[440px] lg:aspect-[16/9]'
+          'relative overflow-hidden outline-none',
+          isPresenting
+            ? 'fixed inset-0 z-50 flex h-screen w-screen flex-col items-center justify-between gap-2.5 bg-[#0B0D12] p-3 sm:p-5'
+            : 'min-h-[440px] rounded-[var(--radius-xl)] border border-[var(--border-strong)] shadow-[var(--shadow-md)] lg:aspect-[16/9]'
         )}
       >
         <div
-          className="pointer-events-none absolute inset-x-0 top-0 z-20 h-0.5 bg-transparent"
+          className={cn(
+            'pointer-events-none inset-x-0 top-0 z-20 h-0.5 bg-transparent',
+            isPresenting ? 'fixed' : 'absolute'
+          )}
           aria-hidden="true"
         >
           <div
@@ -1128,8 +1237,10 @@ export function PresentationPage() {
 
         <div
           className={cn(
-            'relative w-full overflow-y-auto',
-            isFullscreen ? 'flex-1 rounded-[var(--radius-lg)]' : 'h-full'
+            'relative overflow-y-auto',
+            isPresenting
+              ? 'my-auto w-full max-w-[min(97vw,calc((100vh-116px)*16/9))] flex-1 max-h-[calc(100vh-108px)] rounded-[var(--radius-xl)] border border-slate-800 shadow-[0_24px_60px_rgba(0,0,0,0.65)] lg:aspect-[16/9]'
+              : 'h-full w-full'
           )}
         >
           <MotionDiv
@@ -1188,39 +1299,136 @@ export function PresentationPage() {
           ) : null}
         </div>
 
-        {isFullscreen ? (
-          <div className="flex items-center justify-between gap-3 rounded-[var(--radius-md)] border border-slate-800 bg-[#131722] px-4 py-2 text-xs text-slate-200">
-            <span className="font-mono">
-              Slide {activeIndex + 1} / {SLIDE_META.length} · {activeSlideMeta.title}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={goPrev}
-                disabled={activeIndex === 0}
+        {isPresenting ? (
+          <div className="w-full max-w-5xl space-y-2">
+            {showNotes ? (
+              <div
+                aria-label="Fullscreen speaker notes"
+                className="rounded-xl border border-slate-800 bg-[#131722]/95 px-4 py-2.5 text-xs text-slate-200 backdrop-blur-sm"
               >
-                <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
-                Prev
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="xs"
-                onClick={goNext}
-                disabled={activeIndex === SLIDE_META.length - 1}
-              >
-                Next
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="outline" size="xs" onClick={toggleFullscreen}>
-                <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
-                Exit
-              </Button>
+                <span className="font-mono font-semibold text-[#93C5FD]">Notes: </span>
+                <span>{activeSlideMeta.notes}</span>
+              </div>
+            ) : null}
+            <div
+              data-testid="fullscreen-presenter-hud"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-[#131722]/95 px-4 py-2 text-xs text-slate-200 shadow-lg backdrop-blur-sm"
+            >
+              <div className="flex items-center gap-3">
+                <span className="font-mono font-semibold text-white">
+                  0{activeIndex + 1} / 0{SLIDE_META.length}
+                </span>
+                <span className="hidden text-slate-400 sm:inline">{activeSlideMeta.title}</span>
+                <div
+                  className="hidden items-center gap-1 md:flex"
+                  role="group"
+                  aria-label="Jump slide"
+                >
+                  {SLIDE_META.map((s, idx) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => selectSlide(idx)}
+                      aria-label={`Go to slide ${s.num}`}
+                      className={cn(
+                        'h-2 rounded-full transition-all cursor-pointer',
+                        idx === activeIndex
+                          ? 'w-5 bg-[#2F54EB]'
+                          : 'w-2 bg-slate-700 hover:bg-slate-500'
+                      )}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="hidden items-center gap-1 rounded-md border border-slate-800 bg-[#0B0D12] px-2 py-1 font-mono text-[11px] text-slate-300 sm:flex">
+                  <span>
+                    {mins}:{secs}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setTimerRunning((r) => !r)}
+                    aria-label={timerRunning ? 'Pause timer' : 'Resume timer'}
+                    className="cursor-pointer rounded p-0.5 text-slate-400 hover:text-white"
+                  >
+                    {timerRunning ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setElapsedSec(0)}
+                    aria-label="Reset timer"
+                    className="cursor-pointer rounded p-0.5 text-slate-400 hover:text-white"
+                  >
+                    <RotateCcw className="h-3 w-3" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowOverview((p) => !p)}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                    showOverview
+                      ? 'border-[#2F54EB] bg-[#2F54EB] text-white'
+                      : 'border-slate-700 bg-[#181E2C] text-slate-200 hover:border-slate-500'
+                  )}
+                >
+                  <LayoutGrid className="h-3 w-3" aria-hidden="true" />
+                  <span className="hidden sm:inline">Grid</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setShowNotes((p) => !p)}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-medium transition-colors',
+                    showNotes
+                      ? 'border-[#2F54EB] bg-[#2F54EB] text-white'
+                      : 'border-slate-700 bg-[#181E2C] text-slate-200 hover:border-slate-500'
+                  )}
+                >
+                  <StickyNote className="h-3 w-3" aria-hidden="true" />
+                  <span className="hidden sm:inline">Notes</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={goPrev}
+                  disabled={activeIndex === 0}
+                  aria-label="Previous slide in fullscreen"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-[#181E2C] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:border-slate-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Prev</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={goNext}
+                  disabled={activeIndex === SLIDE_META.length - 1}
+                  aria-label="Next slide in fullscreen"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-[#2F54EB] bg-[#2F54EB] px-2.5 py-1 text-[11px] font-medium text-white transition-colors hover:bg-[#2242C7] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <span>Next</span>
+                  <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={exitFullscreen}
+                  aria-label="Exit fullscreen mode"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-slate-700 bg-[#0B0D12] px-2.5 py-1 text-[11px] font-medium text-slate-200 transition-colors hover:border-slate-500 hover:text-white"
+                >
+                  <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Exit</span>
+                </button>
+              </div>
             </div>
           </div>
         ) : null}
+
+        {isPresenting ? zoomModal : null}
       </section>
 
       {showNotes ? (
@@ -1268,39 +1476,7 @@ export function PresentationPage() {
         </div>
       </div>
 
-      {zoomedShot ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={zoomedShot.caption}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0B0D12]/90 p-4 backdrop-blur-sm"
-          onClick={() => setZoomedShot(null)}
-        >
-          <div
-            className="max-w-5xl space-y-2 rounded-xl border border-slate-700 bg-[#131722] p-3"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between px-1 text-xs text-slate-200">
-              <span className="font-semibold">{zoomedShot.caption}</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="xs"
-                className="text-slate-300 hover:text-white"
-                onClick={() => setZoomedShot(null)}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-                Close
-              </Button>
-            </div>
-            <img
-              src={zoomedShot.src}
-              alt={zoomedShot.caption}
-              className="max-h-[82vh] w-full rounded-lg object-contain"
-            />
-          </div>
-        </div>
-      ) : null}
+      {!isPresenting ? zoomModal : null}
     </div>
   );
 }
