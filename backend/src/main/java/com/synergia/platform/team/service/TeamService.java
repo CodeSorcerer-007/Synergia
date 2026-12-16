@@ -576,10 +576,6 @@ public class TeamService {
         }
     }
 
-    private TeamResponse mapToResponse(Team team, Challenge challenge, boolean includeInviteCode) {
-        return mapToResponse(team, challenge, includeInviteCode, false);
-    }
-
     private TeamResponse mapToResponse(Team team, Challenge challenge, boolean includeInviteCode, boolean maskBlind) {
         Workspace ws = workspaceRepository.findByTeamId(team.getId()).orElse(null);
         List<TeamMember> allHistory = teamMemberRepository.findByTeamIdOrderByJoinedAtAsc(team.getId());

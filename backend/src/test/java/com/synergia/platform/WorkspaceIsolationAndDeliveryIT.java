@@ -2,11 +2,13 @@ package com.synergia.platform;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -216,13 +218,13 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
             ))
             .retrieve()
             .body(MAP_TYPE));
-        assertEquals(0, new java.math.BigDecimal("90.00").compareTo(new java.math.BigDecimal(eval.get("weightedScore").toString())));
+        assertEquals(0, new BigDecimal("90.00").compareTo(new BigDecimal(eval.get("weightedScore").toString())));
 
         // Blind evaluation withholds feedback from team until finalization
         List<Map<String, Object>> preFinalizeSubs = authedClient(builder.accessToken()).get()
             .uri("/workspaces/" + workspaceId + "/submissions")
             .retrieve()
-            .body(new org.springframework.core.ParameterizedTypeReference<>() {});
+            .body(new ParameterizedTypeReference<>() {});
         assertNotNull(preFinalizeSubs);
         Map<String, Object> preTeamV2 = preFinalizeSubs.stream()
             .filter(s -> Integer.valueOf(2).equals(((Number) s.get("versionNumber")).intValue()))
@@ -241,7 +243,7 @@ class WorkspaceIsolationAndDeliveryIT extends AbstractIntegrationTest {
         List<Map<String, Object>> postFinalizeSubs = authedClient(builder.accessToken()).get()
             .uri("/workspaces/" + workspaceId + "/submissions")
             .retrieve()
-            .body(new org.springframework.core.ParameterizedTypeReference<>() {});
+            .body(new ParameterizedTypeReference<>() {});
         assertNotNull(postFinalizeSubs);
         Map<String, Object> postTeamV2 = postFinalizeSubs.stream()
             .filter(s -> Integer.valueOf(2).equals(((Number) s.get("versionNumber")).intValue()))

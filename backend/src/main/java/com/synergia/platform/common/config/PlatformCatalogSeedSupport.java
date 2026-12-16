@@ -869,9 +869,7 @@ public class PlatformCatalogSeedSupport {
             solDef.demoUrl(), "PUBLIC", solDef.verificationStatus(), true, lead.getId()
         );
         sol.setShowcase(true);
-        if (publishedAt != null) {
-            sol.setPublishedAt(publishedAt);
-        }
+        sol.setPublishedAt(publishedAt);
         sol.confirmByPublisher(publisher.getId(), solDef.verificationStatus());
         solutionRepository.save(sol);
 
